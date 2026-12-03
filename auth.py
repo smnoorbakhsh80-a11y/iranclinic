@@ -1,0 +1,290 @@
+"""Users, passwords and role-based access for the clinic portal (based on the org chart and job descriptions).
+
+Security rules:
+  * Passwords are never stored or logged: only PBKDF2-SHA256 (310k iterations, per-user salt).
+  * The user file lives outside the code folder: $CLINIC_PORTAL_DATA/users.json (default ~/.clinic-portal), mode 600.
+  * Temporary passwords are random, shown once (terminal or manager screen) and must be changed at first login (>= 12 chars).
+  * 5 wrong passwords lock the account for 15 minutes; sessions expire after 30 minutes idle and 10 hours total.
+  * Payroll is NOT handled here: the «پرداختی من» page opens the separate Noorbakhsh app (CLINIC_NB_APP_URL) with its own login.
+"""
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+
+ITERATIONS = 310_000
+MAX_FAILURES = 5
+LOCK_SECONDS = 15 * 60
+IDLE_SECONDS = 30 * 60
+MAX_SESSION_SECONDS = 10 * 3600
+MIN_PASSWORD = 12
+
+# مالی فقط: مدیر، دکتر (owner)، مدیر مالی و حسابدار. صندوق پذیرش و حساب بیمار: همین‌ها + پذیرش (fin-reception). مدارک قبل عمل: کال‌سنتر هم (preop).
+# دسترسی‌ها = گروه‌های منو. همه: میز کار، صندوق پیام، کارهای داخلی، گفت‌وگو، نامه، صورتجلسه، برنامه‌ریزی، گزارش واحد، پرداختی من، حساب من.
+BASE = ["desk", "inbox", "patientfiles", "workdesk", "admin", "planner", "minutes", "chat", "letters", "unitreports", "payroll", "account"]
+ROLES = {
+    "manager": {"name": "مدیر کل", "unit": "management", "perms": ["*"]},
+    "owner": {"name": "پزشک و مالک", "unit": "management", "perms": ["overview", "sales", "booking", "reception", "doctor", "support", "finance-p", "fin", "beauty", "club", "reports"]},
+    "sales_lead": {"name": "سرپرست فروش", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club", "reports"]},
+    "callcenter": {"name": "اپراتور کال‌سنتر", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club"]},
+    "room": {"name": "اتاق قوتی (مذاکرهٔ قبل عمل و مالی بیمه)", "unit": "room", "perms": ["sales", "booking", "reception", "doctor"]},
+    "support_lead": {"name": "سرپرست/مدیر پشتیبانی", "unit": "support", "perms": ["support", "reception", "club", "reports"]},
+    "support": {"name": "پشتیبان بیماران", "unit": "support", "perms": ["support", "reception", "club"]},
+    "nutrition": {"name": "کارشناس تغذیه", "unit": "nutrition", "perms": ["support", "reception"]},
+    "reception": {"name": "پذیرش", "unit": "reception", "perms": ["booking", "reception", "fin-reception"]},
+    "beauty_lead": {"name": "مدیر کلینیک زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception", "reports"]},
+    "beauty": {"name": "فروش و پذیرش زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception"]},
+    "marketing_lead": {"name": "مدیر/سرپرست مارکتینگ", "unit": "marketing", "perms": ["sales", "club", "marketing", "reports"]},
+    "marketing": {"name": "مارکتینگ و محتوا", "unit": "marketing", "perms": ["sales", "club", "marketing"]},
+    "admin_ops": {"name": "سرپرست کلینیک و عملیات داخلی", "unit": "management", "perms": ["booking", "reception", "support", "reports", "tools"]},
+    "finance_lead": {"name": "مدیر مالی", "unit": "finance", "perms": ["finance-p", "fin", "reception", "reports"]},
+    "accountant": {"name": "حسابدار", "unit": "finance", "perms": ["finance-p", "fin"]},
+    "services": {"name": "خدمات", "unit": "services", "perms": []},
+}
+# چارت سازمانی (از docs/knowledge): نام کاربری، نام نمایشی، شناسهٔ کارمند در پنل، نقش، عنوان شغلی.
+ROSTER = [
+    ("noorbakhsh", "مهدی نوربخش", "manager", "manager", "مدیر کل"),
+    ("iranmanesh", "دکتر ایرانمنش", "owner", "owner", "پزشک و مالک"),
+    ("mohseni", "محسنی‌پور", "mohseni", "sales_lead", "سرپرست فروش؛ اپراتور خط ۰۹۲۰"),
+    ("salmani", "سلمانی", "salmani", "callcenter", "اپراتور کال‌سنتر؛ خط ۰۹۲۱"),
+    ("ghouti", "قوتی", "ghouti", "room", "مدیر فروش و امور مالی بیمه؛ مذاکرات پیش از عمل"),
+    ("khoshsorour", "خوش‌سرور", "khoshsorour", "support_lead", "سرپرست پشتیبانی بیماران"),
+    ("zakeri", "ذاکری", "zakeri", "support", "پشتیبان بیماران"),
+    ("dabbagh", "دباغ", "dabbagh", "support_lead", "مدیر واحد پشتیبانی و مربی کسب‌وکار"),
+    ("mohammadi", "محمدی (تغذیه)", "nutrition", "nutrition", "کارشناس تغذیه"),
+    ("dorsa", "درسا", "dorsa", "beauty", "پذیرش و زیبایی"),
+    ("ghasemi", "قاسمی", "ghasemi", "beauty", "مسئول فروش و تماس زیبایی"),
+    ("ahmadi", "احمدی", "ahmadi", "beauty_lead", "مدیر کلینیک زیبایی؛ پیامک و بروشور"),
+    ("chabok", "چابک", "chabok", "marketing_lead", "مدیر دیجیتال مارکتینگ و تبلیغات"),
+    ("fatemeh", "فاطمه حسینی", "fatemeh", "marketing_lead", "سرپرست مارکتینگ؛ فرم‌های سایت"),
+    ("kasra", "کسری", "kasra", "marketing", "مدیر اینستاگرام"),
+    ("setayesh", "ستایش", "setayesh", "marketing", "پاسخ‌گوی دایرکت"),
+    ("negin", "نگین لطفی", "negin", "marketing", "استوری و تقویم محتوا"),
+    ("abdollahi", "عبداللهی", "abdollahi", "admin_ops", "سرپرست کلینیک و عملیات داخلی"),
+    ("azizpour", "عزیزپور", "finance", "finance_lead", "مدیر مالی"),
+    ("faraji", "فرجی", "faraji", "accountant", "حسابدار"),
+    ("sharifi", "شریفی", "sharifi", "services", "خدمات"),
+]
+USERNAME = re.compile(r"^[a-z][a-z0-9_.-]{2,31}$")
+
+
+class AuthError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+def perms_of(role):
+    r = ROLES.get(role) or ROLES["services"]
+    return ["*"] if "*" in r["perms"] else sorted(set(BASE + r["perms"]))
+
+
+def _hash(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, ITERATIONS).hex()
+
+
+def temp_password():
+    # بدون نویسه‌های مبهم (0/O، 1/l)
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(16))
+
+
+class UserStore:
+    def __init__(self, folder=None):
+        self.folder = Path(folder or os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal")
+        self.path = self.folder / "users.json"
+        self._lock = threading.Lock()
+        self.sessions_path = self.folder / "sessions.json"
+        self._sessions = self._load_sessions()
+        self._persisted = time.time()
+        self.users = self._load()
+        self._mtime = self._users_mtime()
+
+    # نشست‌ها (فقط هش توکن) در فایل جدا تا با راه‌اندازی دوبارهٔ سرور کسی بیرون نیفتد.
+    def _load_sessions(self):
+        try:
+            data = json.loads(self.sessions_path.read_text("utf-8"))
+            now = time.time()
+            return {k: s for k, s in data.items() if now - s.get("seen", 0) <= IDLE_SECONDS and now - s.get("start", 0) <= MAX_SESSION_SECONDS}
+        except (FileNotFoundError, ValueError):
+            return {}
+
+    def _save_sessions(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        tmp = self.sessions_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._sessions), "utf-8")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, self.sessions_path)
+        self._persisted = time.time()
+
+    def _users_mtime(self):
+        try:
+            return self.path.stat().st_mtime
+        except FileNotFoundError:
+            return 0
+
+    def _refresh(self):
+        """فایل کاربران اگر بیرون از سرور عوض شد (مثلاً کاربر تازه یا رمز تازه با خط فرمان) دوباره خوانده می‌شود."""
+        m = self._users_mtime()
+        if m != self._mtime:
+            self.users, self._mtime = self._load(), m
+
+    # ── فایل ──
+    def _load(self):
+        try:
+            return json.loads(self.path.read_text("utf-8"))
+        except FileNotFoundError:
+            return {}
+
+    def _save(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.folder, 0o700)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.users, ensure_ascii=False, indent=1), "utf-8")
+        os.chmod(tmp, 0o600)
+        tmp.replace(self.path)
+        self._mtime = self._users_mtime()
+
+    # ── کاربران ──
+    def public(self, u):
+        role = ROLES.get(u["role"], ROLES["services"])
+        return {"username": u["username"], "name": u["name"], "staffId": u["staffId"], "role": u["role"], "roleName": role["name"],
+                "unit": role["unit"], "title": u.get("title", ""), "active": u.get("active", True), "mustChange": u.get("mustChange", False),
+                "perms": perms_of(u["role"]), "lastLogin": u.get("lastLogin", ""), "locked": u.get("lockedUntil", 0) > time.time(),
+                "nbUsername": u.get("nbUsername", "")}
+
+    def create(self, username, name, staff_id, role, title=""):
+        username = str(username).strip().lower()
+        if not USERNAME.match(username):
+            raise AuthError("نام کاربری باید با حرف انگلیسی شروع شود و ۳ تا ۳۲ نویسه باشد.")
+        if role not in ROLES:
+            raise AuthError("نقش معتبر نیست.")
+        if not str(name).strip():
+            raise AuthError("نام را بنویسید.")
+        with self._lock:
+            if username in self.users:
+                raise AuthError("این نام کاربری وجود دارد.")
+            pw = temp_password(); salt = secrets.token_bytes(16)
+            self.users[username] = {"username": username, "name": str(name).strip()[:60], "staffId": str(staff_id)[:32], "role": role, "title": str(title)[:120],
+                                    "salt": salt.hex(), "hash": _hash(pw, salt), "mustChange": True, "active": True, "failures": 0, "lockedUntil": 0,
+                                    "created": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            self._save()
+        return pw
+
+    def init_roster(self):
+        out = []
+        for username, name, staff_id, role, title in ROSTER:
+            if username not in self.users:
+                out.append((username, name, ROLES[role]["name"], self.create(username, name, staff_id, role, title)))
+        return out
+
+    def update(self, username, *, role=None, active=None, title=None, nb_username=None):
+        with self._lock:
+            u = self.users.get(username) or (_ for _ in ()).throw(AuthError("کاربر پیدا نشد.", 404))
+            if role is not None:
+                if role not in ROLES:
+                    raise AuthError("نقش معتبر نیست.")
+                u["role"] = role
+            if active is not None:
+                u["active"] = bool(active)
+                if not active:
+                    self._drop_sessions(username)
+            if title is not None:
+                u["title"] = str(title)[:120]
+            if nb_username is not None:
+                if nb_username and not re.fullmatch(r"[A-Za-z0-9_.-]{2,32}", nb_username):
+                    raise AuthError("نام کاربری نوربخش معتبر نیست.")
+                u["nbUsername"] = nb_username
+            self._save()
+            return self.public(u)
+
+    def reset(self, username):
+        with self._lock:
+            u = self.users.get(username) or (_ for _ in ()).throw(AuthError("کاربر پیدا نشد.", 404))
+            pw = temp_password(); salt = secrets.token_bytes(16)
+            u.update(salt=salt.hex(), hash=_hash(pw, salt), mustChange=True, failures=0, lockedUntil=0)
+            self._drop_sessions(username)
+            self._save()
+        return pw
+
+    # ── ورود و نشست ──
+    def login(self, username, password, client):
+        username = str(username or "").strip().lower()
+        now = time.time()
+        with self._lock:
+            self._refresh()
+            u = self.users.get(username)
+            # پیام یکسان برای «کاربر نیست» و «رمز اشتباه» تا نام کاربری‌ها حدس زده نشوند.
+            if not u or not u.get("active", True):
+                _hash(str(password or "x"), b"0" * 16)
+                raise AuthError("نام کاربری یا رمز درست نیست.", 401)
+            if u.get("lockedUntil", 0) > now:
+                raise AuthError(f"حساب به‌خاطر رمزهای اشتباه قفل است؛ {int((u['lockedUntil'] - now) // 60) + 1} دقیقهٔ دیگر.", 429)
+            if not hmac.compare_digest(_hash(str(password or ""), bytes.fromhex(u["salt"])), u["hash"]):
+                u["failures"] = u.get("failures", 0) + 1
+                if u["failures"] >= MAX_FAILURES:
+                    u["failures"], u["lockedUntil"] = 0, now + LOCK_SECONDS
+                self._save()
+                raise AuthError("نام کاربری یا رمز درست نیست.", 401)
+            u["failures"], u["lockedUntil"], u["lastLogin"] = 0, 0, time.strftime("%Y-%m-%dT%H:%M:%S")
+            self._save()
+            token = secrets.token_urlsafe(32)
+            self._sessions[hashlib.sha256(token.encode()).hexdigest()] = {"user": username, "client": client, "start": now, "seen": now}
+            self._save_sessions()
+            return token, self.public(u)
+
+    def session(self, token, client):
+        if not token:
+            return None
+        key = hashlib.sha256(token.encode("ascii", "ignore")).hexdigest(); now = time.time()
+        with self._lock:
+            self._refresh()
+            s = self._sessions.get(key)
+            if not s or s["client"] != client or now - s["seen"] > IDLE_SECONDS or now - s["start"] > MAX_SESSION_SECONDS:
+                self._sessions.pop(key, None)
+                return None
+            u = self.users.get(s["user"])
+            if not u or not u.get("active", True):
+                self._sessions.pop(key, None)
+                return None
+            s["seen"] = now
+            if now - self._persisted > 60:
+                self._save_sessions()
+            return u
+
+    def logout(self, token):
+        with self._lock:
+            self._sessions.pop(hashlib.sha256(str(token).encode("ascii", "ignore")).hexdigest(), None)
+            self._save_sessions()
+
+    def _drop_sessions(self, username):
+        for k in [k for k, s in self._sessions.items() if s["user"] == username]:
+            self._sessions.pop(k, None)
+        self._save_sessions()
+
+    def change_password(self, username, old, new):
+        new = str(new or "")
+        if len(new) < MIN_PASSWORD:
+            raise AuthError(f"رمز تازه دست‌کم {MIN_PASSWORD} نویسه باشد.")
+        if not (re.search(r"[A-Za-z]", new) and re.search(r"\d", new)):
+            raise AuthError("رمز تازه باید هم حرف و هم عدد داشته باشد.")
+        with self._lock:
+            u = self.users[username]
+            if not hmac.compare_digest(_hash(str(old or ""), bytes.fromhex(u["salt"])), u["hash"]):
+                raise AuthError("رمز فعلی درست نیست.", 401)
+            if hmac.compare_digest(_hash(new, bytes.fromhex(u["salt"])), u["hash"]):
+                raise AuthError("رمز تازه باید با رمز فعلی فرق کند.")
+            salt = secrets.token_bytes(16)
+            u.update(salt=salt.hex(), hash=_hash(new, salt), mustChange=False)
+            self._save()
+        return True
+
+
+def allowed(user, perm):
+    p = perms_of(user["role"])
+    return "*" in p or perm in p

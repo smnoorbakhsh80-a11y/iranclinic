@@ -1,0 +1,215 @@
+"use strict";
+// پزشک‌ها و اتاق قوتی: بعد از ثبت پذیرش، پرونده اینجا فهرست می‌شود تا جراح، قلب و تغذیه بخش خود را تکمیل کنند
+// و اتاق قوتی اطلاعات رزرو و مالی عمل را ستون‌به‌ستون مثل تب Room شیت قوتی ثبت کند.
+
+const doctorTabs = [["surgeon", "جراح"], ["heart", "قلب"], ["nutrition", "تغذیه"], ["room", "اتاق قوتی"]];
+const doctorsState = { preset: "month", from: "", to: "", section: "all", status: "open", open: null, tab: "surgeon", ready: false };
+const sectionDone = (c, key) => key === "room" ? !!c.room : !!c.doctor?.[key];
+const doctorCases = () => demo.state.cases.filter(c => (demo.state.receptions.some(r => r.caseId === c.id)||c.importedCoordinatorRecord||c.importedOperationRecord));
+const receptionDay = c => { const r = demo.state.receptions.filter(r => r.caseId === c.id).at(-1), a = r && demo.state.appointments.find(a => a.id === r.appointmentId); return a?.date || c.roomSourceDate || ""; };
+const caseBmi = c => bmiText(c.emr?.["وزن"] || c.consultation?.weight, c.emr?.["قد"] || c.consultation?.height);
+
+function renderDoctors() {
+  const root = byId("doctors-root"); if (!root) return; root.replaceChildren();
+  if (!doctorsState.ready) { Object.assign(doctorsState, rangeFor("month")); doctorsState.ready = true; }
+  const current = doctorsState.open && demo.state.cases.find(c => c.id === doctorsState.open);
+  if (current) { root.append(action("بازگشت به فهرست", () => { doctorsState.open = null; renderDoctors(); }, "text-button cc-back"), doctorRecord(current)); return; }
+  const bar = el("div", undefined, "panel list-filters");
+  bar.append(dateRangeControl(doctorsState, renderDoctors, "تاریخ پذیرش"));
+  const sl = el("label", "بخش"), section = el("select"); options(section, [{ id: "all", name: "همهٔ بخش‌ها" }, ...doctorTabs.map(([id, name]) => ({ id, name }))], doctorsState.section); sl.append(section);
+  section.addEventListener("change", () => { doctorsState.section = section.value; renderDoctors(); });
+  const tl = el("label", "وضعیت"), status = el("select"); options(status, [{ id: "open", name: "تکمیل‌نشده" }, { id: "done", name: "تکمیل‌شده" }, { id: "all", name: "همه" }], doctorsState.status); tl.append(status);
+  status.addEventListener("change", () => { doctorsState.status = status.value; renderDoctors(); });
+  bar.append(sl, tl); root.append(bar);
+  const keys = c => (doctorsState.section === "all" ? doctorTabs.map(t => t[0]) : [doctorsState.section]).filter(k => k !== "room" || c.service === "surgery");
+  const shown = doctorCases().filter(c => (!doctorsState.from && !doctorsState.to || inRange(receptionDay(c), doctorsState)) && keys(c).length
+    && (doctorsState.status === "all" || (doctorsState.status === "done" ? keys(c).every(k => sectionDone(c, k)) : keys(c).some(k => !sectionDone(c, k)))));
+  const wrap = el("div", undefined, "panel list-table"), table = el("table", undefined, "bt-table"), head = el("tr"), body = el("tbody");
+  for (const h of ["نام", "خدمت", "تاریخ پذیرش", ...doctorTabs.map(t => t[1])]) { const th = el("th", h); th.scope = "col"; head.append(th); }
+  const thead = el("thead"); thead.append(head); table.append(thead, body); wrap.append(table);
+  for (const c of shown.sort((x, y) => receptionDay(y).localeCompare(receptionDay(x)))) {
+    const tr = el("tr"); tr.dataset.caseId = c.id; tr.dataset.personId = c.personId;
+    const name = el("td"), open = action(person(c.personId), () => { doctorsState.open = c.id; doctorsState.tab = doctorsState.section === "all" ? (["surgeon","heart","nutrition"].includes(doctorsState.tab) ? doctorsState.tab : "surgeon") : doctorsState.section; setContext(journeyForCase(c.id)?.id); renderDoctors(); window.scrollTo({ top: 0 }); }, "row-open");
+    name.append(open); tr.append(name, el("td", demo.services[c.service]), el("td", receptionDay(c) ? dayLabel(receptionDay(c)) : "—"));
+    for (const [k] of doctorTabs) { const td = el("td"); td.append(k === "room" && c.service !== "surgery" ? el("span", "—", "muted") : el("span", sectionDone(c, k) ? "ثبت شد" : "مانده", `tag ${sectionDone(c, k) ? "success" : "cc-tag-new"}`)); tr.append(td); }
+    tr.addEventListener("click", event => { if (event.target === tr || event.target.tagName === "TD") open.click(); });
+    body.append(tr);
+  }
+  if (!shown.length) { const tr = el("tr"), td = el("td", doctorCases().length ? "پرونده‌ای با این فیلترها نیست." : "پرونده پس از ثبت پذیرش اینجا می‌آید.", "bt-empty"); td.colSpan = 7; tr.append(td); body.append(tr); }
+  root.append(wrap);
+}
+
+function doctorRecord(c) {
+  const record = el("article", undefined, "panel cc-record bt-form"); record.dataset.caseId = c.id; record.dataset.personId = c.personId;
+  const head = el("header", undefined, "cc-record-head"), who = el("div");
+  who.append(el("h3", person(c.personId)), el("p", `${demo.services[c.service]} · پذیرش ${receptionDay(c) ? dayLabel(receptionDay(c)) : "—"} · BMI ${caseBmi(c)}`, "muted"));
+  head.append(who); record.append(head);
+
+  const tabs = el("div", undefined, "bt-tab-row doctor-tabs"); tabs.setAttribute("role", "tablist");
+  for (const [k, label] of (c.service==="ampoule"?[["ampoule","ثبت تزریق"]]:doctorTabs)) {
+    if (k === "room" && c.service !== "surgery") continue;
+    const t = action(label, () => { if(k==="room"){openUnifiedRoom(c.id);return;}doctorsState.tab = k; renderDoctors(); }, "bt-tab"); t.setAttribute("role", "tab"); t.setAttribute("aria-selected", String(doctorsState.tab === k));
+    if (sectionDone(c, k)) t.append(el("span", " ✓", "bt-plus"));
+    tabs.append(t);
+  }
+  record.append(careSummary(c));if(typeof personDocsBox==="function")record.append(personDocsBox(c.personId));record.append(tabs, doctorsState.tab === "ampoule" ? ampouleDoseForm(c) : doctorsState.tab === "room" ? action("باز کردن اتاق قوتی",()=>openUnifiedRoom(c.id),"text-button") : sectionForm(c, doctorsState.tab));
+  return record;
+}
+
+function sectionForm(c, key) {
+  const form = el("form", undefined, "bt-form"), set = el("fieldset", undefined, "bt-section"), grid = el("div", undefined, "bt-grid"), saved = c.doctor?.[key] || {}, inputs = {};
+  set.append(el("legend", ({ surgeon: "ویزیت جراح", heart: "مشاورهٔ قلب", nutrition: "تغذیه" })[key]));
+  const add = (label, control, wide) => { const l = el("label", undefined, `bt-field${wide ? " bt-wide bt-area" : ""}`); l.append(el("span", label), control); grid.append(l); inputs[label] = control; };
+  if (key === "heart") add("بیماری قلبی", triState(c.emr?.["بیماری قلبی"]));
+  if (key === "nutrition") {
+    for (const f of ["قد", "وزن"]) { const i = el("input"); i.inputMode = "decimal"; i.value = c.emr?.[f] || c.consultation?.[f === "قد" ? "height" : "weight"] || ""; add(f === "قد" ? "قد (سانتی‌متر)" : "وزن (کیلوگرم)", i); inputs[f] = i; }
+    const out = el("output", caseBmi(c)); add("BMI", out);
+    for (const f of ["قد", "وزن"]) inputs[f].addEventListener("input", () => { out.textContent = bmiText(inputs["وزن"].value, inputs["قد"].value); });
+  }
+  for (const [field, choices] of Object.entries(demo.doctorSections[key])) {
+    if (choices) { const s = el("select"); options(s, choices, saved[field] || "ثبت نشده"); add(field, s); }
+    else add(field, noteBox(saved[field]), true);
+  }
+  set.append(grid); form.append(set, el("p", "گزینه‌ها پیشنهادی‌اند تا تب‌های جراح، قلب و تغذیهٔ CRM دیده شوند.", "data-message"));
+  const bar = el("div", undefined, "bt-actions cc-actions"), save = el("button", "ثبت", "refresh-button"); save.type = "submit"; bar.append(save); form.append(bar);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const data = Object.fromEntries(Object.keys(demo.doctorSections[key]).map(f => [f, inputs[f].value]));
+    if (key === "heart") data["بیماری قلبی"] = inputs["بیماری قلبی"].value;
+    if (key === "nutrition") { data["قد"] = inputs["قد"].value; data["وزن"] = inputs["وزن"].value; }
+    try { demo.saveDoctorSection(c.id, key, data); returnToAdmissionList(c); message("admitted-status", "نظر پزشک در پرونده ذخیره شد."); } catch (e) { message("doctors-status", e.message, true); }
+  });
+  return form;
+}
+
+// Columns in the order of the Room tab: تاریخ مراجعه، بی‌ام‌ای، نوع بیمه، نوع عمل، نوبت عمل، بیمارستان، قیمت، توضیحات، وضعیت عمل، ماه مراجعه، پشتیبان، ارجاع جهت دریافت وام
+function roomForm(c) {
+  const form = el("form", undefined, "bt-form"), set = el("fieldset", undefined, "bt-section"), grid = el("div", undefined, "bt-grid"), room = c.room || {}, inputs = {};
+  const done = demo.state.surgeries.find(s => s.caseId === c.id && s.status === "completed"), plan = demo.state.surgeries.find(s => s.caseId === c.id && s.status === "planned");
+  set.append(el("legend", "اتاق قوتی", ), el("p", "مثل تب Room شیت قوتی؛ با ثبت تاریخ عمل، نوع، بیمارستان و پشتیبان، برنامهٔ عمل هم ساخته یا جابه‌جا می‌شود.", "data-message"));
+  const ro = (label, value) => { const d = el("div", undefined, "bt-field"); d.append(el("span", label), el("output", value || "—")); grid.append(d); };
+  const pick = (label, choices, value) => { const l = el("label", undefined, "bt-field"), s = el("select"); options(s, ["", ...choices], value || ""); l.append(el("span", label), s); grid.append(l); inputs[label] = s; };
+  ro("تاریخ مراجعه", receptionDay(c) ? dayLabel(receptionDay(c)) : "");
+  ro("بی‌ام‌ای", caseBmi(c));
+  pick("نوع بیمه", demo.roomChoices["نوع بیمه"], room["نوع بیمه"]);
+  pick("نوع عمل", demo.surgeryTypes, room["نوع عمل"] || plan?.type);
+  const dl = el("label", undefined, "bt-field"), date = el("input"); date.inputMode = "numeric"; date.placeholder = "۱۴۰۵/۰۹/۱۰"; date.value = jalaliText(room["نوبت عمل"] || plan?.date || ""); dl.append(el("span", "نوبت عمل"), date); grid.append(dl);
+  pick("بیمارستان", demo.surgeryLocations, room["بیمارستان"] || plan?.location);
+  const pl = el("label", undefined, "bt-field"), price = moneyField(el("input")); price.value = room["قیمت"] ? formatRial(room["قیمت"]) : ""; pl.append(el("span", "قیمت (ریال)"), price); grid.append(pl);
+  const tl = el("label", undefined, "bt-field bt-wide bt-area"), note = noteBox(room["توضیحات"]); tl.append(el("span", "توضیحات"), note); grid.append(tl);
+  if (done) ro("وضعیت عمل", `عمل شده · ${dayLabel(done.actualDate)}`); else pick("وضعیت عمل", demo.roomChoices["وضعیت عمل"], room["وضعیت عمل"]);
+  ro("ماه مراجعه", receptionDay(c) ? jalaliMonthName(receptionDay(c)) : "");
+  pick("پشتیبان", demo.supportOwners, room["پشتیبان"] || plan?.supportOwner);
+  pick("ارجاع جهت دریافت وام", demo.roomChoices["ارجاع جهت دریافت وام"], room["ارجاع جهت دریافت وام"] || "خیر");
+  set.append(grid); form.append(set);
+  const bar = el("div", undefined, "bt-actions cc-actions"), save = el("button", "ثبت اتاق قوتی", "refresh-button"); save.type = "submit"; bar.append(save);
+  if (plan) bar.append(el("span", `برنامهٔ عمل: ${dayLabel(plan.date)} · ${plan.type} · ${plan.location}`, "muted"));
+  form.append(bar);
+  const feedback=el("p",undefined,"data-message room-save-feedback");feedback.id="room-save-status";feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");bar.append(feedback);
+  form.noValidate=true;
+  const requiredForBooking=["نوع عمل","بیمارستان","پشتیبان"];
+  const updateRequired=()=>{for(const field of requiredForBooking)inputs[field].required=Boolean(date.value.trim());};
+  date.addEventListener("change",updateRequired);updateRequired();
+  for(const control of [date,...Object.values(inputs)])control.addEventListener("change",()=>control.removeAttribute("aria-invalid"));
+  const report=(text,error=false)=>{message("room-save-status",text,error);message("unified-room-status",text,error);};
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    try {
+      if(date.value.trim() && inputs["وضعیت عمل"]?.value!=="کنسل شده"){
+        const missing=requiredForBooking.filter(field=>!inputs[field].value);
+        if(missing.length){for(const field of missing)inputs[field].setAttribute("aria-invalid","true");report(`رزرو ثبت نشد؛ ${missing.join("، ")} را انتخاب کنید.`,true);inputs[missing[0]].focus();return;}
+      }
+      const data = { "توضیحات": note.value, "قیمت": parseRial(price.value) };
+      for (const [k, s] of Object.entries(inputs)) if (s.value) data[k] = s.value;
+      if (date.value.trim()) data["نوبت عمل"] = parseSheetDate(date.value);
+      demo.saveRoom(c.id, data); renderAll();
+      const reservation=demo.state.surgeries.find(s=>s.caseId===c.id&&s.status==="planned");
+      if(reservation&&typeof pa==="object"){syncPatient?.();const fb=byId("room-save-status");setTimeout(()=>{if(!fb)return;if(pa.isObesity(reservation.type))fb.append(" ",action("آماده‌سازی قبل عمل",()=>{preopState.open=reservation.id;navigateToView("preopcheck");},"text-button"));else fb.append(" · عمل درمانی مرحلهٔ آماده‌سازی قبل عمل ندارد (فقط مالی و توضیحات روز عمل).");});}
+      report(reservation?`رزرو عمل ${dayLabel(reservation.date)} در ${reservation.location} ثبت شد؛ چک‌لیست قبل عمل ساخته شد و پرونده برای اطلاعات مالی آماده است.`:data["وضعیت عمل"]==="کنسل شده"?"لغو برنامهٔ عمل ثبت شد.":"اطلاعات اتاق قوتی ذخیره شد؛ هنوز نوبت عملی رزرو نشده است.");
+    } catch (e) { report(e.message,true); }
+  });
+  return form;
+}
+
+// One shared room form, reached from both the admitted-patient list and the financial stage.
+let roomCaseId=null;
+const admittedState={day:todayISO,service:"all"};
+const admissionIso=r=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(r.at));return ["year","month","day"].map(k=>parts.find(p=>p.type===k).value).join("-");};
+function openUnifiedRoom(id){roomCaseId=id;contextJourneyId=journeyForCase(id)?.id || null;renderUnifiedRoom();navigateToView("hospital");}
+function openDoctorCase(id,tab="surgeon"){
+  if(tab==="room"){openUnifiedRoom(id);return;}
+  doctorsState.open=id;doctorsState.tab=tab;setContext(journeyForCase(id)?.id);renderDoctors();navigateToView("doctors");
+}
+function returnToAdmissionList(c){
+ const reception=demo.state.receptions.filter(r=>r.caseId===c.id).at(-1);doctorsState.open=null;contextJourneyId=null;
+ admittedState.day=reception?admissionIso(reception):admittedState.day;renderAdmitted();navigateToView('admitted');
+}
+function careSummary(c){
+ const box=el('section',undefined,'bt-section clinical-summary'),grid=el('dl',undefined,'demo-case-info');box.append(el('h3','خلاصهٔ بالینی و تصمیم‌های پرونده'),grid);
+ const p=demo.people.find(p=>p.id===c.personId),r=demo.state.receptions.filter(r=>r.caseId===c.id).at(-1),m=c.medical||{},e=c.emr||{},con=c.consultation||{},s=demo.state.surgeries.filter(s=>s.caseId===c.id&&s.status!=='cancelled').at(-1);
+ const pairs=[['بیمار',p?.name],['شماره تماس',p?.phone],['جنسیت',c.emr?.identity?.gender],['تاریخ تولد',(c.emr?.identity?.birthDate||p?.birthDate)?dayLabel(c.emr?.identity?.birthDate||p.birthDate):''],['خدمت درخواستی',demo.services[c.service]],['هدف جراحی',m['هدف مراجعه']||r?.profile?.surgeryGoal],['قد',e['قد']||con.height],['وزن',e['وزن']||con.weight],['BMI',caseBmi(c)],['داروهای مصرفی',m['داروهای مصرفی']],...Object.entries(m).filter(([k])=>!['داروهای مصرفی','هدف مراجعه'].includes(k)),...Object.entries(e).filter(([k])=>['بیماری قلبی','سابقه بستری','شرح سابقه جراحی','شرح بیماری خاص','توضیح تغذیه'].includes(k)),['بیمه پایه',r?.insurance||con.insurance],['بیمه تکمیلی',r?.supplementary||con.supplementary],['نوع بیمه',c.room?.['نوع بیمه']],['شرح مشاورهٔ فروش',con.note],['کارشناس فروش',c.owner]];
+ for(const [key,name] of doctorTabs.filter(([k])=>k!=='room'))for(const [field,value] of Object.entries(c.doctor?.[key]||{}))if(field!=='at')pairs.push([name+' · '+field,value]);
+ if(s)pairs.push(['عمل برنامه‌ریزی‌شده',s.type],['روز عمل',dayLabel(s.date)],['بیمارستان',s.location],['پشتیبان',s.supportOwner]);
+ const recent=c.doses?.at(-1);if(recent)pairs.push(['آخرین تزریق',`${dayLabel(recent.date)} · ${recent.medicine} · ${faDigits(recent.dose)} ${recent.unit}`]);
+ const refs=new Set(c.sourceRefs||[]);for(const record of demo.state.sourceRecords||[])if(refs.has(record.id))for(const field of record.fields)if(/^(قد|وزن|bmi|BMI|بی.ام.آی|دیابت|بیماری.*|حساسیت.*|سابقه.*|داروهای مصرفی|هدف جراحی|هدف مراجعه)$/.test(field.header))pairs.push(['منبع · '+field.header,field.value]);
+ for(const [key,value] of pairs)if(value!==undefined&&value!==null&&!['','ثبت نشده','—'].includes(String(value)))grid.append(el('dt',key),el('dd',String(value)));
+ box.append(action('دیدن پروندهٔ جامع',()=>openCase(c.id),'text-button'));return box;
+}
+function renderAdmitted(){
+  const controls=byId("admitted-filters"),root=byId("admitted-root");if(!root)return;controls.replaceChildren(dayControl("روز پذیرش",admittedState.day,day=>{admittedState.day=day;renderAdmitted();}));
+  const label=el("label","خدمت"),filter=el("select");options(filter,[{id:"all",name:"همهٔ خدمت‌ها"},...Object.entries(demo.services).map(([id,name])=>({id,name}))],admittedState.service);label.append(filter);controls.append(label);filter.addEventListener("change",()=>{admittedState.service=filter.value;renderAdmitted();});root.replaceChildren();
+  const entries=demo.state.receptions.filter(r=>admissionIso(r)===admittedState.day).filter(r=>admittedState.service==="all"||demo.state.cases.find(c=>c.id===r.caseId)?.service===admittedState.service);
+  const table=el("table",undefined,"bt-table"),head=el("thead"),tr=el("tr"),body=el("tbody"),wrap=el("div",undefined,"panel list-table");for(const name of ["بیمار","خدمت","زمان نوبت","ثبت‌کننده نوبت","بخش تکمیل پرونده","عملیات"]){const th=el("th",name);th.scope="col";tr.append(th);}head.append(tr);table.append(head,body);wrap.append(table);root.append(wrap);
+  // دسته‌بندی مثل روز مطب: ویزیت جراحی، بعد عمل، آمپول، درمانی، سایر
+  const grpOf=r=>{const a=demo.state.appointments.find(x=>x.id===r.appointmentId),k=a?appointmentCategory(a):"";return ({obesity:0,postop:1,supportvisit:1,ampoule:2,therapeutic:3})[k]??4;},grpNames=["ویزیت جراحی","ویزیت بعد عمل","آمپول","درمانی","سایر"];let lastG=-1;
+  for(const r of entries.sort((a,b)=>grpOf(a)-grpOf(b)||a.at.localeCompare(b.at))){if(grpOf(r)!==lastG){lastG=grpOf(r);const gr=el("tr",undefined,"group-row"),gc=el("td",`${grpNames[lastG]} (${faDigits(entries.filter(x=>grpOf(x)===lastG).length)})`);gc.colSpan=6;gr.append(gc);body.append(gr);}const c=demo.state.cases.find(c=>c.id===r.caseId),a=demo.state.appointments.find(a=>a.id===r.appointmentId),row=el("tr"),name=el("td"),roleCell=el("td"),role=el("select"),cell=el("td");row.dataset.caseId=c.id;row.dataset.personId=c.personId;
+    options(role,c.service==="surgery"?doctorTabs.map(([id,name])=>({id,name})):c.service==="ampoule"?[{id:"ampoule",name:"ثبت تزریق"}]:[{id:"file",name:"پروندهٔ خدمت"}]);role.setAttribute("aria-label",`بخش تکمیل ${person(c.personId)}`);roleCell.append(role);
+    const open=()=>{if(role.value==="file")openCase(c.id);else openDoctorCase(c.id,role.value);};name.append(action(person(c.personId),open,"row-open"));cell.append(action("باز کردن پرونده",open,"text-button"));row.append(name,el("td",demo.services[c.service]),el("td",faDigits(a?.time || "")),el("td",a?.recordedBy || a?.owner || "—"),roleCell,cell);body.append(row);
+  }
+  if(!entries.length){const row=el("tr"),cell=el("td","پذیرشی در این روز ثبت نشده است.");cell.colSpan=6;row.append(cell);body.append(row);}
+}
+function renderUnifiedRoom(){
+  const root=byId("unified-room-root");if(!root)return;root.replaceChildren();const cases=doctorCases().filter(c=>c.service==="surgery");
+  if(!cases.some(c=>c.id===roomCaseId))roomCaseId=null;
+  if(!roomCaseId){const wrap=dataTable(['بیمار','تاریخ مراجعه','نوع عمل','روز رزرو','بیمارستان','پشتیبان'],cases.map(c=>{const s=demo.state.surgeries.filter(s=>s.caseId===c.id&&s.status!=='cancelled').at(-1);return [action(person(c.personId),()=>openUnifiedRoom(c.id),'row-open'),receptionDay(c)?dayLabel(receptionDay(c)):'',s?.type||c.room?.['نوع عمل'],s?.date?dayLabel(s.date):'',s?.location||c.room?.['بیمارستان'],s?.supportOwner||c.room?.['پشتیبان']];}),'پروندهٔ پذیرش‌شده‌ای وجود ندارد.');root.append(wrap);return;}
+  root.append(action('بازگشت به فهرست',()=>{roomCaseId=null;renderUnifiedRoom();},'text-button cc-back'));
+  const c=cases.find(c=>c.id===roomCaseId);if(!c){root.append(el("p","پس از ثبت پذیرش، پروندهٔ جراحی اینجا نمایش داده می‌شود."));return;}
+  const form=roomForm(c),layout=el("div",undefined,"room-reservation-layout");layout.append(roomSurgeryCalendar(c,form),form);root.append(careSummary(c),layout,importedSourceDetails(c));
+  const plan=demo.state.surgeries.find(s=>s.caseId===c.id&&s.status==='planned');
+  if(plan)root.append(action('ثبت مالی همین عمل',()=>openPatientFinance(plan.id),'text-button'));
+
+}
+
+let roomCalendarMonth=null,roomCalendarCase=null,roomCalendarEditing=false;
+function roomSurgeryCalendar(c,form){
+  const box=el("div",undefined,"booking-calendar room-surgery-calendar");box.id="room-surgery-calendar";
+  const dateField=Array.from(form.querySelectorAll("label")).find(l=>l.querySelector("span")?.textContent==="نوبت عمل")?.querySelector("input");
+  if(!dateField)return box;dateField.readOnly=true;dateField.placeholder="از تقویم روزهای عمل انتخاب کنید";
+  if(roomCalendarCase!==c.id){roomCalendarCase=c.id;roomCalendarMonth=jalaliMonthStart(c.room?.["نوبت عمل"] || todayISO);roomCalendarEditing=false;}
+  const draw=()=>{
+    box.replaceChildren();roomCalendarMonth ||= jalaliMonthStart(todayISO);const days=jalaliMonthDays(roomCalendarMonth),head=el("div",undefined,"calendar-head"),grid=el("div",undefined,"calendar-grid");
+    head.append(action("ماه قبل",()=>{roomCalendarMonth=jalaliMonthStart(addDays(roomCalendarMonth,-1));draw();},"text-button"),el("strong",`روزهای عمل ${jalaliMonthName(roomCalendarMonth)}`),action("ماه بعد",()=>{roomCalendarMonth=addDays(days.at(-1),1);draw();},"text-button"));
+    const edit=action(roomCalendarEditing?"پایان تعیین روزها":"تعیین روزهای عمل",()=>{roomCalendarEditing=!roomCalendarEditing;draw();},"text-button");edit.setAttribute("aria-pressed",String(roomCalendarEditing));box.append(head,edit);
+    for(const w of ["ش","ی","د","س","چ","پ","ج"])grid.append(el("span",w,"calendar-weekday"));for(let i=0;i<persianWeekday(roomCalendarMonth);i++)grid.append(el("span","","calendar-blank"));
+    const selected=dateField.value?parseSheetDate(dateField.value):null;
+    for(const day of days){const available=demo.state.surgeryDays.includes(day),reserved=demo.state.surgeries.filter(s=>s.date===day&&s.status!=="cancelled"),button=action("",()=>{try{
+      if(roomCalendarEditing){demo.setSurgeryDay(day,!available);renderSurgeryCalendar();draw();return;}
+      dateField.value=jalaliText(day);dateField.dispatchEvent(new Event("change",{bubbles:true}));draw();
+    }catch(e){message("unified-room-status",e.message,true);}},`calendar-day${available?" operating-day":""}${reserved.length?" filled":""}${selected===day?" selected":""}`);
+      button.dataset.day=day;button.disabled=!roomCalendarEditing&&!available;button.setAttribute("aria-label",`${dayLabel(day)} · ${available?"روز جراحی":"تعریف نشده"}${reserved.length?` · ${reserved.length} رزرو`:""}`);
+      button.append(el("strong",faDigits(Number(sheetDate(day).slice(8)))));if(reserved.length)button.append(el("small",`${faDigits(reserved.length)} رزرو`));else if(available)button.append(el("small","روز عمل"));const hosp=demo.state.surgeryDayHospitals?.[day];if(available&&hosp)button.append(el("small",hosp,"muted"));grid.append(button);
+    }
+    box.append(grid);
+  };draw();return box;
+}
+
+function ampouleDoseForm(c){
+ const form=el('form',undefined,'bt-form'),set=el('fieldset',undefined,'bt-section'),grid=el('div',undefined,'bt-grid'),inputs={};set.append(el('legend','ثبت تزریق انجام‌شده'));
+ for(const [key,label] of [['date','تاریخ تزریق'],['medicine','نام دارو'],['dose','دوز'],['unit','واحد دوز'],['provider','پزشک / ثبت‌کننده'],['note','یادداشت']]){const field=el('input');field.required=key!=='note';field.maxLength=key==='note'?300:100;if(key==='date')field.value=jalaliText(todayISO);if(key==='dose')field.inputMode='decimal';inputs[key]=field;grid.append(labelled(label,field));}
+ set.append(grid);const save=el('button','ثبت تزریق','refresh-button');save.type='submit';form.append(set,save);
+ // دوز تثبیت (پزشک آمپول): بعد از ثبت، موعد تزریق بعدی در گزارش آمپول و میز کار دیده می‌شود.
+ const stab=el('details',undefined,'cc-auto-details'),cur=c.ampouleStabilization;stab.append(el('summary',cur?`دوز تثبیت: ${cur.medicine} ${faDigits(cur.dose)} ${cur.unit} هر ${faDigits(cur.intervalDays)} روز · موعد بعدی ${jalaliText(demo.ampouleNextDue(c))}`:'تعیین دوز تثبیت (پزشک آمپول)'));
+ const sg=el('div',undefined,'bt-grid'),si={};for(const [k,l,v] of [['medicine','دارو',cur?.medicine||''],['dose','دوز تثبیت',cur?.dose||''],['unit','واحد',cur?.unit||'mg'],['intervalDays','فاصلهٔ تزریق (روز)',cur?.intervalDays||7],['by','پزشک',cur?.by||'']]){const f=el('input');f.value=v;if(k==='dose'||k==='intervalDays')f.inputMode='decimal';si[k]=f;sg.append(labelled(l,f));}
+ stab.append(sg,action('ثبت دوز تثبیت',()=>{try{demo.setAmpouleStabilization(c.id,{medicine:si.medicine.value,dose:faToEn(si.dose.value),unit:si.unit.value,intervalDays:faToEn(si.intervalDays.value),by:si.by.value});form.replaceWith(ampouleDoseForm(c));if(typeof storeSoon==='function')storeSoon();}catch(e){stab.append(el('p',e.message,'data-message warning'));}}, 'refresh-button'));form.append(stab);
+ form.addEventListener('submit',event=>{event.preventDefault();try{demo.saveAmpouleDose(c.id,{...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value])),date:parseSheetDate(inputs.date.value),dose:normalizeDigits(inputs.dose.value)});returnToAdmissionList(c);}catch(e){message('doctors-status',e.message,true);}});return form;
+}

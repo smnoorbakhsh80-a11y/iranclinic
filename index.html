@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-world="rial">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123c35">
+  <meta name="robots" content="noindex,nofollow">
+  <title>پرتال عملیات کلینیک</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="ناوبری اصلی">
+      <a class="brand" href="#overview" aria-label="صفحه‌ی اصلی">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 18V6h3l4 5 4-5h3v12"/><path d="M8 18v-5m8 5v-5"/></svg>
+        </span>
+        <span><strong>پرتال کلینیک</strong><small>پیش‌نمایش داخلی</small></span>
+      </a>
+      <nav class="nav-list" data-space="patient" aria-label="منوی ارتباط با بیمار">
+        <button class="nav-item" type="button" data-view="mydesk"><span>◉</span><span>کارهای امروز من</span></button><button class="nav-item" type="button" data-view="referrals"><span>⇄</span><span>ارجاع بین بخش‌ها</span></button>
+        
+        <button class="nav-item active" type="button" data-view="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+          <span>نمای کلی</span>
+        </button>
+        <button class="nav-item more-toggle" type="button" data-toggle-more aria-expanded="false" aria-controls="more-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+          <span>بخش‌ها</span>
+        </button>
+        <div class="more-menu" id="more-menu">
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-sales-items">۱. ورود لید و کال‌سنتر<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-sales-items" hidden><button class="nav-item nav-subitem" type="button" data-view="ccsalmani"><span>›</span><span>ثبت لید خانم سلمانی</span></button><button class="nav-item nav-subitem" type="button" data-view="ccmohseni"><span>›</span><span>ثبت لید خانم محسنی‌پور</span></button><button class="nav-item nav-subitem" type="button" data-view="ccampoule"><span>›</span><span>ثبت لید آمپول</span></button><button class="nav-item nav-subitem" type="button" data-view="surgeryleads"><span>›</span><span>لیدهای تقسیم‌شده جراحی</span></button><button class="nav-item nav-subitem" type="button" data-view="ampoulepool"><span>›</span><span>لیدهای تقسیم‌شده آمپول</span></button><button class="nav-item nav-subitem" type="button" data-view="instagramleads"><span>›</span><span>لیدهای اینستاگرام (ستایش)</span></button><button class="nav-item nav-subitem" type="button" data-view="websiteintake"><span>›</span><span>لیدهای سایت (فاطمه)</span></button><button class="nav-item nav-subitem" type="button" data-view="saleswork"><span>›</span><span>پیگیری</span></button><button class="nav-item nav-subitem" type="button" data-view="consults"><span>›</span><span>مشاوره مالی و ویزیت آنلاین</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-booking-items">۲. نوبت‌دهی و حضور<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-booking-items" hidden><button class="nav-item nav-subitem" type="button" data-view="appointments"><span>›</span><span>نوبت‌دهی مشترک</span></button><button class="nav-item nav-subitem" type="button" data-view="clinicday"><span>›</span><span>روز مطب</span></button><button class="nav-item nav-subitem" type="button" data-view="schedule"><span>›</span><span>تقویم و نوبت‌دهی</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-reception-items">۳. پذیرش، صندوق و پرونده<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-reception-items" hidden><button class="nav-item nav-subitem" type="button" data-view="reception"><span>›</span><span>ثبت پذیرش</span></button><button class="nav-item nav-subitem" type="button" data-view="admitted"><span>›</span><span>پذیرش‌شده‌های امروز</span></button><button class="nav-item nav-subitem" type="button" data-view="billing"><span>›</span><span>صندوق و صورتحساب پذیرش</span></button><button class="nav-item nav-subitem" type="button" data-view="patientaccount"><span>›</span><span>ودیعه و حساب بیمار</span></button><button class="nav-item nav-subitem" type="button" data-view="intake"><span>›</span><span>مدارک دریافتی از سایت</span></button><button class="nav-item nav-subitem" type="button" data-view="patientfiles"><span>›</span><span>پرونده‌های بیماران</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-room-items">۴. اتاق قوتی و آمادگی قبل عمل<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-room-items" hidden><button class="nav-item nav-subitem" type="button" data-view="hospital"><span>›</span><span>اتاق قوتی</span></button><button class="nav-item nav-subitem" type="button" data-view="preopcheck"><span>›</span><span>آماده‌سازی قبل عمل</span></button><button class="nav-item nav-subitem" type="button" data-view="patientfinance"><span>›</span><span>پرونده‌های مالی عمل</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-doctor-items">۵. روز عمل و کنترل<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-doctor-items" hidden><button class="nav-item nav-subitem" type="button" data-view="doctor"><span>›</span><span>تقویم روزهای جراحی</span></button><button class="nav-item nav-subitem" type="button" data-view="surgerycontrol"><span>›</span><span>کنترل مالی و اقلام عمل</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-support-items">۶. پشتیبانی و تغذیهٔ بعد عمل<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-support-items" hidden><button class="nav-item nav-subitem" type="button" data-view="supportvisits"><span>›</span><span>پیگیری ویزیت</span></button><button class="nav-item nav-subitem" type="button" data-view="postop"><span>›</span><span>تماس‌های روزانه</span></button><button class="nav-item nav-subitem" type="button" data-view="nutrition"><span>›</span><span>ویزیت آنلاین تغذیه</span></button><button class="nav-item nav-subitem" type="button" data-view="ampoulefile"><span>›</span><span>پرونده‌های تزریق آمپول</span></button><button class="nav-item nav-subitem" type="button" data-view="groupsessions"><span>›</span><span>جلسات گروهی تغذیه</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-beauty-items">۷. زیبایی<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-beauty-items" hidden><button class="nav-item nav-subitem" type="button" data-view="beautycalls"><span>›</span><span>تماس و پیگیری (قاسمی، درسا)</span></button><button class="nav-item nav-subitem" type="button" data-view="beautyconsult"><span>›</span><span>مشاورهٔ حضوری</span></button><button class="nav-item nav-subitem" type="button" data-view="beautysales"><span>›</span><span>پذیرش زیبایی (ثبت فروش)، درآمد و قیمت</span></button><button class="nav-item nav-subitem" type="button" data-view="beautyrepeat"><span>›</span><span>یادآوری تکرار خدمات</span></button><button class="nav-item nav-subitem" type="button" data-view="beautyfile"><span>›</span><span>پرونده‌های زیبایی</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-club-items">۸. باشگاه، پیامک و تلفن<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-club-items" hidden><button class="nav-item nav-subitem" type="button" data-view="club"><span>›</span><span>باشگاه مشتریان</span></button><button class="nav-item nav-subitem" type="button" data-view="sms"><span>›</span><span>پنل پیامک</span></button><button class="nav-item nav-subitem" type="button" data-view="voip"><span>›</span><span>تلفن و وویپ</span></button></div></section>
+          <section class="nav-group" data-role-group="manager"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-design-items">تمرین و طراحی (مدیر)<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-design-items" hidden><button class="nav-item nav-subitem" type="button" data-view="demowalkthrough"><span>▷</span><span>تمرین مسیر بیمار</span></button><button class="nav-item nav-subitem" type="button" data-view="integrationmap"><span>⇄</span><span>نقشهٔ یکپارچه</span></button><button class="nav-item nav-subitem" type="button" data-view="scenarios"><span>⚑</span><span>سناریوهای آزمون</span></button></div></section>
+        </div>
+      </nav>
+      <nav class="nav-list" data-space="internal" aria-label="منوی داخلی کلینیک" hidden>
+        <button class="nav-item" type="button" data-view="workdesk"><span>▦</span><span>میز کار</span></button>
+        <button class="nav-item" type="button" data-view="payroll"><span>₪</span><span>پرداختی من</span></button>
+        <button class="nav-item" type="button" data-view="account"><span>☺</span><span>حساب من</span></button>
+        <button class="nav-item more-toggle" type="button" data-toggle-more aria-expanded="false" aria-controls="more-menu-internal"><span>⋯</span><span>بخش‌ها</span></button>
+        <div class="more-menu" id="more-menu-internal">
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="true" aria-controls="nav-mail-items">ارتباط داخلی<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-mail-items"><button class="nav-item nav-subitem" type="button" data-view="chat"><span>◌</span><span>گفت‌وگو و گروه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="letters"><span>✉</span><span>نامه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="minutes"><span>▤</span><span>صورتجلسه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="unitreports"><span>▤</span><span>گزارش روزانهٔ واحدها</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-work-items">کار و برنامه<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-work-items" hidden><button class="nav-item nav-subitem" type="button" data-view="admin"><span>▥</span><span>امور اداری</span></button><button class="nav-item nav-subitem" type="button" data-view="myagenda"><span>◷</span><span>برنامهٔ من (تقویم)</span></button><button class="nav-item nav-subitem" type="button" data-view="myreport"><span>◷</span><span>گزارش بخش من</span></button><button class="nav-item nav-subitem" type="button" data-view="planner"><span>◷</span><span>اهداف و برنامه‌ریزی</span></button></div></section>
+          <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-fin-items">مالی و انبار<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-fin-items" hidden><button class="nav-item nav-subitem" type="button" data-view="fin-receipts"><span>›</span><span>دریافت و پرداخت</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-costs"><span>›</span><span>هزینه و درآمد</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-pettycash"><span>›</span><span>تنخواه</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-transfers"><span>›</span><span>انتقال وجه</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-cheques"><span>›</span><span>چک‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-installments"><span>›</span><span>اقساط</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-deposits"><span>›</span><span>ودیعه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-vouchers"><span>›</span><span>اسناد و دفتر روزنامه</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-review"><span>›</span><span>مرور حساب‌ها و اسناد</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-surgerymonth"><span>›</span><span>تحلیل ماهانهٔ عمل</span></button><button class="nav-item nav-subitem" type="button" data-view="inv-factors"><span>›</span><span>فاکتورها</span></button><button class="nav-item nav-subitem" type="button" data-view="inv-transfers"><span>›</span><span>حواله‌های انبار</span></button><button class="nav-item nav-subitem" type="button" data-view="inv-count"><span>›</span><span>انبارگردانی</span></button><button class="nav-item nav-subitem" type="button" data-view="inv-products"><span>›</span><span>کالا و پکیج</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-treasury"><span>›</span><span>شرکت‌ها و صرافی</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-reconcile"><span>›</span><span>تطبیق مالی</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-month"><span>›</span><span>داده ماه (مبنای مالی)</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-split"><span>›</span><span>تقسیم سود نهایی</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-forecast"><span>›</span><span>پیش‌بینی عمل و سود</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-bankrec"><span>›</span><span>مغایرت‌گیری بانک</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-payroll"><span>›</span><span>حقوق پرسنل</span></button><button class="nav-item nav-subitem" type="button" data-view="fin-setup"><span>›</span><span>تعاریف پایه مالی</span></button></div></section>
+          
+          <section class="nav-group">
+            <h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-marketing-items">محتوا و تبلیغات<span aria-hidden="true">⌄</span></button></h2>
+            <div class="nav-group-items" id="nav-marketing-items" hidden>
+              <button class="nav-item nav-subitem" type="button" data-view="contentsheet"><span>۱</span><span>محتوا (از شیت کسری و نگین)</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="adsmanual"><span>۲</span><span>تبلیغات (ثبت دستی)</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="contentplan"><span>۳</span><span>برنامهٔ محتوا (کارها)</span></button>
+            </div>
+          </section>
+          <section class="nav-group">
+            <h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-reports-items">گزارش‌های مدیریتی<span aria-hidden="true">⌄</span></button></h2>
+            <div class="nav-group-items" id="nav-reports-items" hidden><button class="nav-item nav-subitem" type="button" data-view="reportsmgmt"><span>▦</span><span>گزارش بخش‌ها (از پنل)</span></button><button class="nav-item nav-subitem" type="button" data-view="financial"><span>▤</span><span>مالی مدیر (شیت)</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="benchmark"><span>•</span><span>بنچمارک</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="journeyentry"><span>◷</span><span>سفر بیمار (شیت)</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="crm"><span>▤</span><span>گزارش سی‌آر‌ام</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="reports"><span>•</span><span>خلاصهٔ شیت‌ها</span></button>
+            </div>
+          </section>
+          <section class="nav-group nav-secondary-group">
+            <h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-tools-items">تنظیمات و اتصال‌ها<span aria-hidden="true">⌄</span></button></h2>
+            <div class="nav-group-items" id="nav-tools-items" hidden>
+              <button class="nav-item nav-subitem" type="button" data-view="users"><span>☷</span><span>کاربران و دسترسی‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="connections"><span>↔</span><span>اتصال‌ها و سامانه‌ها</span></button>
+              <button class="nav-item nav-subitem" type="button" data-view="financial" id="manager-nav" hidden><span>▤</span><span>داشبورد مالی مدیر</span></button>
+            </div>
+          </section>
+        </div>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>گزارش محلی؛ فرم آزمایشی</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <div class="space-switch" role="tablist" aria-label="فضای کار">
+            <button type="button" role="tab" data-space="patient" aria-selected="true">ارتباط با بیمار</button>
+            <button type="button" role="tab" data-space="internal" aria-selected="false">داخلی کلینیک</button>
+          </div>
+          <nav class="crumbs" id="page-crumbs" aria-label="مسیر صفحه"></nav>
+          <h1 id="page-title">نمای کلی</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="environment"><span class="status-dot" id="connection-dot"></span><span id="connection-label">در حال بررسی اتصال محلی</span></span>
+          <button class="command-open" id="command-open" type="button" aria-label="جست‌وجو و رفتن به صفحه یا بیمار">جست‌وجو<kbd>⌘K</kbd></button>
+          <label class="internal-me">کاربر<select id="internal-me"></select></label>
+          <button class="manager-entry-button" id="manager-entry" type="button">ورود مدیر</button>
+          <div class="avatar" aria-label="حساب مدیر">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          </div>
+        </div>
+      </header>
+
+      <div class="notice" role="status">
+        <span class="notice-icon" aria-hidden="true">i</span>
+        <p><strong>نسخهٔ آزمایشی</strong> · گزارش‌ها فقط‌خواندنی‌اند؛ تغییرات فرم با بازخوانی صفحه پاک می‌شوند.</p>
+      </div>
+
+      <section class="view active" id="view-overview" aria-labelledby="page-title">
+        <div class="section-heading"><div><h2 id="overview-title">نمای کلی</h2></div></div>
+        <div id="ov-root"></div>
+        <div class="ov-legacy" hidden><div id="today-label"></div><div id="overview-period"></div><div id="sync-status"></div><div id="overview-cards"></div><div id="live-data-section"></div><div id="refresh-data"></div><div id="data-message"></div><div id="live-data-cards"></div><div id="data-updated"></div><button id="refresh-data" type="button" hidden></button></div>
+      </section>
+
+      <section class="view" id="view-callcenter" aria-labelledby="callcenter-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="callcenter-title">فرم کال‌سنتر</h2></div>
+          <span class="tag neutral">بدون ذخیره یا ارسال</span>
+        </div>
+        
+        <div class="route-cards">
+          <article class="panel route-card">
+            <div><h3>فرم‌های سایت فاطمه</h3><p>ثبت در تب اپراتور کال‌سنتر؛ منبع لید با «فرم سایت» از پیش انتخاب می‌شود.</p></div>
+            <button class="text-button" type="button" data-open="callcenter" data-source="فرم سایت">رفتن به فرم سایت</button>
+          </article>
+          <article class="panel route-card">
+            <div><h3>لیدهای دایرکت ستایش</h3><p>فرم جداگانه بر اساس ستون‌های دستی تب «لید ستایش».</p></div>
+            <button class="text-button" type="button" data-open="instagramleads">رفتن به ورودی دایرکت</button>
+          </article>
+        </div>
+        <form class="panel entry-form" id="callcenter-form" autocomplete="off">
+          <div class="entry-toolbar"><label for="demo-sheet-callcenter-person">مراجع ساختگی برای اتصال این ردیف به مسیر</label><select id="demo-sheet-callcenter-person"></select><button class="text-button" id="demo-sheet-callcenter-transfer" type="button">ثبت نتیجهٔ نمونه و ادامهٔ مسیر</button></div>
+          <div class="entry-toolbar">
+            <label for="callcenter-operator">تب مقصد در ساختار فعلی</label>
+            <select id="callcenter-operator" name="operator">
+              <option value="سلمانی">سلمانی</option>
+              <option value="محسنی پور">محسنی پور</option>
+            </select>
+          </div>
+          <div id="callcenter-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="callcenter-form-status" role="status" aria-live="polite">این فرم فقط پیش‌نمایش است و اطلاعاتش ذخیره نمی‌شود.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-instagramleads" aria-labelledby="instagramleads-title" hidden>
+        <div class="section-heading"><div><h2 id="instagramleads-title">لیدهای ستایش</h2></div><button class="refresh-button" id="setayesh-new" type="button">لید جدید</button></div>
+        <p id="setayesh-status" class="data-message" role="status" aria-live="polite"></p>
+        <div id="setayesh-list"></div>
+        <form class="panel bt-form cc-record" id="instagram-leads-form" autocomplete="off" hidden>
+          <header class="cc-record-head"><h3>لید جدید دایرکت</h3></header>
+          <fieldset class="bt-section"><legend>اطلاعات لید <small>· همان ستون‌هایی که ستایش در تب «لید ستایش» پر می‌کند</small></legend>
+            <label class="bt-field"><span>مراجع ساختگی (به‌جای نام و شماره)</span><select id="demo-sheet-instagram-person"></select></label>
+            <div id="instagram-leads-fields"></div>
+          </fieldset>
+          <div class="bt-actions cc-actions"><button class="refresh-button" id="demo-sheet-instagram-transfer" type="button">ثبت و تحویل به کال‌سنتر</button><button class="text-button" id="setayesh-cancel" type="button">انصراف</button></div>
+          <p id="instagram-leads-status" class="data-message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="view" id="view-adsentry" aria-labelledby="adsentry-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="adsentry-title">تبلیغات فاطمه</h2></div>
+          <button class="refresh-button" id="refresh-marketing" type="button">تازه‌سازی وضعیت منابع</button>
+        </div>
+        
+        <p class="data-message" id="ads-source-status" role="status" aria-live="polite">در حال بررسی فایل همگام‌شده‌ی تبلیغات…</p>
+        <form class="panel entry-form" id="ads-entry-form" autocomplete="off">
+          <div id="ads-entry-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="ads-entry-status" role="status" aria-live="polite">اطلاعات تبلیغات ذخیره یا ارسال نمی‌شود.</p>
+          </div>
+        </form>
+        <article class="panel route-card">
+          <div><h3>فرم سایت، مسیر جداگانه ندارد</h3><p>لیدهای دریافتی فرم سایت فاطمه در تب اپراتور کال‌سنتر ثبت می‌شوند؛ منبع را «فرم سایت» بگذارید.</p></div>
+          <button class="text-button" type="button" data-open="callcenter" data-source="فرم سایت">رفتن به ثبت لید سایت</button>
+        </article>
+      </section>
+
+      <section class="view" id="view-digitalentry" aria-labelledby="digitalentry-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="digitalentry-title">محتوای دیجیتال</h2></div>
+          <span class="tag neutral">فرم آزمایشی</span>
+        </div>
+        
+        <p class="data-message" id="digital-content-status" role="status" aria-live="polite">در حال بررسی خروجی محلی تقویم دیجیتال…</p>
+        <form class="panel entry-form" id="digital-entry-form" autocomplete="off">
+          <div class="entry-toolbar">
+            <label for="digital-entry-type">نوع ثبت</label>
+            <select id="digital-entry-type" name="entryType">
+              <option value="post">تقویم پست (کسری)</option>
+              <option value="story">تقویم استوری (نگین)</option>
+              <option value="idea">بانک ایده</option>
+            </select>
+          </div>
+          <div id="digital-entry-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="digital-entry-status" role="status" aria-live="polite">اطلاعات محتوایی ذخیره یا ارسال نمی‌شود.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-ampouledata" aria-labelledby="ampouledata-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="ampouledata-title">آمپول</h2></div>
+          <span class="tag neutral">فرم آزمایشی</span>
+        </div>
+        
+        <p class="data-message" id="ampoule-source-status" role="status" aria-live="polite">در حال بررسی خروجی محلی شیت آمپول…</p>
+        <form class="panel entry-form" id="ampoule-entry-form" autocomplete="off">
+          <div class="entry-toolbar">
+            <label for="ampoule-entry-target">تب مقصد</label>
+            <select id="ampoule-entry-target" name="target">
+              <option value="لیدها">لیدها</option>
+              <option value="درسا">درسا</option>
+              <option value="محسنی‌پور">محسنی‌پور</option>
+              <option value="سلمانی">سلمانی</option>
+            </select>
+          </div>
+          <div id="ampoule-entry-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="ampoule-entry-status" role="status" aria-live="polite">اطلاعات آمپول ذخیره یا ارسال نمی‌شود.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-journeyentry" aria-labelledby="journeyentry-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="journeyentry-title">سفر بیمار</h2></div>
+          <span class="tag neutral">فقط‌خواندنی</span>
+        </div>
+        
+        <p class="data-message" id="journey-source-status" role="status" aria-live="polite">در حال خواندن خلاصه‌ی سفر بیمار…</p>
+        <form class="panel journey-filter" id="journey-date-filter" autocomplete="off">
+          <div class="journey-filter-fields">
+            <label class="entry-field" for="journey-start-month"><span>از ماه شمسی (سال/ماه)</span><input id="journey-start-month" inputmode="numeric" placeholder="۱۴۰۵/۰۸" dir="ltr" required></label>
+            <label class="entry-field" for="journey-end-month"><span>تا ماه شمسی (سال/ماه)</span><input id="journey-end-month" inputmode="numeric" placeholder="۱۴۰۵/۰۸" dir="ltr" required></label>
+            <button class="refresh-button" type="submit">اعمال فیلتر</button>
+          </div>
+          <p class="journey-filter-hint" id="journey-filter-status" role="status" aria-live="polite">فیلتر بر اساس ماه است؛ فقط ماه‌های موجود در خروجی شیت قابل گزارش‌اند.</p>
+        </form>
+        <div class="section-heading"><div><h2 id="journey-period">—</h2></div></div>
+        <div class="live-data-grid" id="journey-metrics"></div>
+        <p class="data-message warning" id="journey-detail-filter-note" hidden></p>
+        <section id="journey-source-details">
+          <div class="section-heading"><div><h2>تبدیل هر منبع تا عمل</h2></div></div>
+          <div id="journey-source-table"></div>
+        </section>
+        <section id="journey-campaign-details">
+          <div class="section-heading"><div><h2>نتیجه‌ی هر کمپین</h2></div></div>
+          <div id="journey-campaign-table"></div>
+        </section>
+        <div class="section-heading"><div><h2>ورود لید به تفکیک ماه</h2></div></div>
+        <div id="journey-month-table"></div>
+      </section>
+
+      <section class="view" id="view-financial" aria-labelledby="financial-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="financial-title">داشبورد مالی مدیر</h2></div>
+          <span class="tag neutral" id="finance-access-status">ورود مدیر لازم است</span>
+        </div>
+        <form class="panel manager-login-panel" id="manager-login" autocomplete="off">
+          <div>
+            
+            <h3>ورود مدیر</h3>
+            <p class="muted">برای مشاهده‌ی شاخص‌های مالی، رمز مدیریتی را وارد کنید. نشست پس از ۳۰ دقیقه بی‌کاری منقضی می‌شود.</p>
+          </div>
+          <label class="entry-field" for="manager-password">
+            <span>رمز مدیریتی</span>
+            <input id="manager-password" name="password" type="password" required maxlength="256" autocomplete="current-password">
+          </label>
+          <button class="refresh-button" type="submit" id="manager-login-submit">ورود امن</button>
+          <p class="data-message" id="manager-login-status" role="status" aria-live="polite"></p>
+        </form>
+        <div id="financial-dashboard" hidden>
+          
+          <div class="section-heading" id="finance-basis">
+            <div><h2>عملکرد مالی ماهانه</h2></div>
+            <button class="refresh-button" id="finance-refresh" type="button">به‌روزرسانی</button>
+          </div>
+          <p class="data-message" id="finance-source-status" role="status" aria-live="polite">در حال خواندن خلاصه‌های مالی مجاز…</p>
+          <div class="live-data-grid" id="finance-overview"></div>
+          <div class="section-heading finance-subheading">
+            <div><h2>خلاصه‌ی تجمیعی حقوق</h2></div>
+            <span class="tag neutral">بدون اطلاعات فردی</span>
+          </div>
+          <div class="panel note-panel" id="finance-payroll-summary">
+            <strong>داده‌ی تجمیعی هنوز ارائه نشده است</strong>
+            <p>برای نمایش هزینه‌ی ماهانه، یک خروجی مستقل شامل جمع کل هر دوره و بدون نام، ریز پرداخت یا شناسه‌ی افراد لازم است. شیت حقوق از این پرتال خوانده نمی‌شود.</p>
+          </div>
+          <div class="section-heading finance-subheading"><div><h2>مراکز سود</h2></div><span class="tag neutral">واحد: ریال</span></div>
+          <div class="panel finance-table-panel" id="finance-centers"></div>
+          <section id="finance-surgery-items-section">
+            <div class="section-heading finance-subheading"><div><h2>عمل و واریزی</h2></div><span class="tag neutral">واحد مالی: تومان</span></div>
+            <div class="live-data-grid" id="finance-surgery-items"></div>
+          </section>
+          <section id="finance-beauty-finance">
+            <div class="section-heading finance-subheading"><div><h2>درآمد تجمیعی زیبایی</h2></div><span class="tag neutral">واحد: تومان</span></div>
+            <p class="data-message" id="finance-beauty-issues" role="status" aria-live="polite"></p>
+            <div class="live-data-grid" id="finance-beauty-income"></div>
+          </section>
+          <section id="finance-costs">
+            <div class="section-heading finance-subheading"><div><h2>از ۱۲ مرداد</h2></div><span class="tag neutral">منبع تأییدنشده</span></div>
+            <div class="panel note-panel"><strong>این گزارش هنوز به داده‌ی مجاز وصل نشده است</strong><p>برای نمایش هزینه‌ها باید منبع و بازه‌ی گزارش در کاتالوگ تأیید شود. تا آن زمان عددی محاسبه یا نمایش داده نمی‌شود.</p></div>
+          </section>
+          <div class="entry-actions">
+            <button class="refresh-button secondary-button" id="manager-logout" type="button">خروج از بخش مالی</button>
+            <p>نشست مالی فقط در حافظه‌ی سرور نگه‌داری می‌شود.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-beautyentry" aria-labelledby="beautyentry-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="beautyentry-title">فرم زیبایی</h2></div>
+          <span class="tag neutral">بدون ذخیره یا ارسال</span>
+        </div>
+        <div class="panel referral-panel" id="referrals-beauty"></div>
+        <section class="live-data-section" aria-labelledby="beauty-dashboard-title">
+          <div class="section-heading">
+            <div><h2 id="beauty-dashboard-title">قیف فروش و پیگیری</h2></div>
+            <button class="refresh-button" id="refresh-beauty-dashboard" type="button">دریافت تازه‌ترین خروجی</button>
+          </div>
+          <p class="data-message" id="beauty-dashboard-status" role="status" aria-live="polite">در حال خواندن داشبورد تجمیعی زیبایی…</p>
+          <div class="live-data-grid" id="beauty-dashboard-metrics"></div>
+        </section>
+        
+        <form class="panel entry-form" id="beauty-entry-form" autocomplete="off">
+          <div class="entry-toolbar">
+            <label for="beauty-operator">تب کال‌سنتر زیبایی</label>
+            <select id="beauty-operator" name="operator">
+              <option value="قاسمی">قاسمی</option>
+              <option value="درسا">درسا</option>
+            </select>
+          </div>
+          <div id="beauty-entry-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="beauty-entry-status" role="status" aria-live="polite">ورودی‌های این فرم ذخیره یا ارسال نمی‌شوند.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-supportentry" aria-labelledby="supportentry-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="supportentry-title">فرم پشتیبانی</h2></div>
+          <span class="tag neutral">بدون ذخیره یا ارسال</span>
+        </div>
+        
+        <form class="panel entry-form" id="support-entry-form" autocomplete="off">
+          <div class="entry-toolbar">
+            <label for="support-operator">تب پشتیبان</label>
+            <select id="support-operator" name="operator">
+              <option value="خوش سرور">خوش سرور</option>
+              <option value="غفاری ">غفاری</option>
+            </select>
+          </div>
+          <div id="support-entry-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="support-entry-status" role="status" aria-live="polite">این فرم فقط پیش‌نمایش است و اطلاعاتش ذخیره نمی‌شود.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-surgeryentry" aria-labelledby="surgeryentry-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="surgeryentry-title">فرم اتاق عمل</h2></div>
+          <span class="tag neutral">بدون ذخیره یا ارسال</span>
+        </div>
+        
+        <form class="panel entry-form" id="surgery-entry-form" autocomplete="off">
+          <div class="entry-toolbar">
+            <label for="surgery-source">تب ورود اطلاعات</label>
+            <select id="surgery-source" name="source">
+              <option value="Room">Room (حضوری)</option>
+              <option value="آنلاین">آنلاین</option>
+            </select>
+          </div>
+          <div id="surgery-entry-fields"></div>
+          <div class="entry-actions">
+            <button class="refresh-button" type="submit">بررسی فرم آزمایشی</button>
+            <p id="surgery-entry-status" role="status" aria-live="polite">این فرم فقط پیش‌نمایش است و اطلاعاتش ذخیره نمی‌شود.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-workflows" aria-labelledby="workflows-title" hidden>
+        <div class="section-heading"><div><h2 id="workflows-title">فرایندها</h2></div><span class="tag neutral">قابل تنظیم پس از تأیید</span></div>
+        <div class="workflow-grid">
+          <article class="panel workflow-card"><span class="workflow-number">۰۱</span><h3>فروش و کال‌سنتر</h3><p>ثبت سرنخ، پیگیری، نوبت و ارجاع به مرحله‌ی بعد.</p><div class="workflow-meta"><span>ساختار فرم آماده‌ی بررسی</span><span>ذخیره‌سازی هنوز فعال نیست</span></div><button class="text-button" type="button" data-open="callcenter">رفتن به فرم کال‌سنتر</button></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۲</span><h3>پشتیبانی</h3><p>ثبت درخواست، دسته‌بندی، ارجاع و پیگیری تا بسته‌شدن کار.</p><div class="workflow-meta"><span>فرم مطابق سرستون شیت</span><span>ذخیره‌سازی خاموش</span></div><button class="text-button" type="button" data-open="supportentry">رفتن به فرم پشتیبانی</button></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۳</span><h3>مراجعه و اتاق عمل</h3><p>ثبت در تب خام Room یا آنلاین؛ گزارش تحلیلی فقط خروجی محاسباتی است.</p><div class="workflow-meta"><span>فرم مطابق سرستون شیت</span><span>ذخیره‌سازی خاموش</span></div><button class="text-button" type="button" data-open="surgeryentry">رفتن به فرم اتاق عمل</button></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۴</span><h3>گزارش مدیریتی</h3><p>نمایش شاخص‌های تجمیعی، کیفیت داده و تاریخ به‌روزرسانی.</p><div class="workflow-meta"><span>بدون داده‌ی ساختگی</span><span>در انتظار تعریف شاخص</span></div></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۵</span><h3>تبلیغات فاطمه</h3><p>ثبت آزمایشی کمپین، منبع متناظر، هدف و هزینه به تومان.</p><div class="workflow-meta"><span>مطابق تب تبلیغات</span><span>ذخیره‌سازی خاموش</span></div><button class="text-button" type="button" data-open="adsentry">رفتن به تبلیغات</button></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۶</span><h3>تقویم کسری و نگین</h3><p>فرم پس از همگام‌سازی و بررسی سرستون‌های واقعی فعال می‌شود.</p><div class="workflow-meta"><span>فایل محلی بررسی می‌شود</span><span>بدون فیلد حدسی</span></div><button class="text-button" type="button" data-open="digitalentry">وضعیت تقویم</button></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۷</span><h3>سفر بیمار</h3><p>نمایش شمارش‌های تجمیعی لید، نوبت، حضور و عمل در بازه‌ی شیت.</p><div class="workflow-meta"><span>فقط‌خواندنی</span><span>بدون ردیف هویتی</span></div><button class="text-button" type="button" data-open="journeyentry">دیدن سفر بیمار</button></article>
+          <article class="panel workflow-card"><span class="workflow-number">۰۸</span><h3>کال‌سنتر زیبایی</h3><p>ثبت آزمایشی اطلاعات تماس و پیگیری در تب قاسمی یا درسا.</p><div class="workflow-meta"><span>مطابق فرم زیبایی</span><span>ذخیره‌سازی خاموش</span></div><button class="text-button" type="button" data-open="beautyentry">رفتن به فرم زیبایی</button></article>
+        </div>
+        <div class="panel note-panel"><strong>قاعده‌ی این نمونه</strong><p>فعلاً هیچ فرمی اطلاعات واقعی نمی‌گیرد و هیچ اقدامی در شیت یا سامانه‌ی دیگری انجام نمی‌دهد.</p></div>
+      </section>
+
+      <section class="view" id="view-teams" aria-labelledby="teams-title" hidden>
+        <div class="section-heading"><div><h2 id="teams-title">واحدها</h2></div><span class="tag neutral">نمای مفهومی</span></div>
+        <div class="team-grid">
+          <article class="panel team-card"><span class="team-symbol">ف</span><div><h3>فروش و کال‌سنتر</h3><p>پیگیری سرنخ و ثبت مراحل فروش</p></div><span class="tag neutral">دسترسی تعریف نشده</span></article>
+          <article class="panel team-card"><span class="team-symbol blue">پ</span><div><h3>پشتیبانی</h3><p>درخواست‌ها و کارهای پیگیری</p></div><span class="tag neutral">دسترسی تعریف نشده</span></article>
+          <article class="panel team-card"><span class="team-symbol amber">ک</span><div><h3>کلینیک و پذیرش</h3><p>هماهنگی مراحل مراجعه</p></div><span class="tag neutral">دسترسی تعریف نشده</span></article>
+          <article class="panel team-card"><span class="team-symbol violet">م</span><div><h3>مدیریت</h3><p>گزارش‌های تجمیعی و سلامت فرایند</p></div><span class="tag neutral">دسترسی تعریف نشده</span></article>
+        </div>
+        
+      </section>
+
+      <section class="view" id="view-reports" aria-labelledby="reports-title" hidden>
+        <div class="section-heading"><div><h2 id="reports-title">گزارش‌های بخش‌ها</h2></div><span class="tag neutral">مالی در بخش مدیر</span></div>
+        <div class="report-list">
+          <article class="panel report-row"><span class="report-icon">↗</span><div><h3>فروش و کال‌سنتر</h3><p>شاخص‌های تجمیعی موجود در «نمای کلی»؛ گزارش تفصیلی خودکار در این صفحه تولید نمی‌شود.</p></div><span class="report-status">خروجی محلی</span></article>
+          <article class="panel report-row"><span class="report-icon blue">♡</span><div><h3>پشتیبانی</h3><p>خلاصه‌ی تب داشبورد با بازه‌ی ثبت‌شده در همان گزارش.</p></div><span class="report-status">خروجی محلی</span></article>
+          <article class="panel report-row"><span class="report-icon amber">▤</span><div><h3>محتوا و تبلیغات</h3><p>داده‌ی تجمیعی سفر بیمار و فایل‌های بازاریابی مجاز؛ گزارش سایت هنوز به منبع داده‌ی معتبر وصل نشده است.</p></div><span class="report-status">بخشی موجود</span></article>
+          <article class="panel report-row"><span class="report-icon violet">◷</span><div><h3>زیبایی و اتاق عمل</h3><p>شاخص‌های مجاز در نمای کلی؛ گزارش تفصیلی واحدها هنوز ساخته نشده است.</p></div><span class="report-status">بخشی موجود</span></article>
+          <article class="panel report-row"><span class="report-icon">◷</span><div><h3>بنچمارک، سی‌آر‌ام و سفر بیمار</h3><p>صفحه‌های بنچمارک و سی‌آر‌ام فعلاً وضعیت منبع را نشان می‌دهند؛ سفر بیمار شامل خروجی تجمیعی موجود است.</p></div><span class="report-status">محدود</span></article>
+          <article class="panel report-row"><span class="report-icon blue">▤</span><div><h3>سلامت داده</h3><p>زمان آخرین خروجی و آخرین تاریخ لید در بخش «نمای کلی».</p></div><span class="report-status">قابل مشاهده</span></article>
+          <div class="panel note-panel"><strong>گزارش مالی جداست</strong><p>گزارش‌های مالی فقط در بخش مدیر و پس از ورود در دسترس‌اند؛ اطلاعات فردی حقوق در این پرتال خوانده یا نمایش داده نمی‌شود.</p></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-benchmark" aria-labelledby="benchmark-title" hidden>
+        <div class="section-heading"><div><h2 id="benchmark-title">بنچمارک</h2></div><button class="refresh-button" id="benchmark-refresh" type="button">به‌روزرسانی</button></div>
+        <p class="data-message" id="benchmark-source-status" role="status" aria-live="polite">در حال بررسی خروجی شیت بنچمارک…</p>
+        <div id="benchmark-tabs" class="benchmark-tabs"></div>
+        <div class="panel note-panel"><strong>منبع و حریم داده</strong><p>اطلاعات از خروجی فقط‌خواندنی شیت مرجع بنچمارک می‌آید. تب‌های مخفی نمایش داده نمی‌شوند و ستون‌های دارای سرستون اطلاعات فردی حذف می‌شوند.</p></div>
+      </section>
+
+      <section class="view" id="view-crm" aria-labelledby="crm-title" hidden>
+        <div class="section-heading"><div><h2 id="crm-title">گزارش ماهانه‌ی سی‌آر‌ام</h2></div><span class="tag neutral" id="crm-access-status">ورود مدیر لازم است</span></div>
+        <div class="panel note-panel" id="crm-access-required">
+          <strong>گزارش‌های سی‌آر‌ام فقط برای مدیر باز می‌شوند</strong>
+          <p>برای بارگذاری خروجی ماهانه و دیدن خلاصه‌های تجمیعی، ابتدا وارد بخش مدیر شوید. فایل خام روی دیسک ذخیره نمی‌شود؛ فقط آمار ناشناس ماهانه نگه‌داری می‌شود.</p>
+          <button class="text-button" type="button" data-open="financial">ورود مدیر</button>
+        </div>
+        <div id="crm-manager-content" hidden>
+          
+          <form class="panel entry-form" id="crm-import-form" autocomplete="off">
+            <div class="entry-grid">
+              <label class="entry-field" for="crm-month"><span>ماه گزارش شمسی</span><input id="crm-month" name="month" inputmode="numeric" placeholder="۱۴۰۵/۰۸" required></label>
+              <label class="entry-field" for="crm-workbook"><span>فایل خروجی CRM (xlsx، حداکثر ۱۲ مگابایت)</span><input id="crm-workbook" name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
+            </div>
+            <div class="entry-actions">
+              <button class="refresh-button" id="crm-inspect" type="button">بررسی سرستون‌های فایل</button>
+              <p id="crm-import-status" role="status" aria-live="polite">گزارش‌های تاریخی در پوشه‌ی محلی پیدا نشدند؛ پس از بارگذاری می‌توان ماه‌های قبل را هم به‌تدریج اضافه کرد.</p>
+            </div>
+            <div id="crm-column-mapping" hidden></div>
+            <div class="entry-actions" id="crm-save-actions" hidden>
+              <label class="crm-replace-option"><input id="crm-replace-existing" type="checkbox"> جایگزینی گزارش موجود همین ماه</label>
+              <button class="refresh-button" id="crm-import-submit" type="submit">محاسبه و ذخیره‌ی خلاصه</button>
+            </div>
+          </form>
+          <section aria-labelledby="crm-history-title">
+            <div class="section-heading"><div><h2 id="crm-history-title">روند ماهانه</h2></div><button class="refresh-button" id="crm-refresh" type="button">تازه‌سازی</button></div>
+            <p class="data-message" id="crm-history-status" role="status" aria-live="polite">در حال خواندن گزارش‌های ذخیره‌شده…</p>
+            <div id="crm-report-list" class="crm-report-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-sitereport" aria-labelledby="sitereport-title" hidden>
+        <div class="section-heading"><div><h2 id="sitereport-title">گزارش سایت</h2></div><span class="tag neutral">منبع تأیید نشده</span></div>
+        <div class="panel note-panel"><strong>داده‌ی تحلیلی سایت در دسترس نیست</strong><p>خروجی معتبر و محلی برای بازدید، فرم‌ها یا عملکرد سایت شناسایی نشده است؛ بنابراین عددی نمایش داده نمی‌شود.</p></div>
+      </section>
+
+      <section class="view" id="view-connections" aria-labelledby="connections-title" hidden>
+        <div class="section-heading"><div><h2 id="connections-title">سامانه‌ها و منابع داده</h2></div><span class="tag neutral">همه‌ی اتصال‌ها خاموش‌اند</span></div>
+        <div class="panel connection-detail">
+          <div class="connection-detail-row"><span class="connection-logo sheets">ش</span><div><h3>برگه‌های گوگل</h3><p>خواندن فقط‌خواندنی از فایل‌های خروجی که Google Drive روی همین مک همگام می‌کند؛ برای دیدن تغییرها، همگام‌سازی Drive باید کامل باشد.</p></div><span class="tag neutral">فقط‌خواندنی</span></div>
+          <div class="connection-detail-row"><span class="connection-logo crm">ب</span><div><h3>سامانه‌ی بستان‌طب</h3><p>نیازمند مستند رسمی رابط یا روش گزارش‌گیری مجاز و حساب آزمایشی.</p></div><span class="tag neutral">در انتظار مستندات</span></div>
+          <div class="connection-detail-row"><span class="connection-logo tasks">م</span><div><h3>میزیتو</h3><p>نیازمند مستند رسمی اتصال، سطح دسترسی و نمونه‌ی آزمایشی.</p></div><span class="tag neutral">در انتظار مستندات</span></div>
+          <div class="connection-detail-row"><span class="connection-logo apps">ا</span><div><h3>اسکریپت‌های گوگل</h3><p>این نسخه از خروجی‌های موجود می‌خواند و خودش به گوگل یا Apps Script درخواست نمی‌فرستد.</p></div><span class="tag neutral">بدون دسترسی مستقیم</span></div>
+        </div>
+        <div class="panel note-panel"><strong>مرز این نسخه</strong><p>سرویس فقط روی همین مک و فقط برای خواندن سه خروجی کال‌سنتر، پشتیبانی و جراحی اجرا می‌شود. هیچ داده‌ای به شیت نوشته نمی‌شود و دسترسی شبکه‌ای یا کاربری برای کارکنان فعال نیست.</p></div>
+      </section>
+
+      <section class="view" id="view-employeeapp" aria-labelledby="employeeapp-title" hidden>
+        <div class="section-heading">
+          <div><h2 id="employeeapp-title">اپ کارکنان</h2></div>
+          <span class="tag neutral">ورود جداگانه</span>
+        </div>
+        <article class="panel employee-app-panel">
+          <span class="employee-app-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 7h6m-6 4h6m-6 4h3"/></svg>
+          </span>
+          <div>
+            <h3>نوربخش در مسیر جداگانه می‌ماند</h3>
+            <p>برای حفاظت از اطلاعات فردی و نشست‌های کاربران، کد و سرور این اپ داخل پرتال عمومی ادغام نشده‌اند. این بخش فقط جایگاه دسترسی مستقل را آماده می‌کند.</p>
+            <p class="employee-app-status" id="employee-app-status">پیوند امن اپ هنوز برای این پرتال تنظیم نشده است.</p>
+          </div>
+          <button class="refresh-button" id="open-employee-app" type="button" disabled>رفتن به اپ کارکنان</button>
+        </article>
+        <div class="panel note-panel"><strong>حفاظت از دسترسی</strong><p>ورود، سطح دسترسی، نشست و سرور اپ کارکنان باید مستقل باقی بمانند. نشانی استقرار یا تنظیم اتصال را در کد عمومی قرار ندهید؛ اتصال فقط پس از تأیید نشانی رسمی و بررسی دسترسی‌ها فعال می‌شود.</p></div>
+      </section>
+
+      <section class="view" id="view-appointments" data-mode="booking" aria-labelledby="appointments-title" hidden>
+        <div class="section-heading"><div><h2 id="appointments-title">نوبت‌دهی</h2></div><button class="text-button" type="button" id="demo-new-booking">رزرو بدون لید</button></div>
+        <div id="demo-appointment-metrics" class="booking-categories" aria-label="نوع نوبت"></div>
+        <p id="demo-booking-context" class="data-message" role="status"></p>
+        <form id="demo-appointment-form" class="panel bt-form booking-form"><fieldset class="bt-section"><legend>مراجع نوبت</legend><label class="bt-field"><span>نوع ثبت</span><select id="booking-person-mode"><option value="existing">مراجع موجود در پنل</option><option value="new">تماس مستقیم؛ مراجع جدید</option></select></label><label class="bt-field"><span>نوع نوبت</span><select id="booking-category"></select></label><div id="direct-patient-fields" class="bt-grid" hidden><label class="bt-field"><span>نام و نام خانوادگی</span><input id="direct-patient-name" maxlength="100"></label><label class="bt-field"><span>شماره موبایل</span><input id="direct-patient-phone" inputmode="tel" maxlength="16"></label><label class="bt-field"><span>کد ملی</span><input id="direct-patient-national" inputmode="numeric" maxlength="10"></label><label class="bt-field"><span>تاریخ تولد</span><input id="direct-patient-birth" placeholder="۱۴۰۰/۰۱/۰۱" inputmode="numeric"></label><label class="bt-field bt-wide"><span>نشانی</span><input id="direct-patient-address" maxlength="500"></label></div></fieldset><fieldset class="bt-section"><legend>ثبت‌کننده و نوع جلسه</legend><div class="bt-grid"><label class="bt-field"><span>بخش ثبت‌کننده</span><select id="booking-origin"><option value="reception">پذیرش کلینیک</option><option value="callcenter">کال سنتر</option><option value="support">پشتیبانی</option></select></label><label class="bt-field"><span>نام ثبت‌کننده</span><input id="booking-registrar" maxlength="80" required value="پذیرش آزمایشی"></label><label class="bt-field"><span>نوع جلسه</span><select id="booking-mode"><option value="individual">فردی</option><option value="group">گروهی بعد عمل</option></select></label><label class="bt-field bt-wide" id="booking-members-label" hidden><span>بیماران گروه — انتخاب چند نفر</span><select id="booking-members" multiple size="5"></select></label></div></fieldset>
+          <fieldset class="bt-section"><legend>مراجع <small>· از کال‌سنتر پر می‌شود</small></legend>
+            <div class="bt-grid">
+              <label class="bt-field" id="booking-existing-search-label"><span>جستجوی مراجع</span><input id="booking-existing-search" placeholder="نام، موبایل یا کد ملی" autocomplete="off"></label><label class="bt-field"><span>مراجع</span><select id="demo-person" required></select></label>
+              <label class="bt-field"><span>منبع لید</span><select id="demo-source" required></select></label>
+              <label class="bt-field"><span>مسئول فروش</span><select id="demo-owner" required></select></label>
+              <label class="bt-field"><span>خدمت</span><select id="demo-service" required></select></label>
+              <label class="bt-field"><span>بخش نوبت</span><select id="demo-department" required><option>جراحی</option><option>آمپول</option><option>زیبایی</option><option>تغذیه</option></select></label>
+              <label class="bt-field"><span>پزشک</span><select id="demo-provider"><option>دکتر ایرانمنش</option><option>پزشک زیبایی</option><option>متخصص تغذیه</option></select></label>
+            </div>
+          </fieldset>
+          <div id="booking-resource-filters" class="panel list-filters"><label>فیلتر بخش<select id="booking-department-filter"><option value="all">همهٔ بخش‌ها</option><option>جراحی</option><option>آمپول</option><option>زیبایی</option><option>تغذیه</option><option value="unknown">بخش ثبت نشده</option></select></label><label>فیلتر پزشک<select id="booking-provider-filter"><option value="all">همهٔ پزشکان</option><option>دکتر ایرانمنش</option><option>پزشک زیبایی</option><option>متخصص تغذیه</option><option value="unknown">پزشک ثبت نشده</option></select></label></div>
+          <div class="booking-layout"><div class="booking-calendar" id="booking-calendar"></div><div class="booking-day" id="booking-day"></div></div>
+          <input id="demo-date" type="hidden"><input id="demo-time" type="hidden" value="10:00">
+          <div id="demo-free-slots" hidden></div>
+          <div class="bt-actions"><span id="booking-selection" class="muted"></span><button class="refresh-button" type="submit" hidden>ثبت نوبت</button><button class="text-button" id="demo-cancel-edit" type="button" hidden>انصراف از تغییر نوبت</button></div>
+        </form>
+        <p id="demo-appointment-status" class="data-message" role="status" aria-live="polite"></p>
+        <details class="panel all-appointments"><summary>همهٔ نوبت‌ها و سابقهٔ آن‌ها</summary>
+          <div class="demo-filters"><label>وضعیت<select id="demo-appointment-filter"><option value="all">همهٔ نوبت‌ها</option><option value="booked">رزروشده</option><option value="arrived">حاضرشده</option><option value="no_show">عدم مراجعه</option><option value="cancelled">لغوشده</option></select></label><button class="text-button" type="button" data-open="patientfiles">دیدن پرونده‌ها</button></div>
+          <div id="demo-appointments" class="demo-records"></div>
+        </details>
+      </section>
+
+      <section class="view" id="view-clinicday" aria-labelledby="clinicday-title" hidden>
+        <div class="section-heading"><div><h2 id="clinicday-title">روز مطب</h2></div></div>
+        <div class="panel list-filters" id="clinicday-filters"></div><input id="demo-clinic-day" type="hidden">
+        <p id="clinicday-status" class="data-message" role="status" aria-live="polite"></p>
+        <div id="demo-clinic-day-list" class="demo-records"></div>
+      </section>
+
+      <section class="view" id="view-doctors" aria-labelledby="doctors-title" hidden>
+        <div class="section-heading"><div><h2 id="doctors-title">پزشک‌ها و اتاق قوتی</h2></div></div>
+        <p id="doctors-status" class="data-message" role="status" aria-live="polite"></p>
+        <div id="doctors-root"></div>
+      </section>
+
+      <section class="view" id="view-patientfiles" aria-labelledby="patientfiles-title" hidden>
+        <div class="section-heading"><div><h2 id="patientfiles-title">پرونده بیمار</h2></div><span class="tag neutral">داده‌های ساختگی</span></div><p id="patientfiles-status" class="data-message" role="status"></p>
+        
+        <div class="panel list-filters"><div id="demo-case-range"></div><label>خدمت<select id="demo-case-filter"><option value="all">همهٔ خدمت‌ها</option><option value="surgery">جراحی</option><option value="ampoule">آمپول</option><option value="beauty">زیبایی</option></select></label><label>مرحلهٔ جاری<select id="demo-case-stage"><option value="all">همهٔ مراحل</option></select></label></div>
+        <div class="demo-case-layout"><div id="demo-case-list" class="demo-records"></div><article id="demo-case-detail" class="panel demo-detail" aria-live="polite"></article></div>
+        <details class="panel demo-detail"><summary>پرونده‌های اولیهٔ مراجعه · در انتظار حضور</summary><div id="demo-provisional-visitors" class="demo-records"></div></details>
+        <p id="demo-case-status" class="data-message" role="status" aria-live="polite"></p><p id="demo-timeline-status" class="data-message" role="status" aria-live="polite"></p>
+        <div class="panel note-panel"><strong>مبنای عملکرد</strong><p>زمان حضور و تغییر مراحل در سابقهٔ نمایشی ثبت می‌شود. قواعد امتیاز و پورسانت هنوز تعریف نشده‌اند و مبلغی محاسبه نمی‌شود.</p></div>
+      </section>
+
+      <section class="view" id="view-reception" aria-labelledby="reception-title" hidden>
+        <div class="section-heading"><div><h2 id="reception-title">پذیرش مراجعان</h2></div><span class="tag neutral">ساختار فرم پذیرش CRM فعلی؛ دادهٔ ساختگی</span></div>
+
+        <form id="demo-reception-form" class="panel demo-form bt-form" autocomplete="off">
+          <fieldset class="bt-section bastani-identity"><legend>اطلاعات بیمار</legend><div class="bt-grid bt-identity-grid bt-identity-form"><label class="bt-field bt-wide"><span>انتخاب مراجع حاضرشده <small>(جست‌وجوی پرونده)</small></span><select id="demo-reception-appointment" required></select></label><label class="bt-field "><span>شماره پرونده</span><input id="demo-reception-file-no" readonly placeholder="پس از ثبت حضور ساخته می‌شود"></label><label class="bt-field "><span>کد ملی</span><input id="demo-reception-national" disabled placeholder="ثبت نمی‌شود"></label><label class="bt-field "><span>شماره موبایل</span><input id="demo-reception-mobile" disabled placeholder="ثبت نمی‌شود"></label><label class="bt-field "><span>نام</span><input id="demo-reception-first-name" readonly placeholder=""></label><label class="bt-field "><span>نام خانوادگی</span><input id="demo-reception-last-name" readonly placeholder=""></label><label class="bt-field "><span>جنسیت</span><select id="demo-reception-gender" ></select></label><label class="bt-field "><span>روش آشنایی</span><input id="demo-reception-source" readonly placeholder=""></label><label class="bt-field "><span>تاریخ تولد</span><input id="demo-reception-birth" disabled placeholder="ثبت نمی‌شود"></label><label class="bt-field "><span>نام معرف / رابط</span><select id="demo-reception-referrer" ></select></label><label class="bt-field "><span>تاریخ ثبت پذیرش</span><input id="demo-reception-date" readonly placeholder=""></label><label class="bt-field "><span>تخفیفات و جشنواره</span><select id="demo-reception-discount" ></select></label><label class="bt-field "><span>معرف بیمار</span><input id="demo-reception-referee" disabled placeholder="انتخاب از پرونده‌ها؛ در دمو غیرفعال"></label><label class="bt-field "><span>علت مراجعه</span><select id="demo-reception-reason" ></select></label><label class="bt-field "><span>استان</span><select id="demo-reception-province" ></select></label><label class="bt-field "><span>شهر</span><input id="demo-reception-city" maxlength="40" autocomplete="off"></label><label class="bt-field "><span>شغل</span><input id="demo-reception-job" maxlength="40" autocomplete="off"></label><label class="bt-field "><span>منطقه</span><input id="demo-reception-region" maxlength="40" autocomplete="off"></label><label class="bt-field "><span>مرحله مراجعه</span><select id="demo-reception-visit" ></select></label><label class="bt-field "><span>وزن</span><input id="demo-reception-weight" type="number" inputmode="decimal" min="10" max="400" step="any"></label><label class="bt-field "><span>قد</span><input id="demo-reception-height" type="number" inputmode="decimal" min="50" max="250" step="any"></label><label class="bt-field "><span>BMI</span><input id="demo-reception-bmi" readonly placeholder=""></label><div class="bt-checks bt-wide"><label class="bt-check"><input type="checkbox" id="demo-reception-flag-bloodfat"><span>چربی خون</span></label><label class="bt-check"><input type="checkbox" id="demo-reception-flag-allergy"><span>حساسیت</span></label><label class="bt-check"><input type="checkbox" id="demo-reception-flag-diabetes"><span>دیابت</span></label><label class="bt-check"><input type="checkbox" id="demo-reception-flag-heart"><span>بیماری قلبی</span></label></div><label class="bt-field bt-area"><span>برچسب</span><textarea id="demo-reception-tag" maxlength="300" ></textarea></label><div class="bt-field bt-area"><label class="bt-check"><input type="checkbox" id="demo-reception-flag-surgery"><span>سابقه جراحی</span></label><textarea id="demo-reception-surgery-history" maxlength="300" aria-label="سابقه جراحی" disabled></textarea></div><div class="bt-field bt-area"><label class="bt-check"><input type="checkbox" id="demo-reception-flag-meds"><span>داروهای مصرفی</span></label><textarea id="demo-reception-meds" maxlength="300" aria-label="داروهای مصرفی" disabled></textarea></div><label class="bt-field bt-area"><span>بیماری خاص</span><textarea id="demo-reception-special-disease" maxlength="300" ></textarea></label><label class="bt-field bt-area"><span>هدف جراحی</span><textarea id="demo-reception-surgery-goal" maxlength="300" ></textarea></label><label class="bt-field bt-area"><span>آدرس</span><textarea id="demo-reception-address" disabled placeholder="ثبت نمی‌شود"></textarea></label><div class="bt-checks bt-wide"><label class="bt-check"><input type="checkbox" id="demo-reception-cover-social"><span>دارای پوشش تامین اجتماعی است</span></label><label class="bt-check"><input type="checkbox" id="demo-reception-cover-supp"><span>دارای پوشش بیمه تکمیلی است</span></label></div></div></fieldset>
+          
+          <fieldset class="bt-section "><legend>اطلاعات بیمه</legend><div class="bt-grid"><label class="bt-field "><span>انتخاب بیمه پایه / اصلی</span><select id="demo-reception-insurance" ></select></label><label class="bt-field "><span>بیمه تکمیلی</span><select id="demo-reception-supplementary" ></select></label></div></fieldset>
+          <fieldset class="bt-section "><legend>بخش، خدمت، پزشک و دستگاه</legend><div class="bt-rows"><div class="bt-row"><span class="bt-row-title">بخش</span><label class="bt-field "><span>کد</span><input id="demo-reception-department-code" readonly placeholder=""></label><label class="bt-field "><span>نام بخش</span><select id="demo-reception-department" ></select></label></div><div class="bt-row"><span class="bt-row-title">خدمت</span><label class="bt-field "><span>کد</span><input id="demo-reception-service-code" readonly placeholder=""></label><label class="bt-field "><span>نام خدمت</span><select id="demo-reception-service" ></select></label><button type="button" class="bt-btn" disabled>پکیج خدمات</button></div><div class="bt-row"><span class="bt-row-title">پزشک</span><label class="bt-field "><span>کد</span><input id="demo-reception-doctor-code" readonly placeholder=""></label><label class="bt-field "><span>نام پزشک</span><select id="demo-reception-doctor" ></select></label><label class="bt-field "><span>تخصص</span><input id="demo-reception-doctor-specialty" readonly placeholder=""></label><label class="bt-field "><span>به ازای پذیرش <small>(PER CASE)</small></span><input id="demo-reception-per-case" readonly placeholder=""></label></div><div class="bt-row"><span class="bt-row-title">دستیار</span><label class="bt-field "><span>کد</span><input id="demo-reception-assistant-code" readonly placeholder=""></label><label class="bt-field "><span>نام</span><select id="demo-reception-assistant" ></select></label><label class="bt-field "><span>تخصص</span><input id="demo-reception-assistant-specialty" readonly placeholder=""></label></div><div class="bt-row"><span class="bt-row-title">دستگاه</span><label class="bt-field "><span>سریال نامبر</span><input id="demo-reception-device-serial" readonly placeholder=""></label><label class="bt-field "><span>نام دستگاه</span><select id="demo-reception-device" ></select></label><label class="bt-field "><span>ماکسیمم زمان</span><input id="demo-reception-device-max" readonly placeholder=""></label><label class="bt-field "><span>مدت زمان استفاده شده</span><input id="demo-reception-device-used" readonly placeholder=""></label></div></div></fieldset>
+          <fieldset class="bt-section bt-invoice"><legend>صورتحساب</legend><div class="bt-grid"><label class="bt-field "><span>مبلغ صورتحساب</span><input id="demo-reception-inv-amount" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>کل تخفیف مرکز</span><input id="demo-reception-inv-center-discount" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>کل تخفیف سهم پزشک</span><input id="demo-reception-inv-doctor-discount" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>کل تخفیف جشنواره</span><input id="demo-reception-inv-festival-discount" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>مبلغ نقدی</span><input id="demo-reception-inv-cash" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>واحد پولی</span><input value="ریال (نمونه)" readonly></label><label class="bt-field "><span>نام صندوق</span><select id="demo-reception-inv-desk" ></select></label><label class="bt-field "><span>مبلغ کارتخوان</span><input id="demo-reception-inv-card" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>شماره کارتخوان</span><select id="demo-reception-inv-terminal" ></select></label><div class="bt-field"><span>ارسال به کارتخوان</span><button type="button" class="bt-btn" disabled>به دستگاه وصل نیست</button></div><label class="bt-field "><span>پیگیری / ارجاع کارت</span><input id="demo-reception-inv-card-ref" maxlength="40" autocomplete="off"></label><label class="bt-field "><span>بدهی / اقساط</span><input id="demo-reception-inv-installment" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>ودیعه</span><input id="demo-reception-inv-deposit" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>طرف حساب</span><select id="demo-reception-inv-counterparty" ></select></label><label class="bt-field "><span>مبلغ واریز به طرف حساب</span><input id="demo-reception-inv-counterparty-payment" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field "><span>امتیاز معرف</span><input id="demo-reception-inv-points" type="number" inputmode="numeric" min="0" step="1" value="0" data-invoice></label><label class="bt-field bt-remaining"><span>مانده بدهی</span><input id="demo-reception-inv-remaining" readonly placeholder=""></label><label class="bt-field "><span>جمع مالیات پزشک</span><input value="۰" readonly></label><label class="bt-field bt-wide"><span>توضیحات</span><input id="demo-reception-inv-note" maxlength="300" autocomplete="off"></label></div><p id="demo-reception-inv-message" class="data-message" role="status" aria-live="polite"></p></fieldset>
+          <p id="demo-reception-person-context" class="data-message"></p>
+          <div class="bt-actions">
+            <button type="submit" class="refresh-button" id="demo-reception-save">ثبت</button>
+            <button type="button" class="text-button" data-open="appointments">بازگشت به لیست</button>
+          </div>
+        </form>
+        <p id="demo-reception-status" class="data-message" role="status" aria-live="polite"></p>
+        <div id="demo-receptions" class="demo-records"></div>
+        <div class="panel note-panel"><strong>مرز این فرم</strong><p>فرم از نظر ترتیب بخش‌ها و عنوان فیلدها با پذیرش CRM فعلی هماهنگ شده است. نام، کد ملی، موبایل، تاریخ تولد و آدرس واقعی گرفته نمی‌شوند. فهرست بخش‌ها، خدمت‌ها، پزشک‌ها، دستیار و دستگاه نمونه است و از CRM منتقل نشده. مبلغ‌ها فقط محاسبهٔ نمایشی‌اند؛ پرداخت واقعی، کارتخوان و حسابداری وصل نیستند و قاعدهٔ مالی نهایی تأیید نشده است.</p></div>
+      </section>
+
+      <section class="view" id="view-hospital" aria-labelledby="unified-room-title" hidden><div class="section-heading"><h2 id="unified-room-title">اتاق قوتی</h2></div><p id="unified-room-status" class="data-message" role="status"></p><div id="unified-room-root"></div><div hidden>
+        <div class="section-heading"><div><h2 id="hospital-title">نوبت عمل و بیمارستان</h2></div><span class="tag neutral">برنامه‌ریزی نمایشی</span></div>
+        
+        <form id="demo-hospital-form" class="panel demo-form">
+          <div class="demo-fields">
+            <label>پروندهٔ جراحی<select id="demo-hospital-case" required></select></label>
+            <label>تاریخ برنامهٔ عمل <small>انتخاب میلادی؛ نمایش به شمسی</small><input id="demo-hospital-date" type="date" required></label>
+            <label>محل عمل<select id="demo-hospital-location"><option>فرهیختگان</option><option>هاشمی رفسنجانی</option><option>فیاض بخش</option></select></label>
+            <label>نوع عمل<select id="demo-hospital-type"><option>اسلیو</option><option>مینی بای‌پس</option><option>فتق</option><option>کیسه صفرا</option><option>اسلیوپلاس</option></select></label>
+            <label>پشتیبان پس از عمل<select id="demo-hospital-support"><option>خوش‌سرور</option><option>غفاری</option></select></label>
+          </div>
+          <p id="demo-hospital-case-context" class="data-message"></p>
+          <button type="submit" class="refresh-button" id="demo-hospital-save">ثبت برنامهٔ عمل نمایشی</button>
+        </form>
+        <p id="demo-hospital-status" class="data-message" role="status" aria-live="polite"></p>
+        <div id="demo-surgeries" class="demo-records"></div>
+        <div class="panel demo-form"><h3>نمای ماهانهٔ قوتی</h3><label>ماه شمسی برنامهٔ عمل<select id="demo-surgery-month"><option value="all">همهٔ ماه‌ها</option></select></label><div id="demo-surgery-monthly" class="demo-records"></div></div>
+        <div class="panel note-panel"><strong>اقلام و تسویه در مالی</strong><p>ساختار هزینهٔ تجهیزات، هزینهٔ اور، چک، بدهی و تسویهٔ بیمارستان در تصویر مشخص است. این موارد در بخش مالی مدیر تکمیل می‌شوند؛ این صفحه فقط برنامه و پیگیری عمل را نشان می‌دهد.</p><button class="text-button" type="button" data-open="financial" data-anchor="finance-surgery-items-section">اقلام جراحی و مالی مدیر</button></div>
+      </div></section>
+
+      <section class="view" id="view-salesflow" aria-labelledby="salesflow-title" hidden>
+        <div class="section-heading"><div><h2 id="salesflow-title">لیدها و پیگیری فروش</h2></div><span class="tag neutral">دموی فرایند؛ دادهٔ ساختگی</span></div>
+        
+        <form id="demo-lead-form" class="panel demo-form"><h3>ورودی لید نمایشی</h3><div class="demo-fields">
+          <label>انتخاب مراجع<select id="demo-lead-person"></select></label><label>منبع<select id="demo-lead-source"></select></label><label>گیرندهٔ تماس مستقیم <small>برای سایت، اینستا و ارجاع‌ها تقسیم خودکار است</small><select id="demo-lead-owner"></select></label><label>خدمت<select id="demo-lead-service"></select></label><label>کلید تماس ساختگی <small>برای آزمایش تکراری؛ شمارهٔ واقعی وارد نمی‌شود</small><select id="demo-intake-contact"><option value="auto">همان مراجع</option></select></label>
+        </div><button class="refresh-button" type="submit">افزودن لید نمایشی</button></form>
+        <p id="demo-sales-status" class="data-message" role="status" aria-live="polite"></p>
+        <div class="demo-filters"><label>منبع ورودی<select id="demo-lead-filter"><option value="all">همهٔ ورودی‌ها</option></select></label><label>نمای کاربر در دمو<select id="demo-sales-actor"><option value="all">همه · نمای مدیر</option><option>محسنی‌پور</option><option>سلمانی</option><option>مسئول آمپول</option></select></label><button class="text-button" type="button" data-open="callcenter">فرم و فیلدهای فعلی شیت</button></div>
+        <div id="demo-intake-summary" class="demo-metrics"></div><div id="demo-duplicates" class="demo-records"></div>
+        <div id="demo-leads" class="demo-records"></div>
+      </section>
+
+      <section class="view" id="view-postop" aria-labelledby="postop-title" hidden>
+        <div class="section-heading"><div><h2 id="postop-title">تماس‌های روزانه</h2></div><span class="tag neutral">متصل به تأیید انجام عمل در دمو</span></div>
+        <div class="panel referral-panel" id="referrals-support"></div>
+        
+        <div id="daily-contact-filters" class="panel list-filters"></div><div id="support-owner-tabs" class="bt-tab-row"></div><div class="demo-filters"><label hidden>مرحله<select id="support-stage"><option value="all">همهٔ پیگیری‌ها</option><option value="72">تماس‌های ۷۲ ساعت</option><option value="months">ویزیت‌های ماهانه</option></select></label><label>پرونده<select id="demo-support-case-filter"><option value="all">همهٔ پرونده‌ها</option></select></label><label>پشتیبان<select id="demo-support-filter"><option value="all">همه</option><option>خوش‌سرور</option><option>غفاری</option></select></label><label>وضعیت<select id="demo-followup-filter"><option value="open">باز</option><option value="done">انجام‌شده</option><option value="all">همه</option></select></label><button class="text-button" type="button" data-open="supportentry">فرم شیت فعلی پشتیبانی</button></div>
+        <div id="demo-support-context" class="demo-records"></div>
+        <form id="demo-support-form" class="panel demo-form"><h3>ثبت تماس و نتیجهٔ پیگیری</h3><div class="demo-fields"><label>نحوه ثبت<select id="daily-contact-mode"><option value="scheduled">نتیجهٔ پیگیری برنامه‌ریزی‌شده</option><option value="free">تماس روزانهٔ مستقل</option></select></label><label id="support-free-case-label" hidden>پرونده<select id="support-free-case"></select></label><label id="support-free-owner-label" hidden>پشتیبان ثبت‌کننده<select id="support-free-owner"><option>خوش‌سرور</option><option>غفاری</option></select></label></div><div class="demo-fields">
+          <label>مرحلهٔ پیگیری<select id="demo-support-task" required></select></label><label>تاریخ تماس<input id="demo-support-date" type="date" required></label><label>نوع تماس<select id="demo-support-calltype"><option>خروجی</option><option>ورودی</option><option>هپی‌کال</option></select></label>
+          <label>دسته‌بندی موضوع<select id="demo-support-category"></select></label><label>شرح تماس نمونه<textarea id="demo-support-note" maxlength="300" rows="2"></textarea></label><label>نیاز به پیگیری / اقدام بعدی<textarea id="demo-support-next" maxlength="300" rows="2"></textarea></label><label>ارجاع نمونه<input id="demo-support-referral" maxlength="300"></label><label>نتیجهٔ ارجاع<input id="demo-support-referral-result" maxlength="300"></label>
+        </div><label class="demo-check"><input id="demo-support-complete" type="checkbox">این مرحلهٔ پیگیری انجام شد</label><button class="refresh-button" type="submit" id="demo-support-save">ثبت تماس نمایشی</button></form>
+        <p id="demo-support-status" class="data-message" role="status" aria-live="polite"></p>
+        <div id="demo-support-logs" class="demo-records"></div>
+      </section>
+
+      <section class="view" id="view-integrationmap" aria-labelledby="integrationmap-title" hidden>
+        <div class="section-heading"><div><p class="eyebrow">شیت‌ها، CRM و میزیتو روی تایملاین</p><h2 id="integrationmap-title">نقشهٔ یکپارچهٔ مسیر</h2></div><span class="tag neutral">طراحی؛ دادهٔ بیمار ندارد</span></div>
+        <p class="map-lead">هر بیمار یک پرونده دارد. هویت یک بار ثبت می‌شود و هر مرحله فقط اطلاعات تازهٔ خودش را وارد می‌کند. هر کارت نشان می‌دهد امروز کجا ثبت می‌شود و در پلتفرم چه چیزی جایش را می‌گیرد.</p>
+        <div class="map-legend" aria-hidden="true"><span class="map-src map-sheet">شیت</span><span class="map-src map-crm">CRM</span><span class="map-src map-mizito">میزیتو</span></div>
+        <details class="panel map-today"><summary>مسیر امروز یک بیمار جراحی: ۱۲ بار ثبت در چهار سامانه</summary><ol>
+          <li><span class="map-src map-sheet">شیت</span> <strong>ستایش</strong> لید را در «لید ستایش» می‌نویسد</li>
+          <li><span class="map-src map-sheet">شیت</span> <strong>کال‌سنتر</strong> همان لید را در تب خودش دوباره ثبت می‌کند</li>
+          <li><span class="map-src map-crm">CRM</span> <strong>کال‌سنتر</strong> برای نوبت، نام و موبایل را در CRM دوباره تایپ می‌کند</li>
+          <li><span class="map-src map-crm">CRM</span> <strong>پذیرش</strong> پذیرش و پرونده را در CRM می‌سازد</li>
+          <li><span class="map-src map-sheet">شیت</span> <strong>—</strong> کال‌سنتر حضور را فقط با تطبیق شبانهٔ نام می‌فهمد</li>
+          <li><span class="map-src map-sheet">شیت</span> <strong>محمدرضا</strong> اطلاعات جراحی را در Room شیت قوتی می‌نویسد</li>
+          <li><span class="map-src map-crm">CRM</span> <strong>محمدرضا</strong> هم‌زمان اطلاعات مالی را در نوبت عمل CRM می‌زند</li>
+          <li><span class="map-src map-mizito">میزیتو</span> <strong>دکتر</strong> اطلاعات جراحی را در میزیتو ثبت می‌کند</li>
+          <li><span class="map-src map-sheet">شیت</span> <strong>—</strong> از میزیتو دوباره به شیت قوتی می‌رود</li>
+          <li><span class="map-src map-crm">CRM</span> <strong>حسابدار</strong> از روی شیت دوباره در CRM ثبت می‌کند</li>
+          <li><span class="map-src map-sheet">شیت</span> <strong>پشتیبان</strong> پشتیبان از شیت پشتیبانی معلوم می‌شود</li>
+          <li><span class="map-src map-mizito">میزیتو</span> <strong>پشتیبان</strong> پیگیری‌ها در میزیتو انجام می‌شود</li>
+        </ol></details>
+        <div class="panel map-coverage"><h3>انتقال‌پذیری: هر ستون و هر فیلد تکلیف دارد</h3><p>428 ستون از 26 تب شیت و 90 فیلد از چهار صفحهٔ CRM بررسی شد. هر کدام یا به یک فیلد پروندهٔ مشترک می‌رسد، یا خودکار ساخته می‌شود، یا برای فاز مالی نگه داشته می‌شود. بررسی خودکار <code>scripts/field_dictionary.py check</code> اگر حتی یک ستون جا بماند، خطا می‌دهد.</p><div class="bt-table-scroll"><table class="bt-table map-class-table"><thead><tr><th scope="col">دسته</th><th scope="col">ستون شیت</th><th scope="col">فیلد CRM</th></tr></thead><tbody><tr><th scope="row">ورودی: یک بار ثبت می‌شود</th><td>229</td><td>64</td></tr><tr><th scope="row">خودکار: از مرحلهٔ دیگر یا محاسبه</th><td>82</td><td>9</td></tr><tr><th scope="row">کلید تطبیق: هویتِ دوباره تایپ‌شده؛ فقط برای وصل‌کردن ردیف‌ها در انتقال</th><td>15</td><td>5</td></tr><tr><th scope="row">کمکی: ستون فنی یا تطبیق؛ ساخته می‌شود، منتقل نمی‌شود</th><td>55</td><td>1</td></tr><tr><th scope="row">گزارشی: جمع و نرخ؛ در گزارش‌ها دوباره محاسبه می‌شود</th><td>19</td><td>0</td></tr><tr><th scope="row">مالی: نگه داشته می‌شود و در فاز مالی طراحی می‌شود</th><td>13</td><td>8</td></tr><tr><th scope="row">فهرست مرجع: گزینه‌های مجاز یک فیلد</th><td>8</td><td>0</td></tr><tr><th scope="row">سرستون خراب یا متن راهنما؛ ستون واقعی جای دیگری تعریف شده</th><td>5</td><td>0</td></tr><tr><th scope="row">نامعلوم: کاربرد ستون باید از مسئول آن پرسیده شود</th><td>2</td><td>3</td></tr></tbody></table></div><p class="muted">نامعلوم: جراحی_v3 › Room › عرفان نیایش، جراحی_v3 › آنلاین › عرفان نیایش، CRM › پروندهٔ الکترونیک › برنامه لیزر، CRM › پروندهٔ الکترونیک › سوابق معاینه، CRM › پروندهٔ الکترونیک › فرم‌های گروهی. صفحه‌های CRM دیده‌نشده: CRM مشاور اولیه، داشبورد، مالی و حسابداری، معاملات و انبار، تعاریف و اطلاعات پایه (فهرست‌ها)، پیامک، امکانات، تنظیمات، باشگاه مشتریان، تعیین ظرفیت و لیست‌های نوبت‌دهی.</p></div>
+        <ol class="map-stages">
+          <li class="panel map-stage" id="map-stage-lead">
+            <div class="map-stage-head"><span class="map-step">1</span><div><h3>ورودی لید</h3><p>ستایش (دایرکت)، فاطمه (سایت و پیام‌رسان)، خطوط مستقیم</p></div><span class="tag success">در دمو کار می‌کند</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">کال‌سنتر › لید ستایش</li><li class="map-src map-sheet">کال‌سنتر › تقسیم لید</li><li class="map-src map-sheet">کال‌سنتر › ICOS_ورودی_فرم و خام_فرم</li><li class="map-src map-sheet">کال‌سنتر › لیدهای جاافتاده از دایرکت</li><li class="map-src map-sheet">تبلیغات › تبلیغات (کمپین و منبع متناظر)</li><li class="map-src map-sheet">تقویم محتوا › _دایرکت و _منبع_دایرکت</li><li class="map-src map-mizito">شماره‌های اینستاگرام</li><li class="map-src map-mizito">پیام‌رسان‌ها و وبینارها</li><li class="map-src map-mizito">اینستاگرام</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>یک ورودی لید: تاریخ، کانال و پیج، درخواست، BMI، توضیح و فوریت. هویت فقط همین‌جا ثبت می‌شود.</p><h4>خودکار</h4><p>تقسیم بین دو کال‌سنتر، تشخیص تکراری، کمپین فعال از روی تاریخ و منبع.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 26 فیلد ورودی، 24 در فرم پرتال؛ 11 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">بیمار › شناسهٔ پرونده</th><td>خودکار؛ از اولین ورودی لید</td><td><span class="tag neutral">خودکار</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr><tr><th scope="row">بیمار › نام و نام خانوادگی</th><td>اولین کسی که لید را ثبت می‌کند</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › درسا › نام و نام خانوادگی<br>آمپول_کلینیک › سلمانی › نام و نام خانوادگی<br>آمپول_کلینیک › سوابق ویزیت › نام (خودکار) · خودکار<br>آمپول_کلینیک › عبداللهی › نام و نام خانوادگی<br>آمپول_کلینیک › محسنی‌پور › نام و نام خانوادگی<br>آمپول_کلینیک › ورودی خودکار آمپول › نام و نام خانوادگی<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › نام و نام خانوادگی بیمار · کلید تطبیق<br>جراحی_v3 › Room › نام و نام خانوادگی · کلید تطبیق<br>جراحی_v3 › آنلاین › نام و نام خانوادگی · کلید تطبیق<br>فایل_زیبایی › درسا › نام و نام خانوادگی<br>فایل_زیبایی › قاسمی › نام و نام خانوادگی<br>فایل_زیبایی › مشاوره حضوری › نام و نام خانوادگی · کلید تطبیق<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › نام · کلید تطبیق<br>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › نام<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › نام<br>فایل_کال_سنتر_نهایی مهر › خام_فرم › نام<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نام و نام خانوادگی<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نام و نام خانوادگی<br>پشتیبانی › خوش سرور › نام بیمار · کلید تطبیق<br>پشتیبانی › غفاری › نام بیمار · کلید تطبیق<br>پشتیبانی › ممیزی رندوم › نام بیمار · کلید تطبیق</td></tr><tr><th scope="row">بیمار › نام</th><td>اولین ثبت‌کننده؛ در پذیرش تکمیل</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › نام · کلید تطبیق<br>CRM › پذیرش کلینیک › نام</td></tr><tr><th scope="row">بیمار › نام خانوادگی</th><td>اولین ثبت‌کننده؛ در پذیرش تکمیل</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › نام خانوادگی · کلید تطبیق<br>CRM › پذیرش کلینیک › نام خانوادگی</td></tr><tr><th scope="row">بیمار › شماره تماس</th><td>اولین ثبت‌کننده؛ کلید یافتن تکراری</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › شماره موبایل · کلید تطبیق<br>CRM › پذیرش کلینیک › شماره موبایل · کلید تطبیق<br>آمپول_کلینیک › درسا › شماره تماس<br>آمپول_کلینیک › سلمانی › شماره تماس<br>آمپول_کلینیک › سوابق ویزیت › شماره تماس · کلید تطبیق<br>آمپول_کلینیک › عبداللهی › شماره تماس<br>آمپول_کلینیک › محسنی‌پور › شماره تماس<br>آمپول_کلینیک › ورودی خودکار آمپول › شماره تماس<br>فایل_زیبایی › درسا › شماره تماس (اجباری)<br>فایل_زیبایی › قاسمی › شماره تماس (اجباری)<br>فایل_زیبایی › مشاوره حضوری › شماره تماس (اجباری) · کلید تطبیق<br>فایل_کال_سنتر_نهایی مهر › ICOS_ورودی_فرم › شماره (۱۰ رقم)<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › شماره تماس · کلید تطبیق<br>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › شماره<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › شماره<br>فایل_کال_سنتر_نهایی مهر › خام_فرم › شماره<br>فایل_کال_سنتر_نهایی مهر › سلمانی › شماره تماس<br>فایل_کال_سنتر_نهایی مهر › لید ستایش › شماره تماس<br>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › شماره<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › شماره تماس</td></tr><tr><th scope="row">بیمار › آیدی اینستاگرام</th><td>ستایش</td><td><span class="tag map-missing">نیست</span></td><td>فایل_کال_سنتر_نهایی مهر › لید ستایش › آیدی اینستاگرام (خودکار) · خودکار<br>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › آیدی اینستاگرام</td></tr><tr><th scope="row">بیمار › تاریخ تشکیل پرونده</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>CRM › پروندهٔ الکترونیک › تاریخ تشکیل پرونده · خودکار</td></tr><tr><th scope="row">ورودی لید › تاریخ دریافت لید</th><td>ثبت‌کنندهٔ لید</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › درسا › تاریخ ورود (شمسی)<br>آمپول_کلینیک › سلمانی › تاریخ ورود (شمسی)<br>آمپول_کلینیک › عبداللهی › تاریخ ورود (شمسی)<br>آمپول_کلینیک › محسنی‌پور › تاریخ ورود (شمسی)<br>آمپول_کلینیک › ورودی خودکار آمپول › تاریخ ورود (شمسی)<br>فایل_کال_سنتر_نهایی مهر › ICOS_ورودی_فرم › تاریخ ورودی<br>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › تاریخ<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › تاریخ<br>فایل_کال_سنتر_نهایی مهر › خام_فرم › تاریخ و ساعت<br>فایل_کال_سنتر_نهایی مهر › سلمانی › تاریخ ثبت در دایرکت (از لید ستایش) · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › تاریخ دریافت لید<br>فایل_کال_سنتر_نهایی مهر › لید ستایش › تاریخ<br>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › تاریخ ثبت در لید ستایش · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ ثبت در دایرکت (از لید ستایش) · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ دریافت لید</td></tr><tr><th scope="row">ورودی لید › کانال ورود</th><td>ستایش / فاطمه</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › لید ستایش › کانال ورود</td></tr><tr><th scope="row">ورودی لید › پیج</th><td>ستایش</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › لید ستایش › پیج</td></tr><tr><th scope="row">ورودی لید › نوع صفحهٔ فرم</th><td>خودکار از فرم سایت</td><td><span class="tag neutral">خودکار</span></td><td>فایل_کال_سنتر_نهایی مهر › ICOS_ورودی_فرم › نوع صفحه</td></tr><tr><th scope="row">ورودی لید › آدرس صفحهٔ فرم</th><td>خودکار از فرم سایت</td><td><span class="tag neutral">خودکار</span></td><td>فایل_کال_سنتر_نهایی مهر › خام_فرم › آدرس صفحه (URL)</td></tr><tr><th scope="row">ورودی لید › ردیاب تبلیغ</th><td>خودکار از فرم سایت</td><td><span class="tag neutral">خودکار</span></td><td>فایل_کال_سنتر_نهایی مهر › ICOS_ورودی_فرم › ردیاب تبلیغ</td></tr><tr><th scope="row">ورودی لید › لینک دایرکت</th><td>ستایش</td><td><span class="tag map-missing">نیست</span></td><td>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › لینک دایرکت</td></tr><tr><th scope="row">ورودی لید › منبع لید</th><td>ثبت‌کنندهٔ لید</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › درسا › منبع لید<br>آمپول_کلینیک › سلمانی › منبع لید<br>آمپول_کلینیک › عبداللهی › منبع لید<br>آمپول_کلینیک › محسنی‌پور › منبع لید<br>آمپول_کلینیک › ورودی خودکار آمپول › منبع لید<br>فایل_زیبایی › درسا › منبع ورودی لید<br>فایل_زیبایی › قاسمی › منبع ورودی لید<br>فایل_زیبایی › مشاوره حضوری › منبع ورودی لید · خودکار<br>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › منبع ورودی<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › منبع ورودی<br>فایل_کال_سنتر_نهایی مهر › سلمانی › منبع لید<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › منبع لید</td></tr><tr><th scope="row">ورودی لید › درخواست</th><td>ستایش / فاطمه</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › خام_فرم › خدمت<br>فایل_کال_سنتر_نهایی مهر › لید ستایش › درخواست</td></tr><tr><th scope="row">ورودی لید › خدمت</th><td>ثبت‌کننده؛ کال‌سنتر اصلاح می‌کند</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › خدمت<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › خدمت<br>فایل_کال_سنتر_نهایی مهر › سلمانی › خدمت مورد نظر<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › خدمت مورد نظر</td></tr><tr><th scope="row">ورودی لید › نوع لید</th><td>کال‌سنتر آمپول</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › درسا › نوع لید<br>آمپول_کلینیک › سلمانی › نوع لید<br>آمپول_کلینیک › عبداللهی › نوع لید<br>آمپول_کلینیک › محسنی‌پور › نوع لید</td></tr><tr><th scope="row">ورودی لید › BMI اعلام‌شده در ورودی</th><td>ستایش / فرم</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › تقسیم لید › BMI (قد - وزن)<br>فایل_کال_سنتر_نهایی مهر › لید ستایش › BMI</td></tr><tr><th scope="row">ورودی لید › فوریت</th><td>ستایش</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › لید ستایش › فوریت</td></tr><tr><th scope="row">ورودی لید › توضیحات ورودی</th><td>ثبت‌کنندهٔ لید</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › ورودی خودکار آمپول › توضیحات<br>فایل_کال_سنتر_نهایی مهر › لید ستایش › توضیحات</td></tr><tr><th scope="row">ورودی لید › جزئیات فرم</th><td>خودکار از فرم</td><td><span class="tag neutral">خودکار</span></td><td>فایل_کال_سنتر_نهایی مهر › تقسیم لید › جزئیات فرم</td></tr><tr><th scope="row">ورودی لید › کارشناس مسئول</th><td>خودکار با تقسیم؛ قابل انتقال</td><td><span class="tag neutral">خودکار</span></td><td>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › کارشناس · خودکار<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › کارشناس · خودکار<br>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › اپراتور</td></tr><tr><th scope="row">ورودی لید › نوع تقسیم</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › نوع · خودکار<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › نوع · خودکار</td></tr><tr><th scope="row">ورودی لید › کمپین فعال</th><td>خودکار از تاریخ و منبع</td><td><span class="tag neutral">خودکار</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr><tr><th scope="row">ورودی لید › شمارهٔ لید قدیمی</th><td>فقط از انتقال</td><td><span class="tag neutral">خودکار</span></td><td>آمپول_کلینیک › درسا › شماره لید · کلید تطبیق<br>آمپول_کلینیک › سلمانی › شماره لید · کلید تطبیق<br>آمپول_کلینیک › عبداللهی › شماره لید · کلید تطبیق<br>آمپول_کلینیک › محسنی‌پور › شماره لید · کلید تطبیق</td></tr><tr><th scope="row">آمار روزانهٔ دایرکت › دایرکت پاسخ‌داده‌شده</th><td>ستایش؛ روزانه</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › لید ستایش › دایرکت پاسخ‌داده‌شده</td></tr><tr><th scope="row">آمار روزانهٔ دایرکت › آدم یونیک</th><td>ستایش؛ روزانه</td><td><span class="tag success">هست</span></td><td>فایل_کال_سنتر_نهایی مهر › لید ستایش › آدم یونیک</td></tr><tr><th scope="row">پروندهٔ خدمت › مسئول جاری</th><td>خودکار از مرحله</td><td><span class="tag neutral">خودکار</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr><tr><th scope="row">کمپین تبلیغاتی › تاریخ شروع</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › تاریخ شروع (شمسی)</td></tr><tr><th scope="row">کمپین تبلیغاتی › تاریخ پایان</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › تاریخ پایان (شمسی)</td></tr><tr><th scope="row">کمپین تبلیغاتی › روش تبلیغ</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › روش تبلیغ</td></tr><tr><th scope="row">کمپین تبلیغاتی › منبع لید متناظر</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › منبع لید متناظر در کال سنتر</td></tr><tr><th scope="row">کمپین تبلیغاتی › کمپین یا موضوع</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › کمپین یا موضوع</td></tr><tr><th scope="row">کمپین تبلیغاتی › هدف</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › هدف</td></tr><tr><th scope="row">کمپین تبلیغاتی › مسئول</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › مسئول</td></tr><tr><th scope="row">کمپین تبلیغاتی › توضیحات</th><td>فاطمه</td><td><span class="tag success">هست</span></td><td>تبلیغات › تبلیغات › توضیحات</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="instagramleads">لیدهای اینستاگرام</button><button class="text-button" type="button" data-open="websiteintake">لیدهای سایت</button><button class="text-button" type="button" data-open="surgeryleads">لیدهای تقسیم‌شده</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-sales">
+            <div class="map-stage-head"><span class="map-step">2</span><div><h3>کال‌سنتر و مشاورهٔ تلفنی</h3><p>محسنی‌پور، سلمانی؛ آمپول: عبداللهی</p></div><span class="tag success">در دمو کار می‌کند</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">کال‌سنتر › محسنی پور و سلمانی (۳۷ ستون)</li><li class="map-src map-sheet">کال‌سنتر › پیگیری امروز</li><li class="map-src map-sheet">آمپول › عبداللهی، محسنی‌پور، سلمانی و پیگیری‌ها</li><li class="map-src map-sheet">زیبایی › قاسمی و درسا</li><li class="map-src map-crm">CRM مشاور اولیه</li><li class="map-src map-mizito">فروش محسنی‌پور</li><li class="map-src map-mizito">فروش سلمانی</li><li class="map-src map-mizito">ارتباط با فروش</li><li class="map-src map-mizito">تماس گروهی</li><li class="map-src map-mizito">ارتباط با آمپول</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>شرح مکالمه، قد و وزن، خدمت، شهر، بیمهٔ پایه و تکمیلی، نتیجه و پیگیری.</p><h4>خودکار</h4><p>BMI و دستهٔ آن، ستون‌های «نوبت؟/بی‌پاسخ؟/پیگیری‌نیاز؟»، تاریخ‌های عددی و سریال‌ها. «حضور در مطب» و «عمل شده» از مراحل بعد همین پرونده می‌آیند و دیگر شبانه با تطبیق نام پر نمی‌شوند.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 11 فیلد ورودی، 11 در فرم پرتال؛ 4 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">بیمار › شهر</th><td>کال‌سنتر؛ پذیرش اصلاح می‌کند</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › شهر<br>فایل_کال_سنتر_نهایی مهر › سلمانی › شهر<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › شهر</td></tr><tr><th scope="row">بیمار › بیمهٔ پایه</th><td>کال‌سنتر؛ پذیرش تأیید می‌کند</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › بیمه پایه / اصلی<br>CRM › پذیرش کلینیک › دارای پوشش تامین اجتماعی<br>جراحی_v3 › Room › نوع بیمه · خودکار<br>جراحی_v3 › آنلاین › نوع بیمه · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › بیمه پایه<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › بیمه پایه</td></tr><tr><th scope="row">بیمار › بیمهٔ تکمیلی</th><td>کال‌سنتر؛ پذیرش تأیید می‌کند</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › بیمه تکمیلی<br>CRM › پذیرش کلینیک › دارای پوشش بیمه تکمیلی<br>فایل_کال_سنتر_نهایی مهر › سلمانی › بیمه تکمیلی<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › بیمه تکمیلی</td></tr><tr><th scope="row">اندازه‌گیری › تاریخ</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr><tr><th scope="row">اندازه‌گیری › قد</th><td>کال‌سنتر؛ پذیرش به‌روز می‌کند</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › قد<br>فایل_کال_سنتر_نهایی مهر › سلمانی › قد<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › قد</td></tr><tr><th scope="row">اندازه‌گیری › وزن</th><td>کال‌سنتر؛ پذیرش به‌روز می‌کند</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › وزن<br>فایل_کال_سنتر_نهایی مهر › سلمانی › وزن<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › وزن</td></tr><tr><th scope="row">اندازه‌گیری › BMI</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>CRM › پذیرش کلینیک › BMI · خودکار<br>جراحی_v3 › Room › بی‌ام‌ای · خودکار<br>جراحی_v3 › آنلاین › بی‌ام‌ای · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › bmi · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › دسته BMI · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › bmi · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › دسته BMI · خودکار</td></tr><tr><th scope="row">ورودی لید › نحوهٔ آشنایی</th><td>کال‌سنتر</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › روش آشنایی · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نحوه آشنایی<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نحوه آشنایی</td></tr><tr><th scope="row">تماس و پیگیری فروش › تاریخ تماس</th><td>تماس‌گیرنده</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › تاریخ تماس<br>فایل_زیبایی › درسا › تعداد تلاش · خودکار<br>فایل_زیبایی › قاسمی › تاریخ تماس<br>فایل_زیبایی › قاسمی › تعداد تلاش · خودکار<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › تاریخ تماس<br>فایل_کال_سنتر_نهایی مهر › سلمانی › تاریخ ارتباط با لید<br>فایل_کال_سنتر_نهایی مهر › سلمانی › تاریخ پیگیری نهایی<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ ارتباط با لید<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ پیگیری<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ پیگیری نهایی</td></tr><tr><th scope="row">تماس و پیگیری فروش › تماس‌گیرنده</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>فایل_زیبایی › مشاوره حضوری › تماس‌گیرنده قبلی (خودکار) · خودکار<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › مسئول تماس</td></tr><tr><th scope="row">تماس و پیگیری فروش › نوع تماس (ویپ یا شماره)</th><td>تماس‌گیرنده</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › عبداللهی › نوع تماس (ویپ یا شماره)<br>فایل_زیبایی › درسا › نوع تماس<br>فایل_زیبایی › قاسمی › نوع تماس</td></tr><tr><th scope="row">تماس و پیگیری فروش › نوع پیگیری</th><td>خودکار از ترتیب</td><td><span class="tag neutral">خودکار</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr><tr><th scope="row">تماس و پیگیری فروش › شرح مکالمه</th><td>تماس‌گیرنده</td><td><span class="tag success">هست</span></td><td>CRM › پروندهٔ الکترونیک › سوابق تماس‌ها · خودکار<br>آمپول_کلینیک › درسا › توضیحات<br>آمپول_کلینیک › سلمانی › توضیحات<br>آمپول_کلینیک › عبداللهی › توضیحات<br>آمپول_کلینیک › محسنی‌پور › توضیحات<br>فایل_زیبایی › درسا › توضیحات<br>فایل_زیبایی › قاسمی › توضیحات<br>فایل_کال_سنتر_نهایی مهر › سلمانی › شرح مکالمه<br>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › نتیجه / توضیح<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › شرح مکالمه</td></tr><tr><th scope="row">تماس و پیگیری فروش › نتیجه</th><td>تماس‌گیرنده</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › درسا › نتیجه فعلی<br>آمپول_کلینیک › سلمانی › نتیجه فعلی<br>آمپول_کلینیک › عبداللهی › نتیجه فعلی<br>آمپول_کلینیک › محسنی‌پور › نتیجه فعلی<br>فایل_زیبایی › درسا › نتیجه پیگیری<br>فایل_زیبایی › قاسمی › نتیجه پیگیری<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › نتیجه تماس<br>فایل_کال_سنتر_نهایی مهر › بایگانی تقسیم لید › نتیجه تماس · خودکار<br>فایل_کال_سنتر_نهایی مهر › تقسیم لید › نتیجه تماس · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › بی‌پاسخ؟ · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نتیجه اولیه<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نتیجه ثبت‌شده؟ · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نتیجه پیگیری اولیه<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نتیجه پیگیری نهایی<br>فایل_کال_سنتر_نهایی مهر › لیدهای جاافتاده از دایرکت › وضعیت پیگیری<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › بی‌پاسخ؟ · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نتیجه اولیه<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نتیجه ثبت‌شده؟ · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نتیجه پیگیری<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نتیجه پیگیری نهایی</td></tr><tr><th scope="row">تماس و پیگیری فروش › تاریخ پیگیری بعدی</th><td>تماس‌گیرنده</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › درسا › تاریخ نوبت یا پیگیری بعدی (شمسی)<br>آمپول_کلینیک › سلمانی › تاریخ نوبت یا پیگیری بعدی (شمسی)<br>آمپول_کلینیک › عبداللهی › تاریخ نوبت یا پیگیری بعدی (شمسی)<br>آمپول_کلینیک › محسنی‌پور › تاریخ نوبت یا پیگیری بعدی (شمسی)<br>فایل_زیبایی › درسا › تاریخ پیگیری بعدی<br>فایل_زیبایی › قاسمی › تاریخ پیگیری بعدی<br>فایل_کال_سنتر_نهایی مهر › سلمانی › پیگیری‌نیاز؟ · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › پیگیری‌نیاز؟ · خودکار</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="ccmohseni">ثبت لید محسنی‌پور</button><button class="text-button" type="button" data-open="ccsalmani">ثبت لید سلمانی</button><button class="text-button" type="button" data-open="saleswork">پیگیری‌های ۴۸ ساعته</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-booking">
+            <div class="map-stage-head"><span class="map-step">3</span><div><h3>نوبت مطب</h3><p>کال‌سنتر</p></div><span class="tag success">در دمو کار می‌کند</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">کال‌سنتر › ستون «تاریخ نوبت»</li><li class="map-src map-crm">CRM › نوبت‌دهی پزشک (پزشک، بخش، خدمت، زمان؛ نام، موبایل و کد ملی دوباره تایپ می‌شوند)</li><li class="map-src map-mizito">نوبت مطب</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>فقط پزشک، خدمت و زمان. نتیجهٔ «نوبت کلینیک» فرم رزرو را با هویت و منبع پرشده باز می‌کند.</p><h4>خودکار</h4><p>تاریخ نوبت در ردیف کال‌سنتر؛ پروندهٔ اولیهٔ مراجع.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 9 فیلد ورودی، 6 در فرم پرتال؛ 0 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">بیمار › شماره موبایل دوم</th><td>کال‌سنتر</td><td><span class="tag map-missing">نیست</span></td><td>CRM › نوبت‌دهی پزشک › شماره موبایل دوم</td></tr><tr><th scope="row">بیمار › معرف / رابط</th><td>کال‌سنتر یا پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › معرف<br>CRM › پذیرش کلینیک › نام معرف / رابط</td></tr><tr><th scope="row">نوبت و حضور › تاریخ نوبت</th><td>کال‌سنتر</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › انتخاب زمان نوبت<br>آمپول_کلینیک › سوابق ویزیت › تاریخ ویزیت (شمسی)<br>فایل_زیبایی › درسا › تاریخ رزرو خدمات<br>فایل_زیبایی › قاسمی › تاریخ رزرو خدمات<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › تاریخ نوبت · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › تاریخ نوبت · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ نوبت · خودکار</td></tr><tr><th scope="row">نوبت و حضور › ساعت نوبت</th><td>کال‌سنتر</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › عبداللهی › ساعت نوبت یا ویزیت</td></tr><tr><th scope="row">نوبت و حضور › پزشک</th><td>کال‌سنتر</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › پزشک</td></tr><tr><th scope="row">نوبت و حضور › بخش</th><td>کال‌سنتر</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › بخش</td></tr><tr><th scope="row">نوبت و حضور › خدمت نوبت</th><td>کال‌سنتر</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › سرویس و خدمات<br>فایل_زیبایی › درسا › خدمت رزرو شده<br>فایل_زیبایی › قاسمی › خدمت رزرو شده</td></tr><tr><th scope="row">نوبت و حضور › دیگر خدمات</th><td>کال‌سنتر</td><td><span class="tag map-missing">نیست</span></td><td>CRM › نوبت‌دهی پزشک › دیگر خدمات</td></tr><tr><th scope="row">نوبت و حضور › حضوری یا آنلاین</th><td>کال‌سنتر</td><td><span class="tag map-missing">نیست</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="appointments">نوبت‌دهی و روز کلینیک</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-clinic">
+            <div class="map-stage-head"><span class="map-step">4</span><div><h3>حضور و پذیرش</h3><p>پذیرش</p></div><span class="tag success">در دمو کار می‌کند</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">جراحی v3 › Room (تاریخ مراجعه، BMI، نوع بیمه)</li><li class="map-src map-sheet">جراحی v3 › ICOS_مراجعه</li><li class="map-src map-sheet">کال‌سنتر › ستون «حضور در مطب» (شبانه از Room با تطبیق نام)</li><li class="map-src map-sheet">آمپول › نوبت‌های هفته و سوابق ویزیت</li><li class="map-src map-crm">CRM › پذیرش کلینیک</li><li class="map-src map-crm">CRM › پروندهٔ الکترونیک</li><li class="map-src map-mizito">داخلی کلینیک</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>حضور یا عدم حضور در روز کلینیک؛ فرم پذیرش (بیمه، بخش و خدمت، پزشک، صورتحساب ویزیت).</p><h4>خودکار</h4><p>حضور همان لحظه در ردیف کال‌سنتر دیده می‌شود؛ عدم حضور به صف پیگیری کال‌سنتر می‌رود؛ ردیف مراجعهٔ Room ساخته می‌شود.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 32 فیلد ورودی، 28 در فرم پرتال؛ 2 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">بیمار › کد ملی</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی پزشک › کد ملی<br>CRM › پذیرش کلینیک › کد ملی</td></tr><tr><th scope="row">بیمار › جنسیت</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › جنسیت</td></tr><tr><th scope="row">بیمار › تاریخ تولد</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › تاریخ تولد</td></tr><tr><th scope="row">بیمار › استان</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › استان</td></tr><tr><th scope="row">بیمار › منطقه</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › منطقه</td></tr><tr><th scope="row">بیمار › شغل</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › شغل</td></tr><tr><th scope="row">بیمار › تحصیلات</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پروندهٔ الکترونیک › تحصیلات</td></tr><tr><th scope="row">بیمار › آدرس</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › آدرس</td></tr><tr><th scope="row">بیمار › برچسب</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › برچسب</td></tr><tr><th scope="row">بیمار › بیمار معرف</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › معرف بیمار<br>CRM › پروندهٔ الکترونیک › اشخاص معرفی شده · خودکار</td></tr><tr><th scope="row">بیمار › شماره پروندهٔ CRM قبلی</th><td>فقط از انتقال</td><td><span class="tag neutral">خودکار</span></td><td>CRM › پذیرش کلینیک › شماره پرونده · کلید تطبیق</td></tr><tr><th scope="row">سوابق پزشکی بیمار › دیابت</th><td>پذیرش؛ در پرونده اصلاح</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › دیابت</td></tr><tr><th scope="row">سوابق پزشکی بیمار › چربی خون</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › چربی خون</td></tr><tr><th scope="row">سوابق پزشکی بیمار › حساسیت</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › حساسیت<br>CRM › پروندهٔ الکترونیک › بیماری و حساسیت</td></tr><tr><th scope="row">سوابق پزشکی بیمار › بیماری قلبی</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › بیماری قلبی<br>CRM › پروندهٔ الکترونیک › قلب</td></tr><tr><th scope="row">سوابق پزشکی بیمار › بیماری خاص</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › بیماری خاص</td></tr><tr><th scope="row">سوابق پزشکی بیمار › سابقهٔ جراحی</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › سابقه جراحی<br>CRM › پروندهٔ الکترونیک › تاریخچه پزشکی</td></tr><tr><th scope="row">سوابق پزشکی بیمار › داروهای مصرفی</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › داروهای مصرفی<br>CRM › پروندهٔ الکترونیک › اطلاعات مصرف دارو</td></tr><tr><th scope="row">سوابق پزشکی بیمار › سابقهٔ بستری</th><td>پرونده</td><td><span class="tag success">هست</span></td><td>CRM › پروندهٔ الکترونیک › سابقه بستری</td></tr><tr><th scope="row">نوبت و حضور › وضعیت حضور</th><td>پذیرش در روز کلینیک</td><td><span class="tag success">هست</span></td><td>CRM › پروندهٔ الکترونیک › سابقه ویزیت · خودکار<br>آمپول_کلینیک › سوابق ویزیت › وضعیت<br>آمپول_کلینیک › عبداللهی › حضور یا عدم حضور در نوبت · خودکار<br>فایل_کال_سنتر_نهایی مهر › ICOS_پیگیری_کنسلی › نتیجه حضور · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › حضور در مطب · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › نوبت؟ · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › حضور در مطب · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › نوبت؟ · خودکار</td></tr><tr><th scope="row">پذیرش › تاریخ ثبت پذیرش</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>CRM › پذیرش کلینیک › تاریخ ثبت پذیرش · خودکار</td></tr><tr><th scope="row">پذیرش › علت مراجعه</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › علت مراجعه</td></tr><tr><th scope="row">پذیرش › مرحلهٔ مراجعه</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › مرحله مراجعه</td></tr><tr><th scope="row">پذیرش › برنامهٔ جلسات</th><td>پذیرش</td><td><span class="tag map-missing">نیست</span></td><td>CRM › پذیرش کلینیک › انتخاب برنامه جلسات</td></tr><tr><th scope="row">پذیرش › بخش</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › بخش</td></tr><tr><th scope="row">پذیرش › خدمت</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › خدمت</td></tr><tr><th scope="row">پذیرش › پکیج خدمات</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › پکیج خدمات</td></tr><tr><th scope="row">پذیرش › پزشک</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › پزشک و تخصص</td></tr><tr><th scope="row">پذیرش › دستیار</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › دستیار</td></tr><tr><th scope="row">پذیرش › دستگاه</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › دستگاه و سریال</td></tr><tr><th scope="row">پذیرش › مدت استفاده از دستگاه</th><td>پذیرش</td><td><span class="tag map-missing">نیست</span></td><td>CRM › پذیرش کلینیک › مدت زمان استفاده از دستگاه</td></tr><tr><th scope="row">پروندهٔ خدمت › هدف جراحی / مراجعه</th><td>پذیرش</td><td><span class="tag success">هست</span></td><td>CRM › پذیرش کلینیک › هدف جراحی</td></tr><tr><th scope="row">اسناد پرونده › فایل یا تصویر سند</th><td>پذیرش و پرونده</td><td><span class="tag map-missing">نیست</span></td><td>CRM › پروندهٔ الکترونیک › اسناد</td></tr><tr><th scope="row">اسناد پرونده › نوع سند (اسکن، قلم نوری، فرم)</th><td>پذیرش و پرونده</td><td><span class="tag map-missing">نیست</span></td><td>CRM › پروندهٔ الکترونیک › قلم نوری</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="appointments">روز کلینیک</button><button class="text-button" type="button" data-open="reception">پذیرش مراجعان</button><button class="text-button" type="button" data-open="patientfiles">پروندهٔ الکترونیک</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-consult">
+            <div class="map-stage-head"><span class="map-step">5</span><div><h3>اتاق قوتی: مشاوره و تعیین عمل</h3><p>قوتی؛ ثبت: محمدرضا</p></div><span class="tag map-partial">ناقص</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">جراحی v3 › Room و آنلاین (نوع عمل، نوبت عمل، بیمارستان، قیمت، وضعیت، پشتیبان، وام)</li><li class="map-src map-sheet">جراحی v3 › نوبت عمل [ماه]</li><li class="map-src map-crm">CRM › نوبت‌دهی عمل (هم‌زمان با Room توسط محمدرضا)</li><li class="map-src map-mizito">هماهنگی بیماران و اتاق قوتی</li><li class="map-src map-mizito">مشاورهٔ آنلاین جراحی</li><li class="map-src map-mizito">بیمارستان فیاض‌بخش</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>یک فرم «برنامهٔ عمل»: فیلدهای Room به‌اضافهٔ فیلدهای نوبت عمل CRM، شامل تاریخ، محل، نوع عمل، قیمت و پشتیبان.</p><h4>خودکار</h4><p>جدول ماهانهٔ نوبت عمل، آمار نرخ نوبت‌دهی، صف قبل عمل.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 9 فیلد ورودی، 9 در فرم پرتال؛ 2 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">مشاورهٔ اتاق قوتی › تاریخ مراجعه به اتاق</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>جراحی_v3 › Room › تاریخ مراجعه<br>جراحی_v3 › آنلاین › تاریخ مراجعه</td></tr><tr><th scope="row">مشاورهٔ اتاق قوتی › حضوری (Room) یا آنلاین</th><td>خودکار از نوع نوبت</td><td><span class="tag neutral">خودکار</span></td><td>فقط در پلتفرم ساخته می‌شود</td></tr><tr><th scope="row">مشاورهٔ اتاق قوتی › توضیحات مشاوره</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>جراحی_v3 › Room › توضیحات<br>جراحی_v3 › آنلاین › توضیحات</td></tr><tr><th scope="row">مشاورهٔ اتاق قوتی › ارجاع جهت دریافت وام</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>جراحی_v3 › Room › ارجاع جهت دریافت وام<br>جراحی_v3 › آنلاین › ارجاع جهت دریافت وام</td></tr><tr><th scope="row">برنامه و انجام عمل › نوع عمل</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › نوع عمل<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › نوع عمل · خودکار<br>جراحی_v3 › Room › نوع عمل<br>جراحی_v3 › آنلاین › نوع عمل<br>فایل_زیبایی › درسا › نوع عمل · خودکار</td></tr><tr><th scope="row">برنامه و انجام عمل › تاریخ نوبت عمل</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › تاریخ عمل<br>جراحی_v3 › Room › نوبت عمل<br>جراحی_v3 › آنلاین › نوبت عمل</td></tr><tr><th scope="row">برنامه و انجام عمل › تاریخ ثبت نوبت عمل</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>CRM › نوبت‌دهی عمل › تاریخ ثبت · خودکار</td></tr><tr><th scope="row">برنامه و انجام عمل › بیمارستان / محل عمل</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › محل عمل<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › بیمارستان · خودکار<br>جراحی_v3 › Room › بیمارستان<br>جراحی_v3 › آنلاین › بیمارستان</td></tr><tr><th scope="row">برنامه و انجام عمل › پشتیبان</th><td>قوتی</td><td><span class="tag success">هست</span></td><td>جراحی_v3 › Room › پشتیبان<br>جراحی_v3 › آنلاین › پشتیبان<br>فایل_زیبایی › درسا › پشتیبان · خودکار</td></tr><tr><th scope="row">برنامه و انجام عمل › علت کنسلی</th><td>قوتی</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › علت کنسلی (جدول نوبت عمل)</td></tr><tr><th scope="row">برنامه و انجام عمل › توضیحات نوبت عمل</th><td>محمدرضا</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › توضیحات</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="surgeryentry">فرم مراجعه و جراحی محمدرضا</button><button class="text-button" type="button" data-open="hospital">نوبت عمل و بیمارستان</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-preop">
+            <div class="map-stage-head"><span class="map-step">6</span><div><h3>کارهای قبل عمل</h3><p>هماهنگی جراحی</p></div><span class="tag map-partial">ناقص</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-crm">CRM › نوبت عمل: آزمایش، اندوسکوپی، سونوگرافی</li><li class="map-src map-mizito">ثبت و پیگیری آزمایش</li><li class="map-src map-mizito">برنامه ویزیت ملیکا (چک‌لیست اندو، سونو، خون…)</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>تیک مدارک و آزمایش‌ها روی همان پرونده.</p><h4>خودکار</h4><p>آماده‌بودن برای روز عمل؛ صف دکتر.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 3 فیلد ورودی، 0 در فرم پرتال؛ 0 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">برنامه و انجام عمل › آزمایش</th><td>هماهنگی جراحی</td><td><span class="tag map-missing">نیست</span></td><td>CRM › نوبت‌دهی عمل › آزمایش</td></tr><tr><th scope="row">برنامه و انجام عمل › اندوسکوپی</th><td>هماهنگی جراحی</td><td><span class="tag map-missing">نیست</span></td><td>CRM › نوبت‌دهی عمل › اندوسکوپی</td></tr><tr><th scope="row">برنامه و انجام عمل › سونوگرافی</th><td>هماهنگی جراحی</td><td><span class="tag map-missing">نیست</span></td><td>CRM › نوبت‌دهی عمل › سونوگرافی</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="preop">صف کارهای قبل عمل</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-doctor">
+            <div class="map-stage-head"><span class="map-step">7</span><div><h3>روز عمل: دکتر و اتاق عمل</h3><p>دکتر و تیم عمل</p></div><span class="tag success">در دمو کار می‌کند</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">جراحی v3 › نوبت عمل [ماه] و «وضعیت عمل» (از روی میزیتو دوباره تایپ می‌شود)</li><li class="map-src map-sheet">اقلام جراحی › مصرف اقلام جراحی (کادر و اقلام)</li><li class="map-src map-crm">CRM › نوبت عمل: کادر انجام عمل</li><li class="map-src map-mizito">تیم عمل‌های جراحی (مشخصات عمل‌های هر ماه)</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>کادر، اقلام مصرفی و تأیید انجام عمل با تاریخ واقعی؛ یک بار، توسط همان کسی که در اتاق عمل است.</p><h4>خودکار</h4><p>«عمل شده» و تاریخ عمل در کال‌سنتر، گزارش تحلیلی عمل، مرجع پشتیبانی و کارت مالی.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 5 فیلد ورودی، 5 در فرم پرتال؛ 0 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">برنامه و انجام عمل › کادر انجام عمل</th><td>اتاق عمل</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › کادر انجام عمل<br>CRM › پروندهٔ الکترونیک › جراح · خودکار<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › اعضای حاضر در عمل<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › دکتر حکمت · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › سهیلا فردوسی · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › فائزه رمضانی · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › محسن مقتدایی · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › محمد فاتح زاده · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › مرتضی رحمانی · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › مهدی کاظمی · فهرست مرجع<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › وهب نوروزی · فهرست مرجع</td></tr><tr><th scope="row">برنامه و انجام عمل › اقلام مصرفی و تعداد</th><td>اتاق عمل</td><td><span class="tag success">هست</span></td><td>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › ترای<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › جمع اقلام · خودکار<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › لیگاشور<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › کارتریج آبی<br>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › کارتریج طلایی</td></tr><tr><th scope="row">برنامه و انجام عمل › توضیحات اتاق عمل</th><td>اتاق عمل</td><td><span class="tag success">هست</span></td><td>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › توضیحات</td></tr><tr><th scope="row">برنامه و انجام عمل › تاریخ انجام عمل</th><td>اتاق عمل؛ تأیید صریح</td><td><span class="tag success">هست</span></td><td>اطلاعات_مالی_اقلام_جراحی › مصرف اقلام جراحی › تاریخ عمل/مصرف · خودکار<br>فایل_زیبایی › درسا › تاریخ دقیق عمل · خودکار<br>فایل_زیبایی › درسا › تاریخ عمل · خودکار<br>فایل_زیبایی › درسا › روز از عمل · خودکار<br>فایل_زیبایی › قاسمی › تاریخ دقیق عمل · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › تاریخ عمل شده · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › تاریخ عمل شده · خودکار<br>پشتیبانی › خوش سرور › مدت زمان بعد از جراحی · خودکار<br>پشتیبانی › غفاری › مدت زمان بعد از جراحی · خودکار<br>پشتیبانی › ممیزی رندوم › بازه بعد از جراحی · خودکار<br>پشتیبانی › ممیزی رندوم › روز از عمل (خودکار) · خودکار</td></tr><tr><th scope="row">برنامه و انجام عمل › وضعیت عمل</th><td>اتاق عمل یا قوتی</td><td><span class="tag success">هست</span></td><td>CRM › نوبت‌دهی عمل › وضعیت (جدول نوبت عمل)<br>جراحی_v3 › Room › وضعیت عمل · خودکار<br>جراحی_v3 › آنلاین › وضعیت عمل · خودکار<br>فایل_زیبایی › درسا › بیمار عمل‌شده (خودکار از قوتی، ۷+ روز از عمل) · خودکار<br>فایل_کال_سنتر_نهایی مهر › سلمانی › عمل شده · خودکار<br>فایل_کال_سنتر_نهایی مهر › محسنی پور › عمل شده · خودکار</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="doctor">کادر و تجهیزات مصرفی</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-settlement">
+            <div class="map-stage-head"><span class="map-step">8</span><div><h3>تسویهٔ مالی عمل</h3><p>حسابدار</p></div><span class="tag neutral">فاز مالی؛ بعداً</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">اقلام جراحی › ثبت واریزی، گزارش حساب‌ها، کنترل اتصال مالی جراحی</li><li class="map-src map-sheet">هزینه کلینیک › بیمارستان عرفان نیایش و خریدهای بیمارستانی</li><li class="map-src map-crm">CRM › نوبت عمل: هزینهٔ تجهیزات و اور، چک، بدهی و مالیات بیمارستان، سهم شرکت (دوباره از روی شیت قوتی)</li><li class="map-src map-mizito">مالی بیمارستان</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>دریافتی‌ها، چک، تسویهٔ بیمارستان و تجهیزات روی کارت مالی همان عمل.</p><h4>خودکار</h4><p>مبلغ و اقلام از مرحلهٔ دکتر و قیمت از برنامهٔ عمل؛ گزارش حساب‌ها و مبنای مالی.</p></div>
+            </div>
+            <p class="map-note">به تصمیم مدیر، مالی پس از کامل‌شدن مراحل غیرمالی طراحی می‌شود. ستون‌های مالی شیت و CRM خام نگه داشته می‌شوند تا در آن فاز منتقل شوند.</p>
+
+            <div class="demo-actions"><button class="text-button" type="button" data-open="financial">داشبورد مالی مدیر</button></div>
+          </li>
+          <li class="panel map-stage" id="map-stage-support">
+            <div class="map-stage-head"><span class="map-step">9</span><div><h3>پشتیبانی پس از عمل</h3><p>پشتیبان تعیین‌شده توسط قوتی (خوش‌سرور، غفاری)</p></div><span class="tag success">در دمو کار می‌کند</span></div>
+            <div class="map-cols">
+              <div><h4>امروز ثبت می‌شود در</h4><ul class="map-src-list"><li class="map-src map-sheet">پشتیبانی › خوش سرور و غفاری (تماس‌ها)</li><li class="map-src map-sheet">پشتیبانی › عمل_شده_مرجع</li><li class="map-src map-mizito">برنامه ویزیت ملیکا و ایما</li><li class="map-src map-mizito">پشتیبانی جراحی</li><li class="map-src map-mizito">ارتباط با پشتیبانی</li><li class="map-src map-mizito">ویزیت آنلاین تغذیه و جلسات گروهی</li></ul></div>
+              <div><h4>در پلتفرم، یک بار</h4><p>هر تماس و نتیجهٔ هر ویزیت، روی همان پرونده.</p><h4>خودکار</h4><p>برنامهٔ پیگیری از تاریخ عمل؛ مدت پس از عمل؛ گزارش پشتیبان × دسته‌بندی.</p></div>
+            </div>
+            <details class="map-fields"><summary>فیلدهای این مرحله: 20 فیلد ورودی، 8 در فرم پرتال؛ 1 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">سوابق پزشکی بیمار › یادداشت تغذیه</th><td>تغذیه</td><td><span class="tag success">هست</span></td><td>CRM › پروندهٔ الکترونیک › تغذیه</td></tr><tr><th scope="row">تماس پشتیبانی › تاریخ تماس</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › تاریخ<br>پشتیبانی › خوش سرور › تعداد تماس (در روز) · خودکار<br>پشتیبانی › خوش سرور › تماس تکراری · خودکار<br>پشتیبانی › غفاری › تاریخ<br>پشتیبانی › غفاری › تعداد تماس (در روز) · خودکار<br>پشتیبانی › غفاری › تماس تکراری · خودکار<br>پشتیبانی › ممیزی رندوم › تاریخ · خودکار<br>پشتیبانی › ممیزی رندوم › هفته (شروع، جمعه) · خودکار</td></tr><tr><th scope="row">تماس پشتیبانی › پشتیبان</th><td>خودکار</td><td><span class="tag neutral">خودکار</span></td><td>پشتیبانی › ممیزی رندوم › پشتیبان · خودکار</td></tr><tr><th scope="row">تماس پشتیبانی › نوع تماس</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › نوع تماس<br>پشتیبانی › غفاری › نوع تماس</td></tr><tr><th scope="row">تماس پشتیبانی › دسته‌بندی موضوع</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › دسته‌بندی موضوع<br>پشتیبانی › غفاری › دسته‌بندی موضوع<br>پشتیبانی › ممیزی رندوم › دسته‌بندی · خودکار</td></tr><tr><th scope="row">تماس پشتیبانی › علت تماس</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › توضیح (علت تماس)<br>پشتیبانی › غفاری › توضیح (علت تماس)<br>پشتیبانی › ممیزی رندوم › شرح تماس · خودکار</td></tr><tr><th scope="row">تماس پشتیبانی › یادداشت و نیاز به پیگیری</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › یادداشت/نیاز به پیگیری<br>پشتیبانی › غفاری › یادداشت/نیاز به پیگیری<br>پشتیبانی › ممیزی رندوم › یادداشت/پیگیری · خودکار</td></tr><tr><th scope="row">تماس پشتیبانی › ارجاع (هپی‌کال)</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › ارجاع (فقط هپی‌کال)<br>پشتیبانی › غفاری › ارجاع (فقط هپی‌کال)</td></tr><tr><th scope="row">تماس پشتیبانی › نتیجهٔ ارجاع</th><td>پشتیبان</td><td><span class="tag success">هست</span></td><td>پشتیبانی › خوش سرور › نتیجه ارجاع<br>پشتیبانی › خوش سرور › نتیجه ارجاع (خودکار) · خودکار<br>پشتیبانی › غفاری › نتیجه ارجاع<br>پشتیبانی › غفاری › نتیجه ارجاع (خودکار) · خودکار</td></tr><tr><th scope="row">ممیزی کیفیت تماس › مسیر ممیزی (الف/ب)</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › مسیر (الف/ب)</td></tr><tr><th scope="row">ممیزی کیفیت تماس › نمرهٔ ۱ (۳۰)</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › الف: مطابقت با پروتکل / ب: ثبت درست جلسه (۳۰)<br>پشتیبانی › ممیزی رندوم › نمره از ۱۰۰ · خودکار</td></tr><tr><th scope="row">ممیزی کیفیت تماس › نمرهٔ ۲ (۳۰)</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › الف: علائم خطر و ارجاع / ب: یادآوری و پیگیری عدم حضور (۳۰)</td></tr><tr><th scope="row">ممیزی کیفیت تماس › وضوح ثبت (۲۰)</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › وضوح و کامل بودن ثبت (۲۰)</td></tr><tr><th scope="row">ممیزی کیفیت تماس › نمرهٔ ۴ (۲۰)</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › الف: گام بعدی و نتیجهٔ ارجاع / ب: جلسهٔ بعدی ثبت شده (۲۰)</td></tr><tr><th scope="row">ممیزی کیفیت تماس › مورد قرمز ایمنی</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › مورد قرمز (خطای ایمنی)</td></tr><tr><th scope="row">ممیزی کیفیت تماس › توضیح ارزیاب</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › توضیح ارزیاب</td></tr><tr><th scope="row">نظرسنجی تلفنی بیمار › پاسخ پرسش‌های رضایت (۱۴ پرسش)</th><td>ارزیاب</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › ممیزی رندوم › جلسه: اگر غایب بودید، در ۲۴ ساعت پیگیری شد؟<br>پشتیبانی › ممیزی رندوم › جلسه: به‌موقع و راحت هماهنگ شد؟<br>پشتیبانی › ممیزی رندوم › جلسه: زمان جلسهٔ بعدی مشخص شد؟<br>پشتیبانی › ممیزی رندوم › جلسه: قبل از جلسه یادآوری گرفتید؟<br>پشتیبانی › ممیزی رندوم › سؤال ۱: از جراحی راضی بودید؟<br>پشتیبانی › ممیزی رندوم › سؤال ۲: از روند قبل از جراحی راضی بودید؟<br>پشتیبانی › ممیزی رندوم › سؤال ۳: از روند بعد از جراحی راضی بودید؟<br>پشتیبانی › ممیزی رندوم › سؤال ۴: چطور دکتر را انتخاب کردید؟<br>پشتیبانی › ممیزی رندوم › سؤال ۵: ما را معرفی می‌کنید؟<br>پشتیبانی › ممیزی رندوم › سؤال ۶: پیشنهاد برای خدمات بهتر<br>پشتیبانی › ممیزی رندوم › پشتیبانی: تماس‌ها به‌موقع بود؟<br>پشتیبانی › ممیزی رندوم › پشتیبانی: مشکل حل شد؟<br>پشتیبانی › ممیزی رندوم › پشتیبانی: پاسخ سریع بود؟<br>پشتیبانی › ممیزی رندوم › پشتیبانی: پاسخ شفاف و کامل بود؟</td></tr><tr><th scope="row">نظرسنجی پرسلاین › تاریخ پاسخ</th><td>ورود خودکار از پرسلاین</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › پرسلاین_خام › تاریخ پاسخ</td></tr><tr><th scope="row">نظرسنجی پرسلاین › شناسهٔ پاسخ</th><td>ورود خودکار</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › پرسلاین_خام › شناسه پاسخ</td></tr><tr><th scope="row">نظرسنجی پرسلاین › نام پشتیبان</th><td>ورود خودکار</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › پرسلاین_خام › نام پشتیبان (در پرسلاین)</td></tr><tr><th scope="row">نظرسنجی پرسلاین › نمره‌ها (کلی، سرعت، شفافیت، زمان ویزیت، رژیم)</th><td>ورود خودکار</td><td><span class="tag map-missing">نیست</span></td><td>پشتیبانی › پرسلاین_خام › اطلاع‌رسانی زمان ویزیت<br>پشتیبانی › پرسلاین_خام › رژیم و مکمل<br>پشتیبانی › پرسلاین_خام › سرعت پاسخ‌دهی<br>پشتیبانی › پرسلاین_خام › نمره کلی<br>پشتیبانی › پرسلاین_خام › پاسخ شفاف</td></tr></tbody></table></div></details>
+            <div class="demo-actions"><button class="text-button" type="button" data-open="postop">پرونده‌ها و پیگیری پس از عمل</button><button class="text-button" type="button" data-open="supportentry">ثبت پشتیبانی</button></div>
+          </li>
+        </ol>
+        <div class="map-extra">
+          <div class="panel"><h3>شاخه‌های غیرجراحی</h3><ul><li><strong>مسیر آمپول پس از پذیرش</strong> · ناقص<ul class="map-src-list"><li class="map-src map-sheet">آمپول › نوبت‌های هفته، سوابق ویزیت، ویزیت‌های آنلاین، پیگیری‌ها</li><li class="map-src map-mizito">پکیج آمپول</li></ul></li><li><strong>مسیر زیبایی پس از پذیرش</strong> · ناقص<ul class="map-src-list"><li class="map-src map-sheet">زیبایی › مشاورهٔ حضوری</li><li class="map-src map-sheet">درآمد زیبایی › تب‌های ماهانه (تراکنش)</li><li class="map-src map-mizito">دپارتمان زیبایی</li></ul></li></ul>            <details class="map-fields"><summary>فیلدهای این مرحله: 17 فیلد ورودی، 11 در فرم پرتال؛ 0 خودکار</summary><div class="bt-table-scroll"><table class="bt-table map-field-table"><thead><tr><th scope="col">فیلد پرونده</th><th scope="col">چه کسی ثبت می‌کند</th><th scope="col">در پرتال</th><th scope="col">از کجا منتقل می‌شود</th></tr></thead><tbody><tr><th scope="row">جلسهٔ آمپول › نوع ویزیت</th><td>مسئول آمپول</td><td><span class="tag map-missing">نیست</span></td><td>آمپول_کلینیک › سوابق ویزیت › نوع ویزیت</td></tr><tr><th scope="row">جلسهٔ آمپول › تزریق انجام شد؟</th><td>مسئول آمپول</td><td><span class="tag map-missing">نیست</span></td><td>آمپول_کلینیک › درسا › تاریخ آخرین تزریق (شمسی) · خودکار<br>آمپول_کلینیک › درسا › تعداد تزریق انجام‌شده · خودکار<br>آمپول_کلینیک › سلمانی › تاریخ آخرین تزریق (شمسی) · خودکار<br>آمپول_کلینیک › سلمانی › تعداد تزریق انجام‌شده · خودکار<br>آمپول_کلینیک › سوابق ویزیت › تزریق انجام شد؟<br>آمپول_کلینیک › عبداللهی › تاریخ آخرین تزریق (شمسی) · خودکار<br>آمپول_کلینیک › عبداللهی › تعداد تزریق انجام‌شده · خودکار<br>آمپول_کلینیک › محسنی‌پور › تاریخ آخرین تزریق (شمسی) · خودکار<br>آمپول_کلینیک › محسنی‌پور › تعداد تزریق انجام‌شده · خودکار</td></tr><tr><th scope="row">جلسهٔ آمپول › توضیحات جلسه</th><td>مسئول آمپول</td><td><span class="tag success">هست</span></td><td>آمپول_کلینیک › سوابق ویزیت › توضیحات</td></tr><tr><th scope="row">پیگیری زیبایی › بازهٔ پس از عمل (وقتی تاریخ عمل معلوم نیست)</th><td>کال‌سنتر زیبایی</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › بازه پس از عمل (فقط وقتی تاریخ عمل نامعلوم است)<br>فایل_زیبایی › درسا › مرحله اسکریپت (خودکار) · خودکار<br>فایل_زیبایی › قاسمی › بازه پس از عمل (فقط وقتی تاریخ عمل نامعلوم است)<br>فایل_زیبایی › قاسمی › مرحله اسکریپت (خودکار) · خودکار</td></tr><tr><th scope="row">پیگیری زیبایی › نیاز بیمار</th><td>کال‌سنتر زیبایی</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › نیاز بیمار<br>فایل_زیبایی › قاسمی › نیاز بیمار</td></tr><tr><th scope="row">پیگیری زیبایی › خدمت پیشنهادی</th><td>کال‌سنتر زیبایی</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › خدمت پیشنهادی<br>فایل_زیبایی › قاسمی › خدمت پیشنهادی</td></tr><tr><th scope="row">پیگیری زیبایی › پیگیری تماس</th><td>کال‌سنتر زیبایی</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › پیگیری تماس<br>فایل_زیبایی › قاسمی › پیگیری تماس</td></tr><tr><th scope="row">پیگیری زیبایی › پیگیری انجام خدمات</th><td>کال‌سنتر زیبایی</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › پیگیری انجام خدمات<br>فایل_زیبایی › قاسمی › پیگیری انجام خدمات</td></tr><tr><th scope="row">پیگیری زیبایی › وضعیت پیگیری بیماران عمل‌شده</th><td>درسا</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › درسا › وضعیت پیگیری درسا</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › تاریخ مشاوره</th><td>مشاور</td><td><span class="tag map-missing">نیست</span></td><td>فایل_زیبایی › مشاوره حضوری › تاریخ مشاوره (اجباری)</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › مشاور</th><td>مشاور</td><td><span class="tag map-missing">نیست</span></td><td>فایل_زیبایی › مشاوره حضوری › مشاور</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › نحوهٔ مراجعه</th><td>مشاور</td><td><span class="tag map-missing">نیست</span></td><td>فایل_زیبایی › مشاوره حضوری › نحوه مراجعه</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › نیاز بیمار</th><td>مشاور</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › مشاوره حضوری › نیاز بیمار</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › خدمت پیشنهادی</th><td>مشاور</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › مشاوره حضوری › خدمت پیشنهادی</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › نتیجهٔ مشاوره</th><td>مشاور</td><td><span class="tag map-missing">نیست</span></td><td>فایل_زیبایی › مشاوره حضوری › نتیجه مشاوره</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › تاریخ پیگیری بعدی</th><td>مشاور</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › مشاوره حضوری › تاریخ پیگیری بعدی</td></tr><tr><th scope="row">مشاورهٔ حضوری زیبایی › توضیحات</th><td>مشاور</td><td><span class="tag success">هست</span></td><td>فایل_زیبایی › مشاوره حضوری › توضیحات</td></tr></tbody></table></div></details></div>
+          <div class="panel"><h3>تب‌هایی که دیگر لازم نیستند</h3><p class="muted">فقط برای پیدا کردن یک بیمار در چند فایل ساخته شده‌اند.</p><ul><li><strong>کال‌سنتر:</strong> ثبت مرکزی بیمار، ترکیبی، مقایسه لید ستایش، ICOS_داده، ICOS_تطبیق_تاریخ، ICOS_تطبیق_حضور، ICOS_کال_ترکیبی، ICOS_صف_ثبت، ICOS_لاگ_ثبت، ICOS_لاگ_ورودی</li><li><strong>جراحی v3:</strong> ترکیب داده‌ها، ICOS_مراجعه، ICOS_عمل_شده، ICOS_تلفن_عمل</li><li><strong>پشتیبانی:</strong> ICOS_داده، ICOS_صف_پشتیبانی، عمل_شده_مرجع</li><li><strong>آمپول:</strong> کلید_شماره</li><li><strong>اقلام جراحی:</strong> داده زنده جراحی Room</li><li><strong>تبلیغات و تقویم محتوا:</strong> _ثبت_بیمار، _کال‌سنتر</li></ul></div>
+          <div class="panel"><h3>گزارش‌ها: خروجی، نه محل ثبت</h3><ul><li><strong>گزارش‌های عملیاتی:</strong> کال‌سنتر › داشبورد، قیف فروش، خلاصه سفر بیمار؛ جراحی v3 › گزارش تحلیلی و گزارش تحلیلی عمل؛ پشتیبانی › داشبورد، گزارش هفتگی پایش؛ تبلیغات › سفر بیمار</li><li><strong>مدیریت و مالی:</strong> مبنای مالی، هزینه کلینیک، اهداف و مالی ماهانه، KPI</li><li><strong>بیرون از مسیر بیمار:</strong> بنچمارک مرجع، تقویم محتوای دیجیتال (برنامهٔ محتوا)</li></ul></div>
+          <div class="panel"><h3>تصمیم‌های گرفته‌شده</h3><ul><li>مالی و حسابداری پس از درست‌شدن همهٔ مراحل غیرمالی؛ سپس تحلیل و گزارش‌گیری.</li><li>شناسهٔ پرونده از اولین ورودی لید ساخته می‌شود؛ شماره تماس فقط برای یافتن تکراری است.</li><li>ترتیب کار: طراحی کامل ورود داده در هر مرحله ← انتقال همهٔ داده‌های شیت و CRM ← مالی ← تحلیل و گزارش.</li></ul></div>
+          <div class="panel"><h3>پرسش‌های باز</h3><ol><li><strong>خروجی کامل CRM باستانی چطور گرفته می‌شود؟</strong> برای انتقال، فهرست بیماران، نوبت‌ها، پذیرش‌ها، پرونده‌ها و نوبت‌های عمل لازم است. باید معلوم شود باستانی خروجی اکسل یا پشتیبان پایگاه داده می‌دهد. ده صفحهٔ CRM هم هنوز دیده نشده‌اند.</li><li><strong>پنج مورد نامعلوم</strong> ستون «عرفان نیایش» در Room و آنلاین چه ثبت می‌کند؟ تب‌های «برنامه لیزر»، «سوابق معاینه» و «فرم‌های گروهی» CRM چه فیلدهایی دارند؟</li><li><strong>گزینه‌های فیلدها از فهرست‌های فعلی شیت برداشته شود؟</strong> پیشنهاد: «دیتا ولیدیشن»، «لیست‌ها»، «فهرست‌ها» و «تنظیمات» مبنای اولیهٔ گزینه‌ها باشند و بعد یک‌دست شوند.</li></ol></div>
+        </div>
+      </section>
+
+
+      <section class="view" id="view-websiteintake" aria-labelledby="websiteintake-title" hidden><div class="section-heading"><h2 id="websiteintake-title">لیدهای سایت</h2></div><p id="websiteintake-status" class="data-message" role="status"></p><div id="websiteintake-root"></div><details class="panel cc-auto-details"><summary>ثبت دستی یک لید سایت</summary><form id="cc-site-intake" class="panel demo-form"><h3>ورود آزمایشی لید سایت</h3><div class="demo-fields"><label>مراجع آزمایشی<select id="cc-site-person"></select></label><label>تاریخ لید<input type="date" id="cc-site-date" required></label><label>خدمت درخواستی<select id="cc-site-service"><option value="surgery">مشاوره جراحی</option><option value="ampoule">آمپول</option></select></label><label>BMI<input id="cc-site-bmi" type="number" step="0.1" min="1" max="150"></label><label>توضیحات فاطمه<textarea id="cc-site-note" maxlength="300"></textarea></label></div><button class="refresh-button" type="submit">ورود به فهرست لیدها</button><p id="cc-site-status" class="data-message" role="status"></p></form></details></section>
+      <section class="view" id="view-ampoulepool" aria-labelledby="ampoulepool-title" hidden><div class="cc-queue-shell"><div class="section-heading"><h2>لیست لید آمپول</h2><span class="tag neutral">مسئول خودکار: عبداللهی</span></div><p id="cc-pool-status" class="data-message" role="status"></p><div id="cc-ampoule-queue"></div></div><div hidden><div class="section-heading"><h2 id="ampoulepool-title">مخزن مشترک لید آمپول</h2><span class="tag neutral">برداشت اختیاری؛ بدون تخصیص خودکار</span></div><div class="demo-filters"><label>مسئول دریافت<select id="demo-ampoule-actor"><option>محسنی‌پور</option><option>سلمانی</option><option>مسئول آمپول</option></select></label></div><p id="demo-ampoule-status" class="data-message" role="status"></p><div id="demo-ampoule-leads" class="demo-records"></div></div></section>
+      <section class="view" id="view-saleswork" aria-labelledby="saleswork-title" hidden><div class="section-heading"><h2 id="saleswork-title">پیگیری‌های کال‌سنتر</h2><span class="tag neutral">۳ پیگیری با فاصلهٔ ۴۸ ساعت</span></div><div class="demo-filters"><label>صف<select id="demo-sales-queue"><option value="followups">همهٔ پیگیری‌ها</option><option value="dated">فقط تاریخ‌دار</option><option value="no_show">عدم حضورها · فهرست مستقل</option><option value="unanswered">بی‌پاسخ</option><option value="noresult">بدون نتیجه</option></select></label><label>مسئول<select id="demo-sales-queue-owner"><option value="all">همه</option><option>محسنی‌پور</option><option>سلمانی</option><option>مسئول آمپول</option></select></label><button class="text-button" type="button" id="demo-advance-clock">آزمایش پیگیری بعدی · ۴۸ ساعت</button></div><p id="demo-sales-clock" class="data-message"></p><p id="demo-sales-queue-status" class="data-message" role="status"></p><div id="demo-sales-work" class="demo-records"></div></section>
+      <section class="view" id="view-patientfinance" aria-labelledby="patientfinance-title" hidden><div class="section-heading"><h2 id="patientfinance-title">پرونده‌های مالی عمل</h2></div><div id="patient-finance-root"></div><p id="patient-finance-status" class="data-message" role="status" aria-live="polite"></p></section>
+      <section class="view" id="view-doctor" aria-labelledby="doctor-title" hidden><div id="surgery-calendar" class="booking-calendar"></div><div class="section-heading"><h2 id="doctor-title">تقویم روزهای جراحی</h2><span class="tag neutral">قبل از تحویل به پشتیبانی</span></div><div class="demo-filters"><label>روز برنامهٔ عمل<input id="demo-doctor-day" type="date"></label><label>نمای فهرست<select id="demo-doctor-scope"><option value="day">فقط همین روز</option><option value="due">سررسیدشده تا این روز</option><option value="all">همهٔ برنامه‌ها، شامل آینده</option></select></label></div><form id="demo-doctor-form" class="panel demo-form"><div class="demo-fields"><label>بیمار انتخاب‌شده<select id="demo-doctor-surgery"></select></label></div><fieldset class="entry-group"><legend>اعضای حاضر در عمل</legend><div id="demo-doctor-members" class="doctor-members"></div></fieldset><fieldset class="entry-group"><legend>اقلام مصرف‌شده</legend><div id="demo-doctor-items" class="demo-fields"></div><label class="demo-check"><input id="demo-doctor-no-items" type="checkbox">مصرفی نداشت</label></fieldset><div></div><p id="demo-doctor-selected" class="data-message"></p><button class="refresh-button" type="submit" id="demo-doctor-save">ثبت اطلاعات تکمیلی دکتر</button></form><p id="demo-doctor-status" class="data-message" role="status"></p><div id="demo-doctor-records" class="demo-records"></div></section>
+      <section class="view" id="view-preop" aria-labelledby="preop-title" hidden>
+        <div class="section-heading"><h2 id="preop-title">آماده‌سازی قبل عمل</h2></div>
+        <p id="demo-preop-status" class="data-message" role="status"></p>
+        <div id="demo-preop-reference"></div>
+      </section>
+      <section class="view" id="view-demowalkthrough" aria-labelledby="demowalkthrough-title" hidden>
+        <div class="section-heading"><h2 id="demowalkthrough-title">تمرین با بیمار آزمایشی</h2><span class="tag neutral">اطلاعات ساختگی</span></div>
+        <div id="demo-walkthrough-cases" class="walkthrough-grid"></div>
+        <div class="panel demo-record"><h3>مواردی که هنوز کامل نیست</h3><p>فرم کامل پذیرش و اسناد، تقویم واقعی پزشک و ادامهٔ اختصاصی خدمت آمپول هنوز تکمیل نشده‌اند. اطلاعات این تمرین با بازخوانی صفحه از نو شروع می‌شود.</p></div>
+      </section>
+      <section class="view operator-sheet" id="view-ccsalmani" aria-labelledby="ccsalmani-title" hidden><div class="sheet-heading"><h2 id="ccsalmani-title">ثبت لید خانم سلمانی</h2><div class="cc-new-lead"><button class="refresh-button" id="ccsalmani-add" type="button">لید جدید</button><button class="text-button" id="ccsalmani-toggle" type="button" aria-expanded="false" hidden>ستون‌های خودکار</button></div></div><p id="ccsalmani-status" class="data-message" role="status"></p><div id="ccsalmani-table" class="operator-grid"></div></section>
+      <section class="view operator-sheet" id="view-ccmohseni" aria-labelledby="ccmohseni-title" hidden><div class="sheet-heading"><h2 id="ccmohseni-title">ثبت لید خانم محسنی‌پور</h2><div class="cc-new-lead"><button class="refresh-button" id="ccmohseni-add" type="button">لید جدید</button><button class="text-button" id="ccmohseni-toggle" type="button" aria-expanded="false" hidden>ستون‌های خودکار</button></div></div><p id="ccmohseni-status" class="data-message" role="status"></p><div id="ccmohseni-table" class="operator-grid"></div></section>
+      <section class="view operator-sheet" id="view-ccampoule" aria-labelledby="ccampoule-title" hidden><div class="sheet-heading"><h2 id="ccampoule-title">ثبت لید خانم آمپول — عبداللهی</h2><div class="cc-new-lead"><button class="refresh-button" id="ccampoule-add" type="button">لید جدید</button><button class="text-button" id="ccampoule-toggle" type="button" aria-expanded="false" hidden>ستون‌های خودکار</button></div></div><p id="ccampoule-status" class="data-message" role="status"></p><div id="ccampoule-table" class="operator-grid"></div></section>
+      <section class="view" id="view-surgeryleads" aria-labelledby="surgeryleads-title" hidden><div class="section-heading"><h2 id="surgeryleads-title">لیدهای تقسیم‌شده جراحی</h2></div><p id="cc-surgery-status" class="data-message" role="status"></p><div id="cc-surgery-queue"></div><details class="auto-fields"><summary>ورودی‌های تکراری و نیازمند بررسی</summary><div id="cc-duplicate-queue"></div></details></section>
+<section class="view" id="view-admitted" aria-labelledby="admitted-title" hidden><div class="section-heading"><h2 id="admitted-title">پذیرش‌شده‌های امروز</h2></div><div id="admitted-filters" class="panel list-filters"></div><div id="admitted-root"></div><p id="admitted-status" class="data-message" role="status"></p></section><section class="view" id="view-supportvisits" aria-labelledby="supportvisits-title" hidden><div class="section-heading"><h2 id="supportvisits-title">پیگیری ویزیت</h2></div><div class="demo-filters"><label>الگوی ستون‌های میزیتو<select id="support-board-template"><option value="melika">برنامه ویزیت ملیکا</option><option value="ima">برنامه ویزیت ایما</option></select></label><label>پشتیبان<select id="support-board-owner"><option value="all">همه</option><option>خوش‌سرور</option><option>غفاری</option></select></label></div><p id="support-board-status" class="data-message" role="status"></p><div id="support-visit-board" class="visit-board"></div></section>      <section class="view" id="view-abanreview" hidden><div class="section-heading"><h2>بازبینی اطلاعات آبان ۱۴۰۵</h2></div><p id="aban-status" class="data-message" role="status"></p><div id="aban-review-root"></div></section>
+      <section class="view" id="view-consults" aria-labelledby="consults-title" hidden><div class="section-heading"><div><h2 id="consults-title">مشاوره‌ها و پیگیری بیمار</h2><p class="muted">ویزیت آنلاین با دکتر، مشاورهٔ مالی و غیرحضوری با آقای قوتی، ویزیت آنلاین تغذیه؛ از نتیجهٔ کال‌سنتر یا ارجاع بخش‌ها.</p></div></div><p id="consults-status" class="data-message" role="status"></p><div id="consults-root"></div></section>
+      <section class="view" id="view-nutrition" aria-labelledby="nutrition-title" hidden><div class="section-heading"><div><h2 id="nutrition-title">ویزیت آنلاین تغذیه</h2><p class="muted">بیماران آنلاین تغذیه، آمپول، قبل عمل و بعد عمل؛ از نتیجهٔ کال‌سنتر، ارجاع، پذیرش آمپول، برنامهٔ عمل قوتی و تأیید عمل خودکار ساخته می‌شود.</p></div></div><p id="nutrition-status" class="data-message" role="status"></p><div id="nutrition-root"></div></section>
+      <section class="view" id="view-preopcheck" aria-labelledby="preopcheck-title" hidden><div class="section-heading"><div><h2 id="preopcheck-title">آماده‌سازی قبل عمل</h2><p class="muted">بعد از ثبت برنامهٔ عمل در اتاق قوتی، چک‌لیست ۸ موردی همین‌جا و در پروندهٔ بیمار تکمیل می‌شود.</p></div></div><p id="preopcheck-status" class="data-message" role="status"></p><div id="preopcheck-root"></div></section>
+      <section class="view" id="view-groupsessions" aria-labelledby="groupsessions-title" hidden><div class="section-heading"><div><h2 id="groupsessions-title">جلسات گروهی تغذیه</h2><p class="muted">از عمل‌های تأییدشده، هر هفته برای هر مرحله خودکار گروه می‌شوند.</p></div></div><p id="groupsessions-status" class="data-message" role="status"></p><div id="groupsessions-root"></div></section>
+      <section class="view" id="view-fin-receipts" aria-labelledby="fin-receipts-title" hidden><div class="section-heading"><div><h2 id="fin-receipts-title">دریافت و پرداخت</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-receipts-status" class="data-message" role="status"></p><div id="fin-receipts-root"></div></section>
+      <section class="view" id="view-fin-costs" aria-labelledby="fin-costs-title" hidden><div class="section-heading"><div><h2 id="fin-costs-title">هزینه و درآمد</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-costs-status" class="data-message" role="status"></p><div id="fin-costs-root"></div></section>
+      <section class="view" id="view-fin-pettycash" aria-labelledby="fin-pettycash-title" hidden><div class="section-heading"><div><h2 id="fin-pettycash-title">تنخواه</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-pettycash-status" class="data-message" role="status"></p><div id="fin-pettycash-root"></div></section>
+      <section class="view" id="view-fin-transfers" aria-labelledby="fin-transfers-title" hidden><div class="section-heading"><div><h2 id="fin-transfers-title">انتقال وجه</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-transfers-status" class="data-message" role="status"></p><div id="fin-transfers-root"></div></section>
+      <section class="view" id="view-fin-cheques" aria-labelledby="fin-cheques-title" hidden><div class="section-heading"><div><h2 id="fin-cheques-title">چک‌ها</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-cheques-status" class="data-message" role="status"></p><div id="fin-cheques-root"></div></section>
+      <section class="view" id="view-fin-installments" aria-labelledby="fin-installments-title" hidden><div class="section-heading"><div><h2 id="fin-installments-title">اقساط</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-installments-status" class="data-message" role="status"></p><div id="fin-installments-root"></div></section>
+      <section class="view" id="view-fin-deposits" aria-labelledby="fin-deposits-title" hidden><div class="section-heading"><div><h2 id="fin-deposits-title">ودیعه‌ها</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-deposits-status" class="data-message" role="status"></p><div id="fin-deposits-root"></div></section>
+      <section class="view" id="view-fin-review" aria-labelledby="fin-review-title" hidden><div class="section-heading"><div><h2 id="fin-review-title">مرور حساب‌ها و اسناد</h2><p class="muted">بر اساس درخت کدینگ: گروه، کل، معین، تفصیلی. مبلغ‌ها به ریال.</p></div></div><p id="fin-review-status" class="data-message" role="status"></p><div id="fin-review-root"></div></section>
+      <section class="view" id="view-fin-surgerymonth" aria-labelledby="fin-surgerymonth-title" hidden><div class="section-heading"><div><h2 id="fin-surgerymonth-title">تحلیل ماهانهٔ عمل</h2><p class="muted">بیمارستان، نوع عمل، تجهیزات، مبلغ کل و مقصد هر پرداخت. مبلغ‌ها به ریال.</p></div></div><p id="fin-surgerymonth-status" class="data-message" role="status"></p><div id="fin-surgerymonth-root"></div></section>
+      <section class="view" id="view-fin-vouchers" aria-labelledby="fin-vouchers-title" hidden><div class="section-heading"><div><h2 id="fin-vouchers-title">اسناد و دفتر روزنامه</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-vouchers-status" class="data-message" role="status"></p><div id="fin-vouchers-root"></div></section>
+      <section class="view" id="view-inv-factors" aria-labelledby="inv-factors-title" hidden><div class="section-heading"><div><h2 id="inv-factors-title">فاکتورها</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="inv-factors-status" class="data-message" role="status"></p><div id="inv-factors-root"></div></section>
+      <section class="view" id="view-inv-transfers" aria-labelledby="inv-transfers-title" hidden><div class="section-heading"><div><h2 id="inv-transfers-title">حواله‌های انبار</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="inv-transfers-status" class="data-message" role="status"></p><div id="inv-transfers-root"></div></section>
+      <section class="view" id="view-inv-count" aria-labelledby="inv-count-title" hidden><div class="section-heading"><div><h2 id="inv-count-title">انبارگردانی</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="inv-count-status" class="data-message" role="status"></p><div id="inv-count-root"></div></section>
+      <section class="view" id="view-inv-products" aria-labelledby="inv-products-title" hidden><div class="section-heading"><div><h2 id="inv-products-title">کالا و پکیج</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="inv-products-status" class="data-message" role="status"></p><div id="inv-products-root"></div></section>
+      <section class="view" id="view-fin-setup" aria-labelledby="fin-setup-title" hidden><div class="section-heading"><div><h2 id="fin-setup-title">تعاریف پایه مالی</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="fin-setup-status" class="data-message" role="status"></p><div id="fin-setup-root"></div></section>
+      <section class="view" id="view-billing" aria-labelledby="billing-title" hidden><div class="section-heading"><div><h2 id="billing-title">صندوق و صورتحساب پذیرش</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="billing-status" class="data-message" role="status"></p><div id="billing-root"></div></section>
+      <section class="view" id="view-patientaccount" aria-labelledby="patientaccount-title" hidden><div class="section-heading"><div><h2 id="patientaccount-title">ودیعه و حساب بیمار</h2><p class="muted">مبلغ‌ها به ریال؛ هر ثبت خودکار سند حسابداری می‌سازد.</p></div></div><p id="patientaccount-status" class="data-message" role="status"></p><div id="patientaccount-root"></div></section>
+      <section class="view" id="view-club" aria-labelledby="club-title" hidden><div class="section-heading"><div><h2 id="club-title">باشگاه مشتریان</h2><p class="muted">امتیاز، سطح، کیف پول، ارجاع و وظایف مشاور؛ خودکار از عمل، ویزیت، آمپول، پودر و صندوق.</p></div></div><p id="club-status" class="data-message" role="status"></p><div id="club-root"></div></section>
+      <section class="view" id="view-sms" aria-labelledby="sms-title" hidden><div class="section-heading"><div><h2 id="sms-title">پنل پیامک</h2><p class="muted">ارسال تکی و کمپین با قواعد باشگاه: ساعت ۹ تا ۲۱، سقف هفتگی تبلیغاتی، انصراف.</p></div></div><p id="sms-status" class="data-message" role="status"></p><div id="sms-root"></div></section>
+      <section class="view" id="view-voip" aria-labelledby="voip-title" hidden><div class="section-heading"><div><h2 id="voip-title">تلفن و وویپ</h2><p class="muted">تماس‌ها از مرکز تلفن، تماس برگشتی بی‌پاسخ‌ها و گزارش هر خط و کانال.</p></div></div><p id="voip-status" class="data-message" role="status"></p><div id="voip-root"></div></section>
+      <section class="view" id="view-intake" aria-labelledby="intake-title" hidden><div class="section-heading"><div><h2 id="intake-title">مدارک دریافتی از سایت</h2><p class="muted">بیمار با لینک اختصاصی بارگذاری می‌کند؛ تأیید مدرک، چک‌لیست قبل عمل را تیک می‌زند.</p></div></div><p id="intake-status" class="data-message" role="status"></p><div id="intake-root"></div></section>
+      <section class="view" id="view-surgerycontrol" aria-labelledby="surgerycontrol-title" hidden><div class="section-heading"><div><h2 id="surgerycontrol-title">کنترل مالی و اقلام عمل</h2><p class="muted">مثل شیت «کنترل اتصال مالی جراحی»: مالی، اقلام و حساب دریافت‌کنندهٔ هر عمل.</p></div></div><p id="surgerycontrol-status" class="data-message" role="status"></p><div id="surgerycontrol-root"></div></section>
+      <section class="view" id="view-fin-treasury" aria-labelledby="fin-treasury-title" hidden><div class="section-heading"><div><h2 id="fin-treasury-title">شرکت‌ها و صرافی</h2><p class="muted">فاکتور بیمارستانی شرکت‌ها، مانده نزد صرافی، دلار و سکه؛ مبلغ‌ها به ریال.</p></div></div><p id="fin-treasury-status" class="data-message" role="status"></p><div id="fin-treasury-root"></div></section>
+      <section class="view" id="view-beautycalls" aria-labelledby="beautycalls-title" hidden><div class="section-heading"><div><h2 id="beautycalls-title">تماس و پیگیری زیبایی</h2><p class="muted">تب‌های قاسمی و درسا: مرحلهٔ اسکریپت از تاریخ عمل، پیگیری بعدی، رزرو و انجام خدمت.</p></div></div><p id="beautycalls-status" class="data-message" role="status"></p><div id="beautycalls-root"></div></section>
+      <section class="view" id="view-beautyconsult" aria-labelledby="beautyconsult-title" hidden><div class="section-heading"><div><h2 id="beautyconsult-title">مشاورهٔ حضوری زیبایی</h2><p class="muted">نتیجهٔ مشاوره و تبدیل به خرید، خودکار از تماس و فروش.</p></div></div><p id="beautyconsult-status" class="data-message" role="status"></p><div id="beautyconsult-root"></div></section>
+      <section class="view" id="view-beautysales" aria-labelledby="beautysales-title" hidden><div class="section-heading"><div><h2 id="beautysales-title">فروش و درآمد زیبایی</h2><p class="muted">هر فروش صورتحساب صندوق، سند، امتیاز باشگاه و مصرف انبار زیبایی می‌سازد؛ مبلغ‌ها به ریال.</p></div></div><p id="beautysales-status" class="data-message" role="status"></p><div id="beautysales-root"></div></section>
+      <section class="view" id="view-mydesk" aria-labelledby="mydesk-title" hidden><div class="section-heading"><div><h2 id="mydesk-title">کارهای امروز من</h2><p class="muted">صف کار شما بر اساس واحدتان؛ هر ردیف مستقیم به همان صفحه می‌رود. «کاربر» بالای صفحه را عوض کنید تا میز هر نفر را ببینید.</p></div></div><p id="mydesk-status" class="data-message" role="status"></p><div id="mydesk-root"></div></section>
+      <section class="view" id="view-inbox" aria-labelledby="inbox-title" hidden><div class="section-heading"><div><h2 id="inbox-title">صندوق پیام بیماران</h2><p class="muted">بله، پاسخ پیامک‌ها، فرم‌های سایت، و ثبت دایرکت و واتساپ؛ هر گفت‌وگو به مسئول همان مرحله سپرده می‌شود.</p></div></div><p id="inbox-status" class="data-message" role="status"></p><div id="inbox-root"></div></section>
+      <section class="view" id="view-reportsmgmt" aria-labelledby="reportsmgmt-title" hidden><div class="section-heading"><div><h2 id="reportsmgmt-title">گزارش بخش‌ها</h2><p class="muted">از دادهٔ خود پنل؛ هر بخش با شاخص‌های تصمیم‌ساز و نتیجه‌گیری خودکار.</p></div></div><p id="reportsmgmt-status" class="data-message" role="status"></p><div id="reportsmgmt-root"></div></section>
+      <section class="view" id="view-scenarios" aria-labelledby="scenarios-title" hidden><div class="section-heading"><div><h2 id="scenarios-title">سناریوهای آزمون</h2><p class="muted">آزمون همهٔ مسیرها و اتوماسیون‌ها با بیماران ساختگی، پیش از دادهٔ واقعی.</p></div></div><p id="scenarios-status" class="data-message" role="status"></p><div id="scenarios-root"></div></section>
+      <section class="view" id="view-account" aria-labelledby="account-title" hidden><div class="section-heading"><div><h2 id="account-title">حساب من</h2><p class="muted">نقش، بخش‌های قابل‌دسترسی و تغییر رمز.</p></div></div><p id="account-status" class="data-message" role="status"></p><div id="account-root"></div></section>
+      <section class="view" id="view-payroll" aria-labelledby="payroll-title" hidden><div class="section-heading"><div><h2 id="payroll-title">پرداختی من</h2><p class="muted">اپ نوربخش با ورود جداگانه؛ هر کس فقط پرداختی خودش را می‌بیند.</p></div></div><p id="payroll-status" class="data-message" role="status"></p><div id="payroll-root"></div></section>
+      <section class="view" id="view-users" aria-labelledby="users-title" hidden><div class="section-heading"><div><h2 id="users-title">کاربران و دسترسی‌ها</h2><p class="muted">کاربر هر نفر بر اساس چارت سازمانی و شرح کار؛ فقط مدیر.</p></div></div><p id="users-status" class="data-message" role="status"></p><div id="users-root"></div></section>
+      <section class="view" id="view-ampoulefile" aria-labelledby="ampoulefile-title" hidden><div class="section-heading"><div><h2 id="ampoulefile-title">پرونده‌های تزریق آمپول</h2></div></div><p id="ampoulefile-status" class="data-message" role="status"></p><div id="ampoulefile-root"></div></section>
+      <section class="view" id="view-beautyfile" aria-labelledby="beautyfile-title" hidden><div class="section-heading"><div><h2 id="beautyfile-title">پرونده‌های زیبایی</h2></div></div><p id="beautyfile-status" class="data-message" role="status"></p><div id="beautyfile-root"></div></section>
+      <section class="view" id="view-beautyrepeat" aria-labelledby="beautyrepeat-title" hidden><div class="section-heading"><div><h2 id="beautyrepeat-title">یادآوری تکرار خدمات</h2></div></div><div id="beautyrepeat-root"></div></section>
+      <section class="view" id="view-referrals" aria-labelledby="referrals-title" hidden><div class="section-heading"><div><h2 id="referrals-title">ارجاع بین بخش‌ها</h2></div></div><p id="referrals-status" class="data-message" role="status"></p><div id="referrals-root"></div></section>
+      <section class="view" id="view-schedule" aria-labelledby="schedule-title" hidden><div class="section-heading"><div><h2 id="schedule-title">تقویم و نوبت‌دهی</h2><p class="muted">جدول نوبت‌دهی هر روز، پزشک و بخش؛ روزهای تعطیل؛ روزهای عمل با بیمارستان.</p></div></div><div id="schedule-root"></div></section>
+      <section class="view" id="view-fin-split" aria-labelledby="fin-split-title" hidden><div class="section-heading"><div><h2 id="fin-split-title">تقسیم سود نهایی</h2></div></div><p id="fin-split-status" class="data-message" role="status"></p><div id="fin-split-root"></div></section>
+      <section class="view" id="view-fin-forecast" aria-labelledby="fin-forecast-title" hidden><div class="section-heading"><div><h2 id="fin-forecast-title">پیش‌بینی عمل و سود</h2></div></div><p id="fin-forecast-status" class="data-message" role="status"></p><div id="fin-forecast-root"></div></section>
+      <section class="view" id="view-fin-month" aria-labelledby="fin-month-title" hidden><div class="section-heading"><div><h2 id="fin-month-title">داده ماه (مبنای مالی)</h2><p class="muted">مدل سود و زیان ماهانه، کنترل‌های تطبیق و مقایسه با دفتر پنل؛ فقط مدیر، دکتر و واحد مالی.</p></div></div><p id="fin-month-status" class="data-message" role="status"></p><div id="fin-month-root"></div></section>
+      <section class="view" id="view-fin-bankrec" aria-labelledby="fin-bankrec-title" hidden><div class="section-heading"><div><h2 id="fin-bankrec-title">مغایرت‌گیری بانک</h2><p class="muted">صورتحساب بانک را بارگذاری کنید تا با دریافت‌ها و هزینه‌های همان حساب در همان بازه تطبیق شود.</p></div></div><p id="fin-bankrec-status" class="data-message" role="status"></p><div id="fin-bankrec-root"></div></section>
+      <section class="view" id="view-fin-payroll" aria-labelledby="fin-payroll-title" hidden><div class="section-heading"><div><h2 id="fin-payroll-title">حقوق پرسنل</h2><p class="muted">ریز حقوق هر نفر از شیت حقوق و دستمزد؛ فقط مدیر، دکتر و واحد مالی.</p></div></div><p id="fin-payroll-status" class="data-message" role="status"></p><div id="fin-payroll-root"></div></section>
+      <section class="view" id="view-fin-reconcile" aria-labelledby="fin-reconcile-title" hidden><div class="section-heading"><div><h2 id="fin-reconcile-title">تطبیق مالی</h2><p class="muted">ورود اطلاعات مالی شیت‌ها و تطبیق کل سیستم مالی؛ مبلغ‌ها به ریال.</p></div></div><p id="fin-reconcile-status" class="data-message" role="status"></p><div id="fin-reconcile-root"></div></section>
+      <section class="view" id="view-contentsheet" aria-labelledby="contentsheet-title" hidden><div class="section-heading"><div><h2 id="contentsheet-title">محتوا (از شیت کسری و نگین)</h2><p class="muted">تقویم پست و استوری و داشبورد هفتگی، فقط‌خواندنی از شیت؛ بدون ستون‌های شمارهٔ دایرکت.</p></div></div><p id="contentsheet-status" class="data-message" role="status"></p><div id="contentsheet-root"></div></section>
+      <section class="view" id="view-adsmanual" aria-labelledby="adsmanual-title" hidden><div class="section-heading"><div><h2 id="adsmanual-title">تبلیغات (ثبت دستی)</h2><p class="muted">ستون‌ها مطابق شیت تبلیغات فاطمه؛ هزینه خودکار در گزارش فروش (هر لید و هر عمل) می‌نشیند.</p></div></div><p id="adsmanual-status" class="data-message" role="status"></p><div id="adsmanual-root"></div></section>
+      <section class="view" id="view-workdesk" aria-labelledby="workdesk-title" hidden><div class="section-heading"><div><h2 id="workdesk-title">میز کار</h2><p class="muted">پیام‌ها، نامه‌ها و گزارش‌هایی که امروز با شماست.</p></div></div><div id="workdesk-root"></div></section>
+      <section class="view" id="view-admin" aria-labelledby="admin-title" hidden><div class="section-heading"><div><h2 id="admin-title">امور اداری</h2><p class="muted">کارهای داخلی و اداری کلینیک (خرید، تعمیرات، اسناد، منابع انسانی، زیبایی اداری) و اقدام‌های صورتجلسه.</p></div></div><p id="admin-status" class="data-message" role="status"></p><div id="admin-root"></div></section>
+      <section class="view" id="view-myagenda" aria-labelledby="myagenda-title" hidden><div class="section-heading"><div><h2 id="myagenda-title">برنامهٔ من</h2><p class="muted">همهٔ کارهای تاریخ‌دار من از کل پنل، روی تقویم ماه.</p></div></div><p id="myagenda-status" class="data-message" role="status"></p><div id="myagenda-root"></div></section>
+      <section class="view" id="view-myreport" aria-labelledby="myreport-title-h" hidden><div class="section-heading"><div><h2 id="myreport-title-h">گزارش بخش من</h2><p class="muted">گزارش مدیریتی بخش خودتان؛ مبلغ‌ها به تومان.</p></div></div><p id="myreport-status" class="data-message" role="status"></p><div id="myreport-root"></div></section>
+      <section class="view" id="view-planner" aria-labelledby="planner-title" hidden><div class="section-heading"><div><h2 id="planner-title">اهداف و برنامه‌ریزی</h2><p class="muted">هدف‌ها و برنامه‌های هر نفر (شخصی و حوزه‌های مدیریت کلینیک) با مرحله، موعد و یادآوری؛ فقط برای خود فرد دیده می‌شود.</p></div></div><p id="planner-status" class="data-message" role="status"></p><div id="planner-root"></div></section>
+      <section class="view" id="view-minutes" aria-labelledby="minutes-title" hidden><div class="section-heading"><div><h2 id="minutes-title">صورتجلسه‌ها</h2><p class="muted">دستور جلسه، حضور و غیاب، مصوبات با رأی، و اقدام‌ها که با نهایی شدن وظیفه می‌شوند؛ حاضران تأیید می‌کنند.</p></div></div><p id="minutes-status" class="data-message" role="status"></p><div id="minutes-root"></div></section>
+      <section class="view" id="view-chat" aria-labelledby="chat-title" hidden><div class="section-heading"><div><h2 id="chat-title">گفت‌وگو و گروه‌ها</h2><p class="muted">گروه هر واحد و گفت‌وگوی خصوصی؛ پیام را می‌شود به پروندهٔ بیمار وصل کرد.</p></div></div><div id="chat-root"></div><p id="chat-status" class="data-message" role="status"></p></section>
+      <section class="view" id="view-letters" aria-labelledby="letters-title" hidden><div class="section-heading"><div><h2 id="letters-title">نامه‌ها</h2><p class="muted">کارتابل: پیام و درخواست تصمیم، پاسخ، ارجاع (پاراف)، برچسب و آرشیو.</p></div></div><div id="letters-root"></div><p id="letters-status" class="data-message" role="status"></p></section>
+      <section class="view" id="view-unitreports" aria-labelledby="unitreports-title" hidden><div class="section-heading"><div><h2 id="unitreports-title">گزارش واحدها</h2><p class="muted">هر واحد روزی یک گزارش؛ مدیر می‌بیند یا برای اصلاح برمی‌گرداند.</p></div></div><div id="unitreports-root"></div><p id="unitreports-status" class="data-message" role="status"></p></section>
+      <section class="view" id="view-contentplan" aria-labelledby="contentplan-title" hidden><div class="section-heading"><div><h2 id="contentplan-title">برنامهٔ محتوا و تبلیغات</h2><p class="muted">از ایده تا انتشار، با مسئول و تاریخ.</p></div></div><div id="contentplan-root"></div><p id="contentplan-status" class="data-message" role="status"></p></section>
+<footer class="footer"><span>گزارش محلی؛ اکشن‌ها آزمایشی</span><span>نسخه‌ی ۰٫۶</span></footer>
+    </main>
+  </div>
+  <script src="js/00-shell.js"></script>
+  <script src="js/01-entry-forms.js"></script>
+  <script src="js/02-dashboard-reports.js"></script>
+  <script src="js/03-manager-finance.js"></script>
+  <script src="js/10-demo-model.js"></script>
+  <script src="js/20-demo-core.js"></script>
+  <script src="js/21-sales-booking.js"></script>
+  <script src="js/22-callcenter.js"></script>
+  <script src="js/23-referrals-overview.js"></script>
+  <script src="js/24-journey-context.js"></script>
+  <script src="js/25-appointments.js"></script>
+  <script src="js/26-patient-file.js"></script>
+  <script src="js/27-operations.js"></script>
+  <script src="js/27-doctors.js"></script>
+  <script src="js/28-reception.js"></script>
+  <script src="js/29-support.js"></script>
+  <script src="js/30-demo-init.js"></script>
+  <script src="js/40-internal.js"></script>
+  <script src="js/41-admin.js"></script>
+  <script src="js/42-patient-work.js"></script>
+  <script src="js/43-planner-minutes.js"></script>
+  <script src="js/44-finance-model.js"></script>
+  <script src="js/46-finance-pages.js"></script>
+  <script src="js/47-club.js"></script>
+  <script src="js/48-voip.js"></script>
+  <script src="js/49-intake.js"></script>
+  <script src="js/50-beauty.js"></script>
+  <script src="js/51-inbox.js"></script>
+  <script src="js/52-reports.js"></script>
+  <script src="js/53-desk.js"></script>
+  <script src="js/54-patient360.js"></script>
+  <script src="js/55-scenarios.js"></script>
+  <script src="js/57-finance-import.js"></script>
+  <script src="js/56-auth.js"></script>
+  <script src="js/58-visual.js"></script>
+  <script src="js/59-labels.js"></script>
+  <script src="js/60-marketing.js"></script>
+  <script src="js/61-crm-reception.js"></script>
+  <script src="js/62-finance-uploads.js"></script>
+  <script src="js/63-finance-month.js"></script>
+  <script src="js/65-schedule.js"></script>
+  <script src="js/66-ux.js"></script>
+  <script src="js/67-overview.js"></script>
+  <script src="js/68-reports-plus.js"></script>
+  <script src="js/69-doctor-forms.js"></script>
+  <script src="js/70-beauty-repeat.js"></script>
+  <script src="js/71-reception-plus.js"></script>
+  <script src="js/72-booking-plus.js"></script>
+  <script src="js/73-select-search.js"></script>
+  <script src="js/74-referrals.js"></script>
+  <script src="js/75-site-forms.js"></script>
+  <script src="js/76-fin-split-forecast.js"></script>
+  <script src="js/77-patient-extras.js"></script>
+  <script src="js/78-beauty-file.js"></script>
+  <script src="js/79-internal-plus.js"></script>
+  <script src="js/80-topbar.js"></script>
+  <script src="js/81-ampoule-file.js"></script>
+  <script src="js/82-postop-stages.js"></script>
+  <script src="js/83-clinical-layout.js"></script>
+  <script src="js/84-icons.js"></script>
+  <script src="js/85-finance-plus.js"></script>
+  <script src="js/86-calendars.js"></script>
+  <script src="js/87-mentions.js"></script>
+  <script src="js/88-room-installments.js"></script>
+  <script src="js/89-support-list.js"></script>
+  <script src="js/64-store.js"></script>
+  <script src="js/45-command.js"></script>
+  <script src="js/90-polish.js"></script>
+</body>
+</html>

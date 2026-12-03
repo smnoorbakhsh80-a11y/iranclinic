@@ -1,0 +1,48 @@
+"""ذخیرهٔ دائمی: ثبت، به‌روزرسانی، حذف، خواندن از نسخه، محدودیت مجموعه‌های مالی، و ارسال یک‌بارهٔ پیامک."""
+import tempfile
+import unittest
+
+import store
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.s = store.Store(self.tmp.name)
+
+    def tearDown(self):
+        self.s.db.close()
+        self.tmp.cleanup()
+
+    def test_conflict_returns_newer_record_instead_of_overwriting(self):
+        v = self.s.push_checked("a", [{"c": "demo.state.leads", "id": "z1", "d": {"id": "z1", "note": "a"}, "bv": 0}])["applied"][0]["v"]
+        self.s.push_checked("b", [{"c": "demo.state.leads", "id": "z1", "d": {"id": "z1", "note": "b"}, "bv": v}])
+        res = self.s.push_checked("a", [{"c": "demo.state.leads", "id": "z1", "d": {"id": "z1", "note": "a2"}, "bv": v}])
+        self.assertEqual(res["applied"], [])
+        self.assertEqual(res["conflicts"][0]["d"]["note"], "b")
+        ok = self.s.push_checked("a", [{"c": "demo.state.leads", "id": "z1", "d": {"id": "z1", "note": "merged"}, "bv": res["conflicts"][0]["v"]}])
+        self.assertEqual(len(ok["applied"]), 1)
+
+    def test_push_pull_update_delete(self):
+        v1 = self.s.push("a", [{"c": "demo.state.leads", "id": "l1", "d": {"id": "l1", "x": 1}}, {"c": "fin.costs", "id": "c1", "d": {"id": "c1"}}])
+        self.assertEqual(v1, 2)
+        self.s.push("b", [{"c": "demo.state.leads", "id": "l1", "d": {"id": "l1", "x": 2}}, {"c": "fin.costs", "id": "c1", "del": True}])
+        all_ = self.s.pull(0, lambda c: True)["changes"]
+        self.assertEqual({(c["c"], c["id"]): c.get("d", "DEL") for c in all_}, {("demo.state.leads", "l1"): {"id": "l1", "x": 2}, ("fin.costs", "c1"): "DEL"})
+        self.assertEqual(self.s.pull(v1, lambda c: True)["version"], 4)
+        hidden = self.s.pull(0, lambda c: not c.startswith("fin."))["changes"]
+        self.assertTrue(all(not c["c"].startswith("fin.") for c in hidden))
+
+    def test_rejects_bad_names_and_huge_records(self):
+        with self.assertRaises(store.StoreError):
+            self.s.push("a", [{"c": "../x", "id": "1", "d": {}}])
+        with self.assertRaises(store.StoreError):
+            self.s.push("a", [{"c": "ok", "id": "1", "d": "x" * (store.MAX_RECORD + 10)}])
+
+    def test_sms_sent_once(self):
+        self.assertTrue(self.s.mark_sent("sms:1"))
+        self.assertFalse(self.s.mark_sent("sms:1"))
+
+
+if __name__ == "__main__":
+    unittest.main()

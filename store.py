@@ -1,0 +1,102 @@
+"""ذخیرهٔ دائمی ثبت‌های پنل (SQLite، کتابخانهٔ استاندارد پایتون).
+
+مدل: دادهٔ پایه (ورود آبان و شیت‌ها) در هر بار ورود یکسان ساخته می‌شود؛ این‌جا فقط «تغییرات روی آن» نگه داشته می‌شود:
+هر رکورد = (مجموعه، شناسه) با نسخهٔ سراسری. مرورگرها تغییرشان را می‌فرستند و تغییر بقیه را از نسخهٔ آخرشان به بعد می‌گیرند.
+آخرین ثبت هر رکورد معتبر است. فایل در $CLINIC_PORTAL_DATA/store.sqlite3 با مجوز ۶۰۰، بیرون از پوشهٔ کد.
+"""
+import datetime
+import json
+import os
+import re
+import sqlite3
+import threading
+from pathlib import Path
+
+COLLECTION = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
+MAX_RECORD = 512 * 1024
+MAX_BATCH = 2000
+
+
+class StoreError(ValueError):
+    pass
+
+
+class Store:
+    def __init__(self, folder=None):
+        self.folder = Path(folder or os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal")
+        self.folder.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.folder, 0o700)
+        self.path = self.folder / "store.sqlite3"
+        self.lock = threading.Lock()
+        self.db = sqlite3.connect(str(self.path), check_same_thread=False)
+        os.chmod(self.path, 0o600)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("CREATE TABLE IF NOT EXISTS records (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT, deleted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL, user TEXT, at TEXT, PRIMARY KEY (coll, id))")
+        self.db.execute("CREATE INDEX IF NOT EXISTS records_version ON records(version)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS sent (key TEXT PRIMARY KEY, at TEXT)")
+        self.db.commit()
+
+    def version(self):
+        row = self.db.execute("SELECT COALESCE(MAX(version), 0) FROM records").fetchone()
+        return row[0]
+
+    def push(self, user, changes):
+        return self.push_checked(user, changes)["version"]
+
+    def push_checked(self, user, changes):
+        """ثبت تغییرها. اگر تغییری «bv» (نسخهٔ پایه‌ای که کاربر دیده) داشته باشد و همکار دیگری بعد از آن همین رکورد را عوض کرده باشد،
+        آن تغییر ثبت نمی‌شود و در «conflicts» با دادهٔ تازهٔ سرور برمی‌گردد تا مرورگر فیلدبه‌فیلد ادغام کند (هیچ ثبتی بی‌صدا پاک نمی‌شود)."""
+        if not isinstance(changes, list) or len(changes) > MAX_BATCH:
+            raise StoreError("تغییرات معتبر نیست.")
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        applied, conflicts = [], []
+        with self.lock:
+            v = self.version()
+            for ch in changes:
+                if not isinstance(ch, dict):
+                    raise StoreError("تغییر معتبر نیست.")
+                coll, rid = str(ch.get("c", "")), str(ch.get("id", ""))
+                if not COLLECTION.fullmatch(coll) or not rid or len(rid) > 400:
+                    raise StoreError("نام مجموعه یا شناسه معتبر نیست.")
+                deleted = bool(ch.get("del"))
+                data = None if deleted else json.dumps(ch.get("d"), ensure_ascii=False, separators=(",", ":"))
+                if data is not None and len(data) > MAX_RECORD:
+                    raise StoreError("یک رکورد از حد مجاز بزرگ‌تر است.")
+                if "bv" in ch:
+                    row = self.db.execute("SELECT version, data, deleted, user FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
+                    try:
+                        base = int(ch.get("bv") or 0)
+                    except (TypeError, ValueError):
+                        base = 0
+                    if row and row[0] > base and row[3] != user:
+                        conflicts.append({"c": coll, "id": rid, "v": row[0], "u": row[3], **({"del": True} if row[2] else {"d": json.loads(row[1])})})
+                        continue
+                v += 1
+                self.db.execute("INSERT INTO records (coll, id, data, deleted, version, user, at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(coll, id) DO UPDATE SET data=excluded.data, deleted=excluded.deleted, version=excluded.version, user=excluded.user, at=excluded.at", (coll, rid, data, int(deleted), v, user, now))
+                applied.append({"c": coll, "id": rid, "v": v})
+            self.db.commit()
+            return {"version": v, "applied": applied, "conflicts": conflicts}
+
+    def pull(self, since, allowed, limit=5000):
+        rows = self.db.execute("SELECT coll, id, data, deleted, version, user FROM records WHERE version > ? ORDER BY version LIMIT ?", (int(since), int(limit))).fetchall()
+        out, top = [], int(since)
+        for coll, rid, data, deleted, version, user in rows:
+            top = version
+            if not allowed(coll):
+                continue
+            out.append({"c": coll, "id": rid, "v": version, "u": user, **({"del": True} if deleted else {"d": json.loads(data)})})
+        return {"version": top, "changes": out, "more": len(rows) == limit}
+
+    def mark_sent(self, key):
+        """پیامک یا پیام بیرونی با همان شناسه فقط یک بار فرستاده می‌شود، حتی اگر دو مرورگر هم‌زمان بخواهند."""
+        with self.lock:
+            try:
+                self.db.execute("INSERT INTO sent (key, at) VALUES (?, ?)", (str(key)[:300], datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")))
+                self.db.commit()
+                return True
+            except sqlite3.IntegrityError:
+                return False
+
+    def stats(self):
+        n, d = self.db.execute("SELECT COUNT(*), SUM(deleted) FROM records").fetchone()
+        return {"records": n or 0, "deleted": d or 0, "version": self.version()}

@@ -1,0 +1,181 @@
+"use strict";
+// پذیرش‌های ثبت‌شده، برنامهٔ عمل و بیمارستان، ماه قوتی، مرحلهٔ دکتر.
+
+function refreshReceptionChoices() {
+  const available = demo.state.appointments.filter(a => a.status === "arrived" && !demo.state.receptions.some(r => r.appointmentId === a.id));
+  const selectedAppointment = byId("demo-reception-appointment").value;
+  options(byId("demo-reception-appointment"), available.map(a => ({ id: a.id, name: `${person(a.personId)} · ${demo.services[a.service]} · ${dateLabel(a.date, a.time)}` })), selectedAppointment);
+  if (!available.length) options(byId("demo-reception-appointment"), [{ id: "", name: "ابتدا حضور یک نوبت را ثبت کنید" }]);
+  byId("demo-reception-save").disabled = !available.length;
+  receptionDefaults();
+}
+function renderOperations() {
+  refreshReceptionChoices();
+  const receptions = byId("demo-receptions"); receptions.replaceChildren();
+  if (!demo.state.receptions.length) receptions.append(el("p", "پذیرشی ثبت نشده؛ از فهرست نوبت‌ها حضور مراجع را ثبت و این فرم را تکمیل کنید.", "panel demo-empty"));
+  for (const r of demo.state.receptions) {
+    const a = demo.state.appointments.find(a => a.id === r.appointmentId);
+    const card = el("article", undefined, "panel demo-record");
+    card.append(el("h3", person(a.personId)), el("p", `${demo.services[a.service]} · ${r.visit} · ${dateLabel(a.date, a.time)}`), el("p", `منبع: ${a.source} · مسئول فروش: ${a.owner}`), el("p", `بیمهٔ پایه: ${r.insurance} · تکمیلی: ${r.supplementary}`), el("p", `علت مراجعه: ${r.profile.reason || demo.services[a.service]} · پزشک: ${r.profile.doctor || "ثبت نشده"} · برنامه: ${r.profile.session || "ثبت نشده"}`), el("p", `بخش: ${r.profile.department || "ثبت نشده"} · خدمت: ${r.profile.service || "ثبت نشده"}${r.invoice ? ` · مانده صورتحساب نمونه: ${faNumber(r.invoice.remaining)} ریال` : ""}`), action("پروندهٔ الکترونیک", () => openCase(r.caseId), "text-button")); receptions.append(card);
+  }
+  const surgicalCases = demo.state.cases.filter(c => c.service === "surgery");
+  const selectedCase = byId("demo-hospital-case").value;
+  options(byId("demo-hospital-case"), surgicalCases.map(c => ({ id: c.id, name: `${person(c.personId)} · ${stageForCase(c.id)}` })), selectedCase);
+  if (!surgicalCases.length) options(byId("demo-hospital-case"), [{ id: "", name: "ابتدا پروندهٔ جراحی تشکیل دهید" }]);
+  byId("demo-hospital-save").disabled = !surgicalCases.length;
+  renderHospitalContext();
+  const surgeryList = byId("demo-surgeries"); surgeryList.replaceChildren();
+  if (!demo.state.surgeries.length) surgeryList.append(el("p", "برنامهٔ عمل نمایشی هنوز ثبت نشده است.", "panel demo-empty"));
+  for (const s of demo.state.surgeries) {
+    const c = demo.state.cases.find(c => c.id === s.caseId);
+    const card = el("article", undefined, "panel demo-record");
+    card.append(el("h3", person(c.personId)), el("p", `${s.type} · ${s.location} · ${dateLabel(s.date, "").split("،")[0]}`), el("p", `پشتیبان تعیین‌شده: ${s.supportOwner}`), el("span", s.status === "planned" ? "برنامه‌ریزی‌شده؛ انجام تأیید نشده" : s.status === "completed" ? `انجام‌شده · ${s.actualDate}` : "لغوشده", "tag neutral"));
+    const controls = el("div", undefined, "demo-actions"); controls.append(action("پروندهٔ مرتبط", () => openCase(c.id), "text-button"));
+    if (s.status === "planned") controls.append(action("لغو برنامهٔ عمل", () => { demo.cancelSurgery(s.id); renderAll(); message("demo-hospital-status", "برنامهٔ عمل لغو شد؛ وضعیت انجام عمل در پرونده تغییری نکرد."); }, "text-button"));
+    if (s.status === "planned") {
+      const button=action("مرحلهٔ دکتر و تکمیل اتاق عمل",()=>{renderDoctor();byId("demo-doctor-surgery").value=s.id;navigateToView("doctor");},"text-button");button.disabled=demo.timeline(journeyForCase(c.id).id).steps[demo.timeline(journeyForCase(c.id).id).current]?.key!=="doctor";controls.append(button);
+    }
+    if (s.status === "completed") controls.append(action("پیگیری‌های پشتیبانی", () => openSupportCase(c.id), "text-button"));
+    card.append(controls); surgeryList.append(card);
+  }
+  renderClinicDay();renderSurgeryMonth();
+}
+// Clinic day: pick a day, see its appointments. «حضور» goes straight to the reception form, «عدم حضور» to the
+// call center's no-show list, «کنسلی» needs a reason. No separate «complete reception» button.
+function renderClinicDay(){
+  const day=byId("demo-clinic-day").value || todayISO;byId("clinicday-filters").replaceChildren(dayControl("روز",day,next=>{byId("demo-clinic-day").value=next;renderClinicDay();}),action("رزرو مستقیم توسط پذیرش",()=>{resetForm();bookingContext("reception","پذیرش آزمایشی");navigateToView("appointments");},"text-button"));
+  const root=byId("demo-clinic-day-list");root.replaceChildren();
+  for(const a of demo.state.appointments.filter(a=>a.date===day).sort((a,b)=>a.time.localeCompare(b.time))){
+    const card=el("article",undefined,"panel clinic-time-card"),row=el("div",undefined,"demo-actions clinic-row"),received=demo.state.receptions.some(r=>r.appointmentId===a.id);card.dataset.group=({obesity:"surgery",therapeutic:"therapeutic",ampoule:"ampoule",postop:"postop",supportvisit:"postop"})[appointmentCategory(a)]||"other";card.dataset.appointmentId=a.id;card.dataset.personId=a.personId;
+    card.append(el("h3",`${faDigits(a.time)} · ${person(a.personId)}`));row.append(el("span",`${person(a.personId)} · ${faDigits(a.time)} · ${a.provider}`),el("span",received?"پذیرش شد":statusLabels[a.status],"tag neutral"));
+    card.append(el("p",`${demo.services[a.service]} · ${demo.appointmentCategories[appointmentCategory(a)]}${a.groupId?" · گروهی":" · فردی"} · ثبت‌کننده: ${a.recordedBy || a.owner}`));
+    if(a.status==="booked"){
+      row.append(action("حضور",()=>{try{demo.setStatus(a.id,"arrived");renderAll();byId("demo-reception-appointment").value=a.id;receptionDefaults(true);setContext(a.journeyId);navigateToView("reception");}catch(e){message("clinicday-status",e.message,true);}},"text-button"),action("عدم حضور",()=>{demo.setStatus(a.id,"no_show");renderAll();message("clinicday-status","در صف عدم حضور کال سنتر قرار گرفت.");},"text-button"));
+      const details=el("details"),summary=el("summary","کنسلی"),form=el("form"),why=el("input"),submit=el("button","ثبت کنسلی","refresh-button");why.required=true;why.maxLength=200;why.placeholder="علت کنسلی";submit.type="submit";form.append(why,submit);details.append(summary,form);form.addEventListener("submit",event=>{event.preventDefault();demo.setStatus(a.id,"cancelled",why.value);renderAll();});row.append(details);
+    }else if(a.status==="arrived"&&!received)row.append(action("تکمیل پذیرش",()=>{byId("demo-reception-appointment").value=a.id;receptionDefaults(true);setContext(a.journeyId);navigateToView("reception");},"text-button"));
+    else if(received)row.append(action("پذیرش‌شده‌های امروز",()=>{admittedState.day=admissionIso(demo.state.receptions.find(r=>r.appointmentId===a.id));renderAdmitted();navigateToView("admitted");},"text-button"));
+    card.append(row);root.append(card);
+  }
+  // دسته‌بندی روز مطب: ویزیت جراحی، بعد عمل، آمپول، درمانی و سایر
+  const cards=[...root.children];if(cards.length){root.replaceChildren();for(const [g,t] of [["surgery","ویزیت جراحی"],["postop","ویزیت بعد عمل"],["ampoule","آمپول"],["therapeutic","درمانی"],["other","سایر"]]){const mine=cards.filter(c=>c.dataset.group===g);if(!mine.length)continue;const sec=el("section",undefined,`clinic-group clinic-group-${g}`);sec.append(el("h3",`${t} (${faDigits(mine.length)})`,"clinic-group-title"),...mine);root.append(sec);}}
+  if(!root.children.length)root.append(el("p","برای این روز نوبتی ثبت نشده است.","panel demo-empty"));
+}
+function renderSurgeryMonth() {
+  const monthKey=date=>{const p=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-digit",timeZone:"Asia/Tehran"}).formatToParts(new Date(`${date}T12:00:00Z`));return `${p.find(i=>i.type==="year").value}-${p.find(i=>i.type==="month").value}`;};
+  const keys=[...new Set(demo.state.surgeries.map(s=>monthKey(s.date)))].sort();const old=byId("demo-surgery-month").value;options(byId("demo-surgery-month"),[{id:"all",name:"همهٔ ماه‌های شمسی"},...keys.map(k=>({id:k,name:k}))],keys.includes(old)?old:"all");
+  const root=byId("demo-surgery-monthly");root.replaceChildren();
+  for(const s of demo.state.surgeries.filter(s=>byId("demo-surgery-month").value==="all" || monthKey(s.date)===byId("demo-surgery-month").value)){const c=demo.state.cases.find(c=>c.id===s.caseId);const card=el("article",undefined,"panel demo-record");card.append(el("h4",person(c.personId)),el("p",`${monthKey(s.date)} · ${s.date} · ${s.type} · ${s.location} · ${s.status==="completed"?"انجام‌شده":s.status==="cancelled"?"لغوشده":"رزرو"} · پشتیبان تعیین‌شده توسط قوتی: ${s.supportOwner}`));root.append(card);}
+  if(!root.children.length)root.append(el("p","برنامه‌ای در این ماه نیست.","data-message"));
+}
+function doctorSelection() {
+  const s=demo.state.surgeries.find(s=>s.id===byId("demo-doctor-surgery").value);
+  const row=s && demo.operationQueue(byId("demo-doctor-day").value || todayISO,byId("demo-doctor-scope").value).find(r=>r.surgeryId===s.id);
+  byId("demo-doctor-save").disabled=!row?.ready;
+  for(const input of byId("demo-doctor-members").querySelectorAll("input"))input.checked=s?.doctorRecord?.members?.includes(input.value) || false;
+  for(const input of byId("demo-doctor-items").querySelectorAll("input"))input.value=s?.doctorRecord?.items?.find(i=>i.name===input.dataset.item)?.quantity || 0;
+  byId("demo-doctor-no-items").checked=s?.doctorRecord?.noEquipment || false;
+  for(const input of byId("demo-doctor-items").querySelectorAll("input"))input.disabled=byId("demo-doctor-no-items").checked;
+  byId("demo-doctor-selected").textContent=s?`${person(row?.personId || demo.state.cases.find(c=>c.id===s.caseId).personId)} · ${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}${row.ready?"":" · ابتدا مراحل قبلی تکمیل شود"}`:"در این فهرست برنامهٔ عملی نیست.";
+  if(s) setContext(journeyForCase(s.caseId)?.id);
+}
+function renderDoctor() {
+  const queue=demo.operationQueue(byId("demo-doctor-day").value || todayISO,byId("demo-doctor-scope").value),old=byId("demo-doctor-surgery").value;
+  options(byId("demo-doctor-surgery"),queue.length?queue.map(r=>({id:r.surgeryId,name:`${person(r.personId)} · ${r.date}${r.ready?"":" · در انتظار تکمیل مراحل قبل"}`})):[{id:"",name:"برنامهٔ عملی در این فهرست نیست"}],old);
+  const root=byId("demo-doctor-records");root.replaceChildren();
+  for(const row of queue){
+    const s=demo.state.surgeries.find(s=>s.id===row.surgeryId),c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record");card.dataset.surgeryId=s.id;card.dataset.personId=c.personId;
+    card.append(action(person(c.personId),()=>{byId("demo-doctor-surgery").value=s.id;doctorSelection();},"text-button"),el("p",`${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}`),el("span",row.ready?"آمادهٔ تکمیل کادر و تجهیزات":`در انتظار: ${stageForCase(c.id)}`,"tag neutral"));
+    if(s.doctorRecord)card.append(el("p",`${s.doctorRecord.team} · ${s.doctorRecord.equipment} · تعداد ${s.doctorRecord.quantity}`));
+    if(row.ready && s.doctorRecord){const form=el("form",undefined,"demo-form"),label=el("label","تاریخ انجام عمل"),date=el("input");date.inputMode="numeric";date.required=true;date.value=jalaliText(todayISO);label.append(date);const submit=el("button","تأیید انجام عمل و تحویل به پشتیبان قوتی","refresh-button");submit.type="submit";form.append(label,submit);form.addEventListener("submit",e=>{e.preventDefault();try{demo.completeSurgery(s.id,parseSheetDate(date.value));renderAll();openSupportCase(c.id);byId("support-stage").value="72";renderSupport();message("demo-support-status","انجام عمل تأیید شد؛ پرونده به پشتیبان تعیین‌شده تحویل شد.");}catch(error){message("demo-doctor-status",error.message,true);}});card.append(form);}
+    root.append(card);
+  }
+  for(const s of demo.state.surgeries.filter(s=>s.status==="completed"&&s.date===byId("demo-doctor-day").value)){const c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record");card.append(el("h3",person(c.personId)),el("p",`عمل تأیید شده · ${s.type} · پشتیبان: ${s.supportOwner}`),action("پروندهٔ پشتیبان",()=>openSupportCase(c.id),"text-button"));root.append(card);}
+  if(!queue.length)root.append(el("p","عمل سررسیدشده‌ای در این فهرست نیست. برای برنامه‌های آینده، نمای همه را انتخاب کنید.","panel demo-empty"));
+  byId("demo-doctor-save").disabled=!queue.find(r=>r.surgeryId===byId("demo-doctor-surgery").value)?.ready;
+}
+function renderHospitalContext() {
+  const c = demo.state.cases.find(c => c.id === byId("demo-hospital-case").value);
+  byId("demo-hospital-save").disabled=!c;
+  if (!c) { byId("demo-hospital-case-context").textContent = ""; return; }
+  const a = demo.state.appointments.find(a => a.id === c.appointmentIds[0]);
+  const r = demo.state.receptions.find(r => r.caseId === c.id);
+  const con = c.consultation || {}; const bmi = Number(con.height) > 0 && Number(con.weight) > 0 ? (Number(con.weight) / ((Number(con.height) / 100) ** 2)).toFixed(1) : "ثبت نشده";
+  byId("demo-hospital-case-context").textContent = `اطلاعات مشترک پرونده: مراجعه ${a?.date || "—"}؛ BMI نمونه ${bmi}؛ بیمهٔ پایه ${r?.insurance || con.insurance || "ثبت نشده"}؛ مسئول فروش ${c.owner}. نام فیلدها از فرم جراحی و شیت قوتی آمده‌اند؛ داده‌ها ساختگی‌اند.`;
+}
+
+let surgeryCalendarMonth=null;
+function renderSurgeryCalendar(){
+  const root=byId("surgery-calendar");if(!root)return;root.replaceChildren();surgeryCalendarMonth ||= jalaliMonthStart(byId("demo-doctor-day").value || todayISO);
+  const days=jalaliMonthDays(surgeryCalendarMonth),head=el("div",undefined,"calendar-head"),grid=el("div",undefined,"calendar-grid");
+  head.append(action("ماه قبل",()=>{surgeryCalendarMonth=jalaliMonthStart(addDays(surgeryCalendarMonth,-1));renderSurgeryCalendar();},"text-button"),el("strong",`جراحی‌های ${jalaliMonthName(surgeryCalendarMonth)}`),action("ماه بعد",()=>{surgeryCalendarMonth=addDays(days.at(-1),1);renderSurgeryCalendar();},"text-button"));
+  for(const w of ["ش","ی","د","س","چ","پ","ج"])grid.append(el("span",w,"calendar-weekday"));for(let n=0;n<persianWeekday(surgeryCalendarMonth);n++)grid.append(el("span","","calendar-blank"));
+  for(const day of days){const surgeries=demo.state.surgeries.filter(s=>s.date===day&&s.status!=="cancelled"&&(!demo.state.financeWorkflow||!!s.finance)),button=action("",()=>{byId("demo-doctor-day").value=day;byId("demo-doctor-scope").value="day";renderDoctor();doctorSelection();renderSurgeryCalendar();},`calendar-day${demo.state.surgeryDays.includes(day)?" operating-day":""}${surgeries.length?" filled":""}${day===byId("demo-doctor-day").value?" selected":""}`);button.dataset.day=day;
+    button.append(el("strong",faDigits(Number(sheetDate(day).slice(8))),"calendar-num"));if(surgeries.length){const names=surgeries.map(s=>person(demo.state.cases.find(c=>c.id===s.caseId).personId));button.append(el("small",`${faDigits(surgeries.length)} بیمار`));button.title=names.join("، ");
+      // هر نام قابل کلیک است: همان بیمار در «بیمار انتخاب‌شده» می‌نشیند (اگر عمل انجام‌شده یا بدون مالی است، علتش گفته می‌شود).
+      const list=el("span",undefined,"calendar-patients");surgeries.forEach((s,k)=>{const pick=el("span",names[k],"calendar-patient");pick.setAttribute("role","button");pick.tabIndex=0;const go=ev=>{ev.stopPropagation();byId("demo-doctor-day").value=day;byId("demo-doctor-scope").value="day";renderDoctor();const sel=byId("demo-doctor-surgery");if([...sel.options].some(o=>o.value===s.id)){sel.value=s.id;doctorSelection();message("demo-doctor-status",`${names[k]} انتخاب شد.`);}else message("demo-doctor-status",s.status==="completed"?`عمل ${names[k]} قبلاً انجام و تأیید شده است؛ پرونده را از «پرونده‌های بیماران» باز کنید.`:demo.state.financeWorkflow&&!s.finance?`برای ${names[k]} هنوز مالی عمل ثبت نشده؛ اول در «مالی عمل» ثبت کنید.`:`${names[k]} در فهرست این روز نیست.`,true);renderSurgeryCalendar();};pick.addEventListener("click",go);pick.addEventListener("keydown",ev=>{if(ev.key==="Enter")go(ev);});list.append(pick,...(k<surgeries.length-1?[document.createTextNode("، ")]:[]));});button.append(list);}grid.append(button);
+  }
+  root.append(head,grid);
+}
+
+const patientFinanceState={open:null,preset:'all',from:'',to:'',status:'pending'};
+function openPatientFinance(id){patientFinanceState.open=id;renderPatientFinance();navigateToView('patientfinance');}
+function renderPatientFinance(){
+ const root=byId('patient-finance-root');if(!root)return;root.replaceChildren();const chosen=demo.state.surgeries.find(s=>s.id===patientFinanceState.open);
+ if(chosen){const c=demo.state.cases.find(c=>c.id===chosen.caseId);root.append(action('بازگشت به فهرست',()=>{patientFinanceState.open=null;renderPatientFinance();},'text-button cc-back'),el('h3',person(c.personId)),surgeryFinanceForm(chosen));return;}
+ const bar=el('div',undefined,'panel list-filters'),status=el('select'),label=el('label','وضعیت مالی');options(status,[{id:'pending',name:'در انتظار ثبت مالی'},{id:'recorded',name:'مالی ثبت‌شده'},{id:'all',name:'همه'}],patientFinanceState.status);label.append(status);status.addEventListener('change',()=>{patientFinanceState.status=status.value;renderPatientFinance();});bar.append(dateRangeControl(patientFinanceState,renderPatientFinance,'روز عمل'),label);root.append(bar);
+ const rows=demo.state.surgeries.filter(s=>s.status!=='cancelled'&&inRange(s.date,patientFinanceState)&&(patientFinanceState.status==='all'||(patientFinanceState.status==='recorded'?!!s.finance:!s.finance))).sort((a,b)=>a.date.localeCompare(b.date));
+ root.append(dataTable(['بیمار','روز عمل','نوع عمل','بیمارستان','پشتیبان','وضعیت مالی'],rows.map(s=>{const c=demo.state.cases.find(c=>c.id===s.caseId);return [action(person(c.personId),()=>openPatientFinance(s.id),'row-open'),dayLabel(s.date),s.type,s.location,s.supportOwner,s.finance?'ثبت شده':'در انتظار ثبت'];}),'رزرو عملی با این فیلتر وجود ندارد.'));
+}
+function surgeryFinanceForm(s){
+ const c=demo.state.cases.find(c=>c.id===s.caseId),saved=s.finance||{},form=el('form',undefined,'panel bt-form surgery-finance-form'),fields={};
+ form.append(dataTable(['تاریخ عمل','نوع عمل','محل عمل','مبلغ توافق ثبت‌شده در قوتی'],[[dayLabel(s.date),s.type,s.location,c.room?.['قیمت']?formatRial(String(c.room['قیمت']))+' ریال':'ثبت نشده']],'اطلاعاتی نیست'),el('p','موارد ستاره‌دار اجباری‌اند؛ اگر هزینه یا بدهی ندارد ۰ بنویسید. مبلغ را می‌توانید مثل ۱۵۰٬۰۰۰٬۰۰۰ یا ۱۵۰ میلیون (ریال) بنویسید. هر ردیف پرداخت: مبلغ و طرف حساب لازم است (تجهیزات: حساب؛ اتاق عمل: نحوهٔ تسویه).','data-message'));
+ if(!byId('settlement-options')){const dl=el('datalist');dl.id='settlement-options';for(const o of ['واریز بانکی','چک','نقدی','کارت‌خوان','تهاتر'])dl.append(Object.assign(el('option'),{value:o}));document.body.append(dl);}
+ // فهرست کشویی طرف حساب، حساب دریافت‌کننده و بانک (از تعاریف پایهٔ مالی؛ مقدار قبلی هم حفظ می‌شود)
+ const IR_BANKS=['ملی','ملت','صادرات','تجارت','سپه','کشاورزی','مسکن','رفاه','پاسارگاد','پارسیان','سامان','بلوبانک','اقتصاد نوین','سینا','شهر','دی','آینده','کارآفرین','ایران‌زمین','خاورمیانه','رسالت','مهر ایران','پست بانک','توسعه تعاون','گردشگری','سرمایه'];
+ function choiceList(kind,key){const F=typeof fin==='object'?fin:null;if(!F)return null;const companies=F.parties.filter(p=>p.type==='company'||p.id==='or-team').map(p=>p.name),banks=F.banks.filter(b=>b.active).map(b=>b.name);
+  if(key==='account')return [...F.receivingAccounts().map(a=>a.label),'چک'];
+  if(key==='counterparty')return kind==='roomPayments'?[F.parties.find(p=>p.id==='or-team').name,...F.parties.filter(p=>p.hospital).map(p=>p.name)]:kind==='hospital'?F.parties.filter(p=>p.hospital).map(p=>p.name):companies;
+  if(key==='bank')return kind==='cheques'?IR_BANKS:banks;return null;}
+ function pickSelect(kind,key,value=''){const list=choiceList(kind,key);if(!list)return null;const s=el('select');options(s,[{id:'',name:'انتخاب کنید'},...[...new Set([...(value&&!list.includes(value)?[value]:[]),...list])].map(v=>({id:v,name:v}))],value||'');return s;}
+ function amountInput(value=''){const input=moneyField(el('input'));input.value=value===''?'':formatRial(String(value));input.maxLength=40;return input;}
+ function scalar(key,label,value='',type='text'){const input=type==='amount'?amountInput(value):(['counterparty','bank'].includes(key)&&pickSelect('hospital',key,value))||el('input');if(type!=='amount'&&input.tagName==='INPUT')input.value=value;if(input.tagName==='INPUT')input.maxLength=type==='amount'?40:300;fields[key]=input;return labelled(label,input);}
+ const editors={};
+ function paymentTable(kind,title,headers){
+  const set=el('fieldset',undefined,'bt-section'),wrap=el('div',undefined,'bt-table-scroll'),table=el('table',undefined,'bt-table finance-editor'),thead=el('thead'),head=el('tr'),body=el('tbody');set.append(el('legend',title));for(const h of [...headers,'حذف'])head.append(el('th',h));thead.append(head);table.append(thead,body);wrap.append(table);set.append(wrap);editors[kind]=body;
+  const addRow=(data={})=>{const tr=el('tr'),schema=kind==='equipmentPayments'?[['amount','amount'],['account','text'],['counterparty','text'],['note','text'],['tax','checkbox'],['taxAmount','amount'],['check','checkbox']]:kind==='roomPayments'?[['amount','amount'],['settlement','text'],['counterparty','text'],['note','text'],['check','checkbox']]:kind==='cheques'?[['amount','amount'],['number','text'],['bank','text'],['dueDate','date']]:[['amount','amount'],['bank','text'],['reference','text'],['date','date']];
+   for(const [key,type] of schema){const td=el('td'),input=type==='amount'?amountInput(data[key]??''):(['account','counterparty','bank'].includes(key)&&pickSelect(kind,key,data[key]||''))||el('input');input.dataset.key=key;input.setAttribute('aria-label',headers[schema.findIndex(([k])=>k===key)]);if(type==='checkbox'){input.type='checkbox';input.checked=data[key]===true;}else if(type==='date'){input.value=data[key]?jalaliText(data[key]):'';input.placeholder='۱۴۰۵/۰۸/۲۶';input.inputMode='numeric';}else if(type!=='amount'&&input.tagName==='INPUT')input.value=data[key]||'';if(key==='settlement')input.setAttribute('list','settlement-options');td.append(input);tr.append(td);}
+   if(['equipmentPayments','roomPayments'].includes(kind)){const td=el('td'),details=el('details');details.append(el('summary','مشخصات چک'));for(const [key,label] of [['checkNumber','شماره چک'],['checkBank','بانک چک'],['checkDate','سررسید چک']]){const input=el('input');input.dataset.key=key;input.value=key==='checkDate'?(data[key]?jalaliText(data[key]):''):(data[key]||'');details.append(labelled(label,input));}tr.children[tr.children.length-1].append(details);}
+   const td=el('td');td.append(action('حذف',()=>{tr.remove();update();},'text-button'));tr.append(td);body.append(tr);tr.addEventListener('input',update);
+  };
+  set.append(action('افزودن ردیف',()=>addRow(),'text-button'));for(const row of saved[kind]||[])addRow(row);if(!saved[kind]?.length&&['equipmentPayments','roomPayments'].includes(kind))addRow();
+  if(['equipmentPayments','roomPayments'].includes(kind)){const key=kind==='equipmentPayments'?'noEquipmentPayments':'noRoomPayments',check=el('input');check.type='checkbox';check.checked=saved[key]===true;fields[key]=check;const label=el('label',undefined,'demo-check');label.append(check,el('span','برای این عمل هزینه‌ای در این بخش ثبت نمی‌شود'));set.append(label);}
+  form.append(set);
+ }
+ paymentTable('equipmentPayments','پرداخت هزینهٔ تجهیزات',['مبلغ (ریال)','حساب تجهیزات','طرف حساب','توضیحات','مالیات','مبلغ مالیات','چک']);
+ paymentTable('roomPayments','پرداخت هزینهٔ اتاق عمل',['مبلغ (ریال)','نحوه تسویه','طرف حساب','توضیحات','چک']);
+ const hospital=el('fieldset',undefined,'bt-section'),grid=el('div',undefined,'bt-grid');hospital.append(el('legend','بیمارستان و سهم شرکت'));for(const [key,label,type] of [['hospitalDebt','بدهی به بیمارستان (ریال)','amount'],['counterparty','طرف حساب','text'],['bank','واریز به بانک','text'],['hospitalTax','مالیات بیمارستان (ریال)','amount'],['companyShare','سهم شرکت (ریال)','amount']])grid.append(scalar(key,label,saved[key]??'',type));hospital.append(grid);form.append(hospital);
+ paymentTable('cheques','چک‌های دریافتی',['مبلغ (ریال)','شماره چک','بانک','سررسید']);paymentTable('receipts','دریافت‌های بانکی',['مبلغ (ریال)','بانک','شماره پیگیری','تاریخ دریافت']);
+ for(const k of ['hospitalDebt','hospitalTax','companyShare','recordedBy'])fields[k]?.closest('label')?.classList.add('is-required');
+ const totals=el('dl',undefined,'demo-case-info finance-totals');form.append(totals);
+ const footer=el('div',undefined,'bt-grid');footer.append(scalar('recordedBy','ثبت‌کنندهٔ مالی',saved.recordedBy||''),scalar('note','توضیحات مالی',saved.note||''));form.append(footer);
+ const submit=el('button','ثبت مالی و ارسال به لیست روز عمل','refresh-button');submit.type='submit';const feedback=el('p',undefined,'data-message');feedback.setAttribute('role','status');form.append(submit,feedback);
+ const num=input=>parseRial(input.value);
+ function collect(kind){return Array.from(editors[kind].children).filter(tr=>Array.from(tr.querySelectorAll('[data-key]')).some(i=>i.type==='checkbox'?i.checked:i.value.trim()!=='')).map(tr=>Object.fromEntries(Array.from(tr.querySelectorAll('[data-key]')).map(input=>[input.dataset.key,input.type==='checkbox'?input.checked:input.dataset.key==='taxAmount'?(num(input)||'0'):input.dataset.key==='amount'?num(input):['date','dueDate','checkDate'].includes(input.dataset.key)?(input.value.trim()?parseSheetDate(input.value):''):input.value])));}
+ function update(){totals.replaceChildren();for(const [key,title] of [['equipmentPayments','جمع پرداخت تجهیزات'],['roomPayments','جمع هزینه اتاق عمل'],['cheques','جمع چک دریافتی'],['receipts','جمع دریافت بانکی']]){let sum=0;for(const field of editors[key]?.querySelectorAll('[data-key="amount"]')||[]){try{sum+=Number(num(field))||0;}catch{}}totals.append(el('dt',title+' (ریال)'),el('dd',faNumber(sum)));}}
+ function problems(){const out=[],mark=(input,text)=>{if(input){input.setAttribute('aria-invalid','true');input.title=text;}out.push(text);};form.querySelectorAll('[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'));
+  const money=(input,label,required)=>{try{const v=parseRial(input.value);if(required&&v==='')mark(input,`${label}: خالی است؛ اگر ندارد ۰ بنویسید.`);return v;}catch(e){mark(input,`${label}: ${e.message}`);return '';}};
+  if(!fields.recordedBy.value.trim())mark(fields.recordedBy,'نام ثبت‌کنندهٔ مالی را بنویسید.');
+  const debt=money(fields.hospitalDebt,'بدهی به بیمارستان',true);money(fields.hospitalTax,'مالیات بیمارستان',true);money(fields.companyShare,'سهم شرکت',true);
+  if(Number(debt)>0){if(!fields.counterparty.value.trim())mark(fields.counterparty,'برای بدهی بیمارستان، طرف حساب را بنویسید.');if(!fields.bank.value.trim())mark(fields.bank,'برای بدهی بیمارستان، بانک واریز را بنویسید.');}
+  const names={equipmentPayments:'تجهیزات',roomPayments:'اتاق عمل',cheques:'چک دریافتی',receipts:'دریافت بانکی'};
+  for(const kind of Object.keys(editors)){const rows=Array.from(editors[kind].children).filter(tr=>Array.from(tr.querySelectorAll('[data-key]')).some(i=>i.type==='checkbox'?i.checked:i.value.trim()!==''));
+   if(['equipmentPayments','roomPayments'].includes(kind)){const none=fields[kind==='equipmentPayments'?'noEquipmentPayments':'noRoomPayments'].checked;if(!rows.length&&!none)out.push(`هزینهٔ ${names[kind]} را ثبت کنید یا «برای این عمل هزینه‌ای در این بخش ثبت نمی‌شود» را بزنید.`);if(rows.length&&none)out.push(`در ${names[kind]} هم ردیف پرداخت هست و هم «بدون هزینه» زده شده؛ یکی را بردارید.`);}
+   rows.forEach((tr,i)=>{const f=k=>tr.querySelector(`[data-key="${k}"]`),label=`${names[kind]}، ردیف ${faDigits(i+1)}`;money(f('amount'),`${label} · مبلغ`,true);
+    for(const [k,t] of ({equipmentPayments:[['account','حساب تجهیزات'],['counterparty','طرف حساب']],roomPayments:[['settlement','نحوهٔ تسویه'],['counterparty','طرف حساب']],cheques:[['number','شماره چک'],['bank','بانک'],['dueDate','سررسید']],receipts:[['bank','بانک'],['reference','شماره پیگیری'],['date','تاریخ دریافت']]})[kind])if(!f(k).value.trim())mark(f(k),`${label} · ${t} را بنویسید.`);
+    if(kind==='equipmentPayments'){const tax=money(f('taxAmount'),`${label} · مبلغ مالیات`,false);if(Number(tax)>0&&!f('tax').checked)mark(f('tax'),`${label} · مبلغ مالیات بدون تیک «مالیات» ثبت نمی‌شود.`);}
+    if(f('check')?.checked)for(const [k,t] of [['checkNumber','شماره چک'],['checkBank','بانک چک'],['checkDate','سررسید چک']])if(!f(k).value.trim())mark(f(k),`${label} · ${t} پرداختی را بنویسید.`);
+    for(const k of ['date','dueDate','checkDate'])if(f(k)?.value.trim())try{parseSheetDate(f(k).value);}catch(e){mark(f(k),`${label} · ${e.message}`);}
+   });}
+  return out;}
+ form.addEventListener('submit',event=>{event.preventDefault();const issues=problems();if(issues.length){feedback.replaceChildren(el('strong',`${faDigits(issues.length)} مورد را کامل کنید:`),...issues.map(t=>el('span',t)));feedback.classList.add('warning','finance-issues');form.querySelector('[aria-invalid]')?.focus();return;}feedback.classList.remove('finance-issues');try{const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==='checkbox'?v.checked:['hospitalDebt','hospitalTax','companyShare'].includes(k)?num(v):v.value]));if(!fields.hospitalDebt.value.trim())throw Error('مبلغ بدهی بیمارستان را وارد کنید؛ اگر بدهی ندارد صفر بنویسید.');for(const key of Object.keys(editors))data[key]=collect(key);demo.saveSurgeryFinance(s.id,data);patientFinanceState.open=null;renderAll();renderPatientFinance();message('patient-finance-status','مالی ثبت شد؛ پرونده در روز عمل برای پزشک در دسترس است.');}catch(e){feedback.textContent=e.message;feedback.classList.add('warning');}});update();return form;
+}

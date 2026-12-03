@@ -1,0 +1,53 @@
+{
+  "title": "ظاهر تازهٔ پنل: انتخاب جهان بصری",
+  "question": "قرعه جهت «اسکناس ریال» را داده. نگهش دارید، یکی از گزینه‌های دیگر را بردارید، یا دوباره قرعه بکشید.",
+  "options": [
+    {
+      "id": "assigned", "kind": "assigned", "label": "اسکناس ریال", "kicker": "THE ROLL",
+      "lineage": "اسکناس‌های ریال: هر ارزش یک رنگ، عدد بزرگ در گوشه، نخ امنیتی",
+      "thesis": "هر بخش رنگ خودش را دارد مثل ارزش‌های اسکناس؛ عددِ کار امروز درشت و خوانا در گوشهٔ هر صف.",
+      "palette": ["#1f3a60", "#0f7a5c", "#6b3fa0", "#0e7c86", "#b4641c", "#f6f7f9"],
+      "materials": ["رنگ‌های ارزش اسکناس برای بخش‌ها", "خطوط ظریف گیوشه روی سربرگ صف", "نخ امنیتی رنگی = مرحلهٔ بیمار"],
+      "viewport": "منوی سرمه‌ای؛ صف‌های کال‌سنتر هر کدام با نوار رنگ بخش و عدد درشت؛ ردیف‌ها خوانا با تاریخ و نتیجه.",
+      "risk": "اگر خطوط گیوشه زیاد شود تزئینی می‌شود؛ فقط در سربرگ‌ها و خیلی کم‌رنگ.",
+      "raised": [
+        {"from": "challenger-ikeda", "raise": "همهٔ عددها و تاریخ‌ها با ارقام هم‌عرض و ستون‌بندی دقیق."},
+        {"from": "challenger-crouwel", "raise": "یک شبکهٔ ۸ پیکسلی ثابت برای همهٔ فاصله‌ها."},
+        {"from": "challenger-warm-app", "raise": "سرمه‌ای پررنگ فقط روی چیزی که کلیک‌خوردنی است."},
+        {"from": "challenger-zoo", "raise": "صفِ فعال کل صفحه را می‌گیرد؛ بقیه کوچک کنار آن."}
+      ],
+      "html": ".impeccable/mocks/decision/assigned.html"
+    },
+    {
+      "id": "model-pick", "kind": "pick", "label": "پروندهٔ کاغذی بیمارستان", "kicker": "IMPECCABLE’S PICK",
+      "lineage": "پوشهٔ پرونده با زبانه‌های رنگی بخش‌ها و مهر تاریخ",
+      "thesis": "هر بیمار یک پوشه؛ زبانه‌های رنگی بخش‌ها لبهٔ پرونده و وضعیت‌ها مثل مهر.",
+      "palette": ["#1f3a60", "#e9e2cf", "#2f6fb0", "#c0392b", "#3a8a4e"],
+      "materials": ["کاغذ پوشه", "زبانهٔ رنگی", "مهر جوهری"],
+      "viewport": "فهرست مثل کشوی پرونده‌ها؛ پرونده باز با زبانه‌های بخش‌ها در لبه.",
+      "risk": "آشناترین برداشت از کلمهٔ «پرونده» و زمینهٔ کاغذی ممکن است کهنه دیده شود.",
+      "html": ".impeccable/mocks/decision/model-pick.html"
+    },
+    {
+      "id": "challenger-acetate", "kind": "challenger", "catalogId": "rw-manual-acetate-tab-board", "label": "دفترچهٔ زبانه‌دار", "verdict": "competitive",
+      "lineage": "دفترچهٔ راهنما با جداکننده‌های رنگی و برگ شفاف",
+      "thesis": "هر بخش یک تختهٔ رنگ کامل؛ ریل زبانه‌ها به اندازهٔ حجم کار هر صف.",
+      "palette": ["#e0661f", "#f2c218", "#3a9a3f", "#0f8a8a", "#2a46c7", "#7a3fb0"],
+      "materials": ["تختهٔ رنگ تمام", "برگ شیری نیمه‌شفاف", "ریل زبانهٔ پله‌ای"],
+      "viewport": "ریل زبانه‌ها کنار صفحه، صف فعال روی تختهٔ رنگ خودش.",
+      "case": "رنگ هر بخش روشن جا می‌افتد؛ اما برای کارکنان کلینیک آشنا نیست و رنگ‌ها از برند سرمه‌ای دور می‌شوند.",
+      "risk": "پررنگ و شلوغ برای کار تمام‌روز.",
+      "hero": "https://impeccable.style/worlds/cards/rw-manual-acetate-tab-board-hero.webp",
+      "html": ".impeccable/mocks/decision/challenger-acetate.html"
+    },
+    {"id": "challenger-warm-app", "kind": "challenger", "catalogId": "digital-design-canon-warm-consumer-app-surface", "label": "اپ مصرفی گرم", "verdict": "declined", "lineage": "اپ موبایلی با کارت‌های نرم", "thesis": "کارت‌های نرم و یک رنگ اقدام.", "palette": ["#f4efe8", "#ffffff", "#e8553a"], "materials": ["گوشه‌های گرد", "نوار پایین"], "viewport": "کارت‌ها در یک ستون.", "risk": "برای لپ‌تاپ و کار فشرده جا ندارد.", "case": "کارکنان روی لپ‌تاپ کار می‌کنند و اطلاعات زیاد می‌بینند.", "kept": "رنگ اقدام فقط روی چیزهای کلیک‌خوردنی."},
+    {"id": "challenger-streaming", "kind": "challenger", "catalogId": "pop-culture-shelf-streaming-title-card-wall", "label": "دیوار پوستر", "verdict": "declined", "lineage": "ردیف‌های پوستر پخش آنلاین", "thesis": "ردیف‌های افقی کارت.", "palette": ["#141414", "#e50914"], "materials": ["پوستر"], "viewport": "ردیف‌های اسکرولی.", "risk": "تیره و بدون جدول.", "case": "بیماران تصویر ندارند و کار جدولی است.", "kept": "ردیفِ در فوکوس قدم بعد را نشان می‌دهد."},
+    {"id": "challenger-zoo", "kind": "challenger", "catalogId": "aww2-zoo-gardens-guide-map", "label": "نقشهٔ باغ‌وحش", "verdict": "declined", "lineage": "نقشهٔ راهنمای باغ", "thesis": "منطقه‌های رنگی بزرگ.", "palette": ["#8ed462", "#f5f1e4", "#ff705d"], "materials": ["رنگ تخت"], "viewport": "یک منطقهٔ غالب.", "risk": "بازیگوش برای کلینیک.", "case": "حس شوخی با پروندهٔ پزشکی جور نیست.", "kept": "یک ناحیهٔ غالب در هر صفحه."},
+    {"id": "challenger-crouwel", "kind": "challenger", "catalogId": "crouwel-grid-specimen", "label": "شبکهٔ کراول", "verdict": "declined", "lineage": "پوستر حروف شبکه‌ای", "thesis": "شبکهٔ پیدا.", "palette": ["#ffffff", "#1a4fd6"], "materials": ["خط شبکه"], "viewport": "حروف عظیم.", "risk": "پوستر است نه ابزار.", "case": "حروف فارسی و کار روزانه با حروف عظیم نمی‌خواند.", "kept": "نظم شبکه برای همهٔ فاصله‌ها."},
+    {"id": "challenger-ikeda", "kind": "challenger", "catalogId": "ikeda-datamatics", "label": "میدان داده", "verdict": "declined", "lineage": "بارکد و سینوس سیاه‌وسفید", "thesis": "سیاه و سفید مطلق.", "palette": ["#000000", "#ffffff"], "materials": ["خط مو"], "viewport": "ستون‌های عدد.", "risk": "بی‌رنگ، همان مشکلی که مدیر گفت.", "case": "مدیر بی‌رنگی را رد کرده است.", "kept": "دقت ستون‌بندی عددها."}
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "canon": true,
+  "canonCard": {"kind": "canon", "label": "استاندارد این دسته", "thesis": "همان پنل مدیریتی رایج، اما با دقت کامل.", "palette": ["#ffffff", "#111827", "#1f3a60"], "materials": ["شبکهٔ تمیز", "کارت سفید"], "viewport": "منوی کناری سفید، جدول تمیز.", "risk": "عمداً شبیه بقیه؛ همان چیزی که مدیر نمی‌خواهد.", "html": ".impeccable/mocks/decision/canon.html"},
+  "steer": true
+}

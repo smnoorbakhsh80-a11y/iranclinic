@@ -1,0 +1,16 @@
+# فقط کد در تاریخچه؛ داده، رمز و فایل‌های موقت هرگز.
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+*.bak
+.local/
+data_path.txt
+*.sqlite3
+*.sqlite3-*
+users.json
+sessions.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/hook.cache.json
