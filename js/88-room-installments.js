@@ -89,3 +89,14 @@ renderClinicDay = (orig => function () { orig(); for (const card of document.que
   const next = demo.state.appointments.find(x => x.personId === a.personId && x.date > a.date && x.status === "booked" && x.service === a.service);
   const row = card.querySelector(".clinic-row"); if (next) row.append(el("span", `نوبت بعد: ${dayLabel(next.date)} · ${faDigits(next.time)}`, "tag success"));
   else row.append(action("نوبت هفتهٔ بعد", () => bookNextVisit(a, 7), "refresh-button next-visit-btn")); } })(renderClinicDay);
+// توازن پشتیبان‌ها در هر روز عمل: تعداد ثبت هر پشتیبان نباید بیش از یکی با بقیه فرق کند (تعداد زوج = برابر؛ فرد = یکی یک ثبت بیشتر).
+roomForm = (orig => function (c) {
+  const form = orig(c), lab = t => [...form.querySelectorAll("label.bt-field")].find(l => l.querySelector("span")?.textContent === t), sup = lab("پشتیبان")?.querySelector("select"), date = lab("نوبت عمل")?.querySelector("input"); if (!sup || !date) return form;
+  const note = el("small", "", "support-balance-note"); sup.closest("label").append(note);
+  const check = () => { note.textContent = ""; note.classList.remove("warn"); let day = ""; try { day = date.value.trim() ? parseSheetDate(date.value) : ""; } catch {} if (!day) return;
+    const counts = Object.fromEntries(demo.supportOwners.map(o => [o, 0])); for (const x of demo.state.surgeries) if (x.date === day && x.status !== "cancelled" && x.caseId !== c.id && counts[x.supportOwner] !== undefined) counts[x.supportOwner]++;
+    const total = Object.values(counts).reduce((a, b) => a + b, 0) + 1, min = Math.min(...Object.values(counts)), best = Object.entries(counts).filter(([, n]) => n === min).map(([o]) => o);
+    note.textContent = `این روز ${faDigits(total)} عمل (${total % 2 ? "فرد" : "زوج"}) · ${Object.entries(counts).map(([o, n]) => `${o} ${faDigits(n)}`).join("، ")}`;
+    if (sup.value && counts[sup.value] !== undefined && counts[sup.value] > min) { note.textContent += ` · هشدار: با «${sup.value}» توازن به‌هم می‌خورد؛ پیشنهاد: ${best.join(" یا ")}.`; note.classList.add("warn"); } };
+  sup.addEventListener("change", check); date.addEventListener("change", check); check(); return form;
+})(roomForm);

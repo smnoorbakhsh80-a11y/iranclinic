@@ -103,8 +103,10 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
       if(!Array.isArray(rows)||rows.length>100)throw Error('ردیف‌های پرداخت معتبر نیستند.');
       return rows.map(row=>{
         const amount=moneyValue(row.amount),out={amount,counterparty:textValue(row.counterparty||'',100),note:textValue(row.note||''),check:row.check===true};
-        if(kind==='equipment'){out.account=textValue(row.account||'',100);out.tax=row.tax===true;out.taxAmount=moneyValue(row.taxAmount??0);if(!out.tax&&out.taxAmount)throw Error('مبلغ مالیات بدون انتخاب مالیات قابل ثبت نیست.');}
+        out.payTo=row.payTo==='طرف حساب'||row.payTo==='counterparty'?'counterparty':'account';out.account=textValue(row.account||'',100);
+        if(kind==='equipment'){out.share=['h10c6','c6'].includes(row.share)?row.share:'';out.tax=row.tax===true||!!out.share;out.taxAmount=moneyValue(row.taxAmount??0);if(!out.tax&&out.taxAmount)throw Error('مبلغ کسر سهم بدون انتخاب «کسر سهم» قابل ثبت نیست.');}
         if(kind==='room'){out.settlement=textValue(row.settlement||'',80);}
+        if(out.payTo==='account'&&out.counterparty&&out.account)out.counterparty='';if(out.payTo==='counterparty'&&out.counterparty)out.account='';
         
         if(out.check){out.checkNumber=textValue(row.checkNumber||'',80);out.checkDate=validDay(row.checkDate,'سررسید چک');out.checkBank=textValue(row.checkBank||'',100);}
         return out;
@@ -584,7 +586,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     return c.doctor[section];
   }
   // Ghaouti's room, column for column like the Room tab; a dated operation also books the surgery plan.
-  const roomChoices = { "وضعیت عمل": ["نیاز به پیگیری", "جابجایی نوبت عمل", "کنسل شده", "نیاز به نوبت مطب (برگشت به کال‌سنتر)"], "ارجاع جهت دریافت وام": ["خیر", "بله"], "نوع بیمه": ["ثبت نشده", "تأمین اجتماعی", "سلامت", "نیروهای مسلح", "آزاد", "سایر"] };
+  const roomChoices = { "وضعیت عمل": ["نیاز به پیگیری", "جابجایی نوبت عمل", "کنسل شده", "نیاز به نوبت مطب (برگشت به کال‌سنتر)"], "ارجاع جهت دریافت وام": ["خیر", "بله"], "نوع بیمه": ["ثبت نشده", "تأمین اجتماعی", "سلامت", "نیروهای مسلح", "آزاد", "سایر"],
+    "بیمه پایه": ["ثبت نشده", "ندارد (آزاد)", "تأمین اجتماعی", "سلامت ایرانیان", "نیروهای مسلح", "بانک‌ها", "شهرداری", "کمیته امداد", "سایر"],
+    "بیمه تکمیلی": ["ثبت نشده", "ندارد", "ایران", "آسیا", "البرز", "دانا", "دی", "پارسیان", "سامان", "ملت", "معلم", "کوثر", "رازی", "تعاون", "سینا", "تجارت نو", "میهن", "آرمان", "حافظ", "ما", "نوین", "سرمد", "پاسارگاد", "سایر"] };
   function saveRoom(caseId, data) {
     const c = caseRecord(caseId);
     if (c.service !== "surgery") throw new Error("اتاق قوتی برای پروندهٔ جراحی است.");
@@ -595,7 +599,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const price = String(data["قیمت"] ?? "").trim();
     if (price && (!/^\d+$/.test(price) || Number(price) > 1e12)) throw new Error("قیمت را به عدد (ریال) وارد کنید.");
     if (typeof (data["توضیحات"] ?? "") !== "string" || (data["توضیحات"] || "").length > 300) throw new Error("توضیحات حداکثر ۳۰۰ نویسه است.");
-    const room = { ...(c.room || {}), ...Object.fromEntries(Object.entries(data).filter(([k]) => ["نوع بیمه", "نوع عمل", "نوبت عمل", "بیمارستان", "قیمت", "توضیحات", "وضعیت عمل", "پشتیبان", "ارجاع جهت دریافت وام"].includes(k)).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])), at: stamp() };
+    const room = { ...(c.room || {}), ...Object.fromEntries(Object.entries(data).filter(([k]) => ["نوع بیمه", "بیمه پایه", "بیمه تکمیلی", "نوع عمل", "نوبت عمل", "بیمارستان", "قیمت", "توضیحات", "وضعیت عمل", "پشتیبان", "ارجاع جهت دریافت وام"].includes(k)).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])), at: stamp() };
     if(room["نوبت عمل"] && (!/^\d{4}-\d{2}-\d{2}$/.test(room["نوبت عمل"]) || !Number.isFinite(new Date(`${room["نوبت عمل"]}T12:00:00Z`).getTime()) || new Date(`${room["نوبت عمل"]}T12:00:00Z`).toISOString().slice(0,10)!==room["نوبت عمل"]))throw new Error("تاریخ عمل معتبر نیست.");
     if(room["نوبت عمل"] && room["وضعیت عمل"]!=="کنسل شده" && state.surgeryScheduleEnabled && !state.surgeryDays.includes(room["نوبت عمل"]))throw new Error("تاریخ را از روزهای جراحی ماه انتخاب کنید.");
     const completed=state.surgeries.find(s=>s.caseId===caseId&&s.status==="completed");

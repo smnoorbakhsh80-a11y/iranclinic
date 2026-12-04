@@ -91,7 +91,8 @@ function roomForm(c) {
   const pick = (label, choices, value) => { const l = el("label", undefined, "bt-field"), s = el("select"); options(s, ["", ...choices], value || ""); l.append(el("span", label), s); grid.append(l); inputs[label] = s; };
   ro("تاریخ مراجعه", receptionDay(c) ? dayLabel(receptionDay(c)) : "");
   ro("بی‌ام‌ای", caseBmi(c));
-  pick("نوع بیمه", demo.roomChoices["نوع بیمه"], room["نوع بیمه"]);
+  pick("بیمه پایه", demo.roomChoices["بیمه پایه"], room["بیمه پایه"] || ({"تأمین اجتماعی":"تأمین اجتماعی","سلامت":"سلامت ایرانیان","نیروهای مسلح":"نیروهای مسلح","آزاد":"ندارد (آزاد)"})[room["نوع بیمه"]] || "");
+  pick("بیمه تکمیلی", demo.roomChoices["بیمه تکمیلی"], room["بیمه تکمیلی"]);
   pick("نوع عمل", demo.surgeryTypes, room["نوع عمل"] || plan?.type);
   const dl = el("label", undefined, "bt-field"), date = el("input"); date.inputMode = "numeric"; date.placeholder = "۱۴۰۵/۰۹/۱۰"; date.value = jalaliText(room["نوبت عمل"] || plan?.date || ""); dl.append(el("span", "نوبت عمل"), date); grid.append(dl);
   pick("بیمارستان", demo.surgeryLocations, room["بیمارستان"] || plan?.location);
@@ -200,6 +201,11 @@ function roomSurgeryCalendar(c,form){
       button.append(el("strong",faDigits(Number(sheetDate(day).slice(8)))));if(reserved.length)button.append(el("small",`${faDigits(reserved.length)} رزرو`));else if(available)button.append(el("small","روز عمل"));const hosp=demo.state.surgeryDayHospitals?.[day];if(available&&hosp)button.append(el("small",hosp,"muted"));grid.append(button);
     }
     box.append(grid);
+    // روز انتخاب‌شده: فهرست بیمارانی که آن روز نوبت عمل دارند (نام، BMI، بیمه، قیمت، پشتیبان) + توازن پشتیبان‌ها
+    const pick=selected||(roomCalendarEditing?null:null);if(pick){const list=demo.state.surgeries.filter(x=>x.date===pick&&x.status!=="cancelled");const sec=el("section",undefined,"room-day-list");sec.append(el("h4",`نوبت‌های عمل ${dayLabel(pick)} (${faDigits(list.length)} عمل)`));
+      sec.append(dataTable(["بیمار","نوع عمل","BMI","بیمهٔ پایه","بیمهٔ تکمیلی","قیمت (ریال)","پشتیبان"],list.map(x=>{const cc=demo.state.cases.find(k=>k.id===x.caseId)||{},r=cc.room||{};return [person(cc.personId),x.type||r["نوع عمل"]||"—",typeof caseBmi==="function"?caseBmi(cc)||"—":"—",r["بیمه پایه"]||r["نوع بیمه"]||"—",r["بیمه تکمیلی"]||"—",r["قیمت"]?faNumber(r["قیمت"]):"—",x.supportOwner||r["پشتیبان"]||"—"];}),"هنوز نوبتی برای این روز ثبت نشده."));
+      const counts={};for(const o of demo.supportOwners)counts[o]=0;for(const x of list)if(x.supportOwner&&counts[x.supportOwner]!==undefined&&x.caseId!==c.id)counts[x.supportOwner]++;
+      sec.append(el("p",`پشتیبان‌ها در این روز: ${Object.entries(counts).map(([o,n])=>`${o} ${faDigits(n)}`).join(" · ")}`,"muted support-balance"));box.append(sec);}
   };draw();return box;
 }
 

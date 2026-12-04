@@ -14,7 +14,8 @@ const rial = n => `${Number(n || 0).toLocaleString("fa-IR")} ریال`;
 const finCanUse = () => typeof can === "function" ? can("fin") : ["manager", "finance"].includes(internal.me);
 const finState = {};
 const finS = (key, init) => finState[key] ||= { preset: "all", from: "", to: "", open: null, ...init }; // همهٔ تاریخ‌ها؛ اطلاعات واردشده از ماه‌های قبل است
-function finGuard(root, extra = []) { if (finCanUse() || extra.includes(internal.me)) return false; root.append(el("p", "این بخش فقط برای مدیر و مسئول مالی است؛ «کاربر» بالای صفحه را عوض کنید.", "panel data-message warning")); return true; }
+const ROOM_FIN_VIEWS = ["fin-cheques", "fin-installments", "fin-treasury", "fin-surgerymonth"];
+function finGuard(root, extra = []) { if (finCanUse() || extra.includes(internal.me) || (ROOM_FIN_VIEWS.includes(location.hash.slice(1)) && typeof can === "function" && (can("room-fin") || can("surgery")))) return false; root.append(el("p", "این بخش فقط برای مدیر و مسئول مالی است؛ «کاربر» بالای صفحه را عوض کنید.", "panel data-message warning")); return true; }
 function finMoney(value = "") { const i = moneyField(el("input")); i.value = value === "" ? "" : formatRial(String(value)); return i; }
 const finRead = i => Number(parseRial(i.value) || 0);
 function finSel(choices, value, blank) { const s = el("select"); options(s, [...(blank ? [{ id: "", name: blank }] : []), ...choices.map(c => Array.isArray(c) ? { id: c[0], name: c[1] } : c)], value); return s; }

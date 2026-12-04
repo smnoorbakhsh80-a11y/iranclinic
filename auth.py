@@ -32,7 +32,7 @@ ROLES = {
     "owner": {"name": "پزشک و مالک", "unit": "management", "perms": ["overview", "sales", "booking", "reception", "doctor", "support", "finance-p", "fin", "beauty", "club", "reports"]},
     "sales_lead": {"name": "سرپرست فروش", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club", "reports"]},
     "callcenter": {"name": "اپراتور کال‌سنتر", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club"]},
-    "room": {"name": "اتاق قوتی (مذاکرهٔ قبل عمل و مالی بیمه)", "unit": "room", "perms": ["sales", "booking", "reception", "doctor"]},
+    "room": {"name": "اتاق قوتی (مذاکرهٔ قبل عمل و مالی بیمه)", "unit": "room", "perms": ["sales", "booking", "reception", "doctor", "surgery", "room-fin"]},
     "support_lead": {"name": "سرپرست/مدیر پشتیبانی", "unit": "support", "perms": ["support", "reception", "club", "reports"]},
     "support": {"name": "پشتیبان بیماران", "unit": "support", "perms": ["support", "reception", "club"]},
     "nutrition": {"name": "کارشناس تغذیه", "unit": "nutrition", "perms": ["support", "reception"]},
@@ -42,8 +42,8 @@ ROLES = {
     "marketing_lead": {"name": "مدیر/سرپرست مارکتینگ", "unit": "marketing", "perms": ["sales", "club", "marketing", "reports"]},
     "marketing": {"name": "مارکتینگ و محتوا", "unit": "marketing", "perms": ["sales", "club", "marketing"]},
     "admin_ops": {"name": "سرپرست کلینیک و عملیات داخلی", "unit": "management", "perms": ["booking", "reception", "support", "reports", "tools"]},
-    "finance_lead": {"name": "مدیر مالی", "unit": "finance", "perms": ["finance-p", "fin", "reception", "reports"]},
-    "accountant": {"name": "حسابدار", "unit": "finance", "perms": ["finance-p", "fin"]},
+    "finance_lead": {"name": "مدیر مالی", "unit": "finance", "perms": ["finance-p", "fin", "reception", "surgery", "booking", "reports"]},
+    "accountant": {"name": "حسابدار", "unit": "finance", "perms": ["finance-p", "fin", "reception", "surgery", "booking"]},
     "services": {"name": "خدمات", "unit": "services", "perms": []},
 }
 # چارت سازمانی (از docs/knowledge): نام کاربری، نام نمایشی، شناسهٔ کارمند در پنل، نقش، عنوان شغلی.

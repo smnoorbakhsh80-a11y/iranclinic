@@ -183,8 +183,10 @@ function renderMyAgenda() {
 internalRenderers.myagenda = renderMyAgenda;
 
 // ── ۸. «گزارش بخش من»: هر بخش گزارش مدیریتی خودش را می‌بیند ─────────────────
-const UNIT_REPORT = { callcenter: "sales", reception: "booking", room: "surgery", support: "support", nutrition: "ampoule", beauty: "beauty", finance: "finance", marketing: "engagement", services: "booking" };
+const UNIT_REPORT = { callcenter: "sales", reception: "booking", room: ["surgery", "sales"], support: "support", nutrition: "ampoule", beauty: "beauty", finance: "finance", marketing: "engagement", services: "booking" };
 internalRenderers.myreport = () => { const root = byId("myreport-root"); if (!root) return; root.replaceChildren(); const unit = staff.find(s => s.id === internal.me)?.unit || "", tab = UNIT_REPORT[unit];
   try { fin.sync(); club.sync(); beauty.sync(); } catch {}
   if (!tab) { root.append(el("p", "برای مدیریت، همهٔ گزارش‌ها در «گزارش بخش‌ها» است.", "data-message"), action("گزارش بخش‌ها", () => navigateToView("reportsmgmt"), "text-button")); return; }
-  repState.tab = tab; renderMgmtReports(root); root.querySelector(".club-tabs, .bt-tab-row")?.remove(); root.prepend(el("h3", `گزارش ${units[unit]} · ${repTabs[tab]}`, "myreport-title")); };
+  const list = [].concat(tab); if (!list.includes(repState.tab)) repState.tab = list[0]; renderMgmtReports(root); const tabsRow = root.querySelector(".club-tabs, .bt-tab-row");
+  if (list.length < 2) tabsRow?.remove(); else if (tabsRow) for (const b of [...tabsRow.querySelectorAll("button")]) { const k = Object.entries(repTabs).find(([, v]) => v === b.textContent.trim())?.[0]; if (k && !list.includes(k)) b.remove(); }
+  root.prepend(el("h3", `گزارش ${units[unit]} · ${repTabs[repState.tab]}`, "myreport-title")); };

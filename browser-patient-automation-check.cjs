@@ -55,7 +55,7 @@ const assert = require('node:assert/strict');
     assert.ok(issues >= 4, 'empty form lists every missing item at once: ' + issues);
     await run(`const f=document.querySelector('.surgery-finance-form');const row=f.querySelector('.finance-editor tbody tr');const k=x=>row.querySelector('[data-key="'+x+'"]');k('amount').value='۲ میلیون';k('account').selectedIndex=1;k('counterparty').selectedIndex=1;
       const room=f.querySelectorAll('fieldset')[1];room.querySelector('tbody tr').remove();room.querySelector('.demo-check input').checked=true;
-      const lab=t=>Array.from(f.querySelectorAll('label')).find(l=>l.querySelector('span')?.textContent.startsWith(t)).querySelector('input');lab('بدهی به بیمارستان').value='۰';lab('مالیات بیمارستان').value='۰';lab('سهم شرکت').value='۰';lab('ثبت‌کنندهٔ مالی').value='مسئول مالی';f.requestSubmit()`); await wait(60);
+      const lab=t=>Array.from(f.querySelectorAll('label')).find(l=>l.querySelector('span')?.textContent.startsWith(t)).querySelector('input');lab('ثبت‌کنندهٔ مالی').value='مسئول مالی';f.requestSubmit()`); await wait(60);
     assert.ok(await run(`demo.state.surgeries.find(s=>s.id==='${sid}').finance?.totals.equipment===2000000`), await run(`document.querySelector('.surgery-finance-form .data-message:last-of-type')?.textContent||document.querySelector('#patient-finance-status').textContent`));
     console.log('PASS surgery finance form: every problem listed at once; «۲ میلیون» saved as 2,000,000 Toman; empty tax amount no longer blocks.');
 

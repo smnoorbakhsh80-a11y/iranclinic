@@ -2382,3 +2382,7 @@ label:has(> #demo-reception-referrer-text), .bt-field:has(#demo-reception-referr
 .mcal-day.gs-fixed { border-color: color-mix(in srgb, #0e7c86 55%, var(--line)); background: color-mix(in srgb, #0e7c86 6%, var(--surface)); }
 .gs-near-chip { --hue: #0e7c86; font-weight: 700; } .gs-chip.other { opacity: .5; }
 .wl-entry { display: flex; gap: 8px; flex-wrap: wrap; } .wl-entry input { inline-size: 150px; }
+.support-balance-note { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; } .support-balance-note.warn { color: var(--danger); font-weight: 700; }
+.room-day-list { margin-top: 12px; display: grid; gap: 6px; } .room-day-list h4 { margin: 0; }
+.finance-editor td.pay-off > * { display: none; } .finance-editor td.pay-off::after { content: "—"; color: var(--muted); }
+.trial-table tr.trial-row { cursor: pointer; } .trial-table tr.trial-row:hover td { background: var(--hover); }
