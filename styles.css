@@ -2386,3 +2386,11 @@ label:has(> #demo-reception-referrer-text), .bt-field:has(#demo-reception-referr
 .room-day-list { margin-top: 12px; display: grid; gap: 6px; } .room-day-list h4 { margin: 0; }
 .finance-editor td.pay-off > * { display: none; } .finance-editor td.pay-off::after { content: "—"; color: var(--muted); }
 .trial-table tr.trial-row { cursor: pointer; } .trial-table tr.trial-row:hover td { background: var(--hover); }
+
+/* کارت‌های خلاصهٔ گزارش‌های مالی آیکون ندارند: عنوان، عدد و توضیح زیر هم (F3). */
+.fin-sm-cards .summary-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 0; }
+.fin-sm-cards .summary-card strong { font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+#fin-reports-root tr.fr-click { cursor: pointer; }
+#fin-reports-root tr.fr-drill > td { background: var(--surface-2); padding: 12px; }
+#fin-reports-root > p.muted { margin: 4px 0 12px; }
+@media (max-width: 520px) { .fin-sm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }

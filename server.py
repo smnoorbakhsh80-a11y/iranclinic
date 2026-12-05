@@ -146,6 +146,7 @@ SCRIPT_FILES = (
     "js/87-mentions.js",
     "js/88-room-installments.js",
     "js/89-support-list.js",
+    "js/91-fin-reports.js",
     "js/64-store.js",
     "js/45-command.js",
     "js/90-polish.js",
