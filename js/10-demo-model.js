@@ -863,7 +863,7 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
  const arrays=['intakes','leads','salesFollowups','visitors','journeys','appointments','cases','receptions','surgeries','followups','supportLogs','referrals','surgeryDays'];
  const out=Object.fromEntries(arrays.map(k=>[k,[]])),people=[],personMap=new Map(),caseMap=new Map(),leadMap=new Map(),journeyMap=new Map();let seq=0;
  const id=type=>'aban-'+type+'-'+(++seq),unknown='منبع ثبت نشده',issues=[];
- const service=r=>r.stage==='support'||r.stage==='consult'||r.stage==='doctor'?'surgery':r.stage==='ampoule'||/[اآ]مپول|تزریق/.test(val(r,'خدمت مورد نظر','خدمت','درخواست'))?'ampoule':r.stage==='beauty'||/زیبایی/.test(val(r,'خدمت مورد نظر','خدمت'))?'beauty':'surgery';
+ const service=r=>r.stage==='support'||r.stage==='consult'||r.stage==='doctor'||r.stage==='surgeryfinance'?'surgery':r.stage==='ampoule'||/[اآ]مپول|تزریق/.test(val(r,'خدمت مورد نظر','خدمت','درخواست'))?'ampoule':r.stage==='beauty'||/زیبایی/.test(val(r,'خدمت مورد نظر','خدمت'))?'beauty':'surgery';
  const owner=r=>r.stage==='ampoule'?'مسئول آمپول':norm(r.tab)==='سلمانی'?'سلمانی':norm(r.tab)==='محسنی پور'?'محسنی‌پور':norm(val(r,'کارشناس')).includes('سلمانی')?'سلمانی':norm(val(r,'کارشناس')).includes('محسنی')?'محسنی‌پور':null;
  const source=r=>val(r,'منبع لید','منبع ورودی','منبع فعلی در کال‌سنتر')||(r.tab==='لید ستایش'?'دایرکت اینستا':r.tab==='ICOS_ورودی_فرم'?'فرم سایت':unknown);
  const at=r=>{const day=Object.values(r.matchedDates||{}).find(Boolean);return day?iso(day)+'T12:00:00Z':now;};
@@ -882,7 +882,7 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
   const insurance=val(r,'نوع بیمه');if(insurance&&!demo.roomChoices['نوع بیمه'].includes(insurance))demo.roomChoices['نوع بیمه'].push(insurance);
  }
 
- for(const r of rows){const p=person(r);journey(r,p);}
+ for(const r of rows.filter(r=>r.stage!=='surgeryfinance')){const p=person(r);journey(r,p);}
  const beautyRows={calls:[],consults:[],sales:[]};
  for(const r of rows.filter(r=>r.stage==='beauty')){
   const value=(key)=>val(r,key);
@@ -1004,6 +1004,27 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
  for(const p of demo.state.cases)if(!demo.sources.includes(p.source))demo.sources.push(p.source);
  delete demo.state.csvImportVersion;
  if(payload.externalImport)importAbanCsvWorkflow(demo,payload);
+ // واریزی‌های عمل از شیت «ثبت واریزی» (همهٔ ماه‌ها، F2). بعد از ورود CRM اجرا می‌شود و هیچ شناسهٔ قبلی را جابه‌جا نمی‌کند:
+ // پروندهٔ جراحیِ موجود همان بیمار (از هر منبع) پیدا می‌شود؛ اگر نبود، پرونده با شناسهٔ ثابتِ کلید بیمار ساخته می‌شود.
+ // خود واریزی‌ها در demo.state.surgeryFinance می‌مانند (ذخیره نمی‌شود) تا ویرایش پرونده توسط کارکنان آن‌ها را نپوشاند.
+ // مبلغ منبع تومان است و ریال ذخیره می‌شود؛ خانهٔ خالی صفر شمرده نمی‌شود.
+ {const hash=t=>{let h=2166136261;for(const ch of t)h=Math.imul(h^ch.charCodeAt(0),16777619);return (h>>>0).toString(36);},fid=(type,key)=>'aban-fin-'+type+'-'+hash(key);
+  const caseBy=new Map();for(const c of demo.state.cases)if(!caseBy.has(c.personId+':'+c.service))caseBy.set(c.personId+':'+c.service,c);
+  const rial=v=>{const n=num(v);return n===null?null:Math.round(n*10);},fa=n=>'۰۱۲۳۴۵۶۷۸۹'[n],list=[];
+  const kinds=[[1,'تجهیزات','مبلغ تجهیزات ۱'],[2,'تجهیزات','مبلغ تجهیزات ۲'],[3,'تجهیزات','مبلغ تجهیزات ۳'],[4,'اتاق عمل','مبلغ اور ۱'],[5,'اتاق عمل','مبلغ اور ۲'],[6,'اتاق عمل','مبلغ اور ۳'],[7,'سایر','مبلغ ۷'],[8,'سایر','مبلغ ۸']];
+  for(const r of rows.filter(r=>r.stage==='surgeryfinance')){
+   let p=personMap.get(r.caseKey);
+   if(!p){p={id:fid('person',r.caseKey),name:r.name||'نام در منبع ثبت نشده',phone:r.phone||'',importKey:r.caseKey,linkStatus:r.linkStatus};personMap.set(r.caseKey,p);demo.people.push(p);}
+   let c=caseBy.get(p.id+':surgery'),fresh=false;
+   if(!c){fresh=true;c={id:fid('case',r.caseKey),personId:p.id,service:'surgery',source:'شیت ثبت واریزی',owner:'ثبت نشده',responsible:'مالی',leadId:null,consultation:{},sheetData:{},workflowTasks:{consult:[false,false],preop:[false,false]},stage:'عمل شده',financeOnly:true,appointmentIds:[],tasks:[],history:[],sourceRefs:[r.id]};demo.state.cases.push(c);caseBy.set(p.id+':surgery',c);
+    if(!demo.state.journeys.some(j=>j.personId===p.id&&j.service==='surgery'))demo.state.journeys.push({id:fid('journey',r.caseKey),personId:p.id,service:'surgery',source:'شیت ثبت واریزی',owner:'ثبت نشده',leadId:null,appointmentIds:[]});}
+   const payments=[];
+   for(const [n,kind,amountHeader] of kinds){const amount=rial(val(r,amountHeader)),date=iso(val(r,'تاریخ '+fa(n))),account=norm(val(r,'حساب '+fa(n)));if(amount===null&&!date&&!account)continue;payments.push({slot:n,kind,date,account,amount,missing:[amount===null?'مبلغ':'',!date?'تاریخ':'',!account?'حساب':''].filter(Boolean)});}
+   const sum=payments.reduce((n,x)=>n+(x.amount||0),0),total=rial(val(r,'جمع کل واریزی (تومان)'));
+   list.push({id:'fin-'+r.id,caseId:c.id,personId:p.id,source:'ثبت واریزی',sourceRef:r.id,linkStatus:r.linkStatus,newCase:fresh,hospital:val(r,'بیمارستان'),type:val(r,'نوع عمل'),payments,total,sum,
+    status:val(r,'وضعیت ثبت'),note:val(r,'توضیحات'),chequeTotal:rial(val(r,'جمع مبلغ چک بیمار (تومان)')),control:total===null?'بدون جمع منبع':total===sum?'تطبیق':'مغایرت'});
+  }
+  demo.state.surgeryFinance=list;}
  return {people:demo.people.length,leads:demo.state.leads.length,cases:demo.state.cases.length,appointments:demo.state.appointments.length,supportLogs:demo.state.supportLogs.length,issues:demo.state.importIssues.length};
 }
 // END ABAN NATIVE IMPORT

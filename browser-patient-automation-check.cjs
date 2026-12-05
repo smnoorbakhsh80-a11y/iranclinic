@@ -52,7 +52,9 @@ const assert = require('node:assert/strict');
     await run(`openPatientFinance('${sid}')`); await wait(60);
     await run(`document.querySelector('.surgery-finance-form').requestSubmit()`); await wait(30);
     const issues = await run(`document.querySelectorAll('.surgery-finance-form .finance-issues span').length`);
-    assert.ok(issues >= 4, 'empty form lists every missing item at once: ' + issues);
+    // سه مورد: ثبت‌کننده، تجهیزات، اتاق عمل (بدهی بیمارستان به درخواست مدیر ۱۴۰۵/۰۹/۱۳ از فرم حذف شد).
+    const issueText = await run(`document.querySelector('.surgery-finance-form .finance-issues').textContent`);
+    assert.ok(issues >= 3 && /ثبت‌کنندهٔ مالی/.test(issueText) && /تجهیزات/.test(issueText) && /اتاق عمل/.test(issueText), 'empty form lists every missing item at once: ' + issues);
     await run(`const f=document.querySelector('.surgery-finance-form');const row=f.querySelector('.finance-editor tbody tr');const k=x=>row.querySelector('[data-key="'+x+'"]');k('amount').value='۲ میلیون';k('account').selectedIndex=1;k('counterparty').selectedIndex=1;
       const room=f.querySelectorAll('fieldset')[1];room.querySelector('tbody tr').remove();room.querySelector('.demo-check input').checked=true;
       const lab=t=>Array.from(f.querySelectorAll('label')).find(l=>l.querySelector('span')?.textContent.startsWith(t)).querySelector('input');lab('ثبت‌کنندهٔ مالی').value='مسئول مالی';f.requestSubmit()`); await wait(60);

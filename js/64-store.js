@@ -5,7 +5,7 @@
 
 const storeState = { ready: false, version: 0, hashes: new Map(), versions: new Map(), conflicts: 0, busy: false, timer: null, pendingRemote: false, lastSaved: null, error: "" };
 // دادهٔ ثابتِ ورود (برای هر کاربر یکسان ساخته می‌شود و ویرایش نمی‌شود) ذخیره نمی‌شود.
-const STORE_SKIP = new Set(["demo.state.sourceRecords", "demo.state.externalSources", "demo.state.csvReceptionBills", "demo.state.csvClubHistory", "demo.state.importIssues", "demo.state.supportBoardTemplates", "demo.state.supportSourceTasks", "demo.state.sourceOverview", "demo.state.importedWork", "demo.state.csvImportCounts", "demo.state.sheetBeauty", "fin.api", "fin.walletHook", "club.api", "beauty.api", "voip.api", "intake.api", "inbox.api"]);
+const STORE_SKIP = new Set(["demo.state.sourceRecords", "demo.state.surgeryFinance", "demo.state.externalSources", "demo.state.csvReceptionBills", "demo.state.csvClubHistory", "demo.state.importIssues", "demo.state.supportBoardTemplates", "demo.state.supportSourceTasks", "demo.state.sourceOverview", "demo.state.importedWork", "demo.state.csvImportCounts", "demo.state.sheetBeauty", "fin.api", "fin.walletHook", "club.api", "beauty.api", "voip.api", "intake.api", "inbox.api"]);
 function storeRoots() {
   const roots = [["demo.state", demo.state], ["fin", fin.data], ["beauty", beauty.data], ["club", club.data], ["voip", voip.data], ["intake", intake.data], ["inbox", inbox.data], ["internal", internal]];
   if (typeof ads === "object") roots.push(["ads", ads.data]);

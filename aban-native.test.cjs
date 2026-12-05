@@ -55,3 +55,18 @@ test('historical support can reserve its own follow-up without manufacturing a c
 test('live board templates keep duplicate column titles distinct and do not turn source tasks into surgeries',()=>{
  const d=make();hydrate(d,{records:[],supportBoardTemplates:{melika:{columns:[{id:'a',name:'برای انجام'},{id:'b',name:'انجام شده'},{id:'c',name:'انجام شده'},{id:'d',name:'2 هفته (خانم خوش سرور)'}]}}});assert.equal(d.visitBoardColumns.melika.length,4);assert.equal(d.visitBoardColumns.melika[1],d.visitBoardColumns.melika[2]);assert.equal(d.state.surgeries.length,0);
 });
+test('surgery deposits attach to the existing case without shifting ids; toman becomes rial; blanks are not zero',()=>{
+ const base=[row('1','consult','Room','P1',{'تاریخ مراجعه':'1405/08/25','نوع عمل':'اسلیو'}),row('2','sales','سلمانی','P2',{'منبع لید':'فرم سایت'})];
+ const before=make();hydrate(before,{records:base});const ids=x=>[x.people,x.state.cases,x.state.journeys].map(list=>list.map(r=>r.id));
+ const fin=(id,key,f)=>({...row(id,'surgeryfinance','ثبت واریزی',key,f),matchedDates:{}});
+ const d=make();hydrate(d,{records:[...base,
+  fin('RF1','P1',{'بیمارستان':'فرهیختگان','نوع عمل':'اسلیو','جمع کل واریزی (تومان)':'1.3E8','تاریخ ۱':'1405/08/20','حساب ۱':'حساب آزمایشی','مبلغ تجهیزات ۱':'6.5E7','تاریخ ۴':'1405/08/21','مبلغ اور ۱':'6.5E7','وضعیت ثبت':'کامل'}),
+  fin('RF2','NF1',{'نوع عمل':'فتق','جمع کل واریزی (تومان)':'5.0E7','تاریخ ۷':'1405/07/02','حساب ۷':'حساب آزمایشی','مبلغ ۷':'4.0E7'})]});
+ ids(before).forEach((list,i)=>assert.deepEqual(ids(d)[i].slice(0,list.length),list,'existing ids keep their order and value'));
+ const [a,b]=d.state.surgeryFinance;const c=d.state.cases.find(c=>c.id===a.caseId);
+ assert.equal(c.room['نوع عمل'],'اسلیو');assert.equal(a.payments.length,2);assert.equal(a.payments[0].amount,650000000);assert.equal(a.sum,1300000000);assert.equal(a.control,'تطبیق');
+ assert.equal(a.payments[1].missing.join(),'حساب');assert.equal(c.importedFinance,undefined,'deposits live outside the stored case');
+ assert.equal(b.control,'مغایرت');assert.ok(b.newCase);const nc=d.state.cases.find(c=>c.id===b.caseId);assert.equal(nc.stage,'عمل شده');assert.ok(nc.id.startsWith('aban-fin-case-'));
+ assert.equal(d.state.surgeries.length,0,'deposits never create an operation');
+ const again=make();hydrate(again,{records:[...base,fin('RF2','NF1',{'مبلغ ۷':'4.0E7'})]});assert.equal(again.state.surgeryFinance[0].caseId,b.caseId,'stable id for a deposit-only case');
+});

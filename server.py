@@ -171,6 +171,9 @@ def _nb_origin():
     return m.group(1) if m else ""
 
 
+# نسخهٔ بدون واریزی‌های عمل از دادهٔ آبان، برای نقش‌های غیرمالی؛ با تغییر فایل دوباره ساخته می‌شود.
+_ABAN_PUBLIC_CACHE = {}
+
 class DataUnavailable(Exception):
     """A safe, user-facing data/source validation failure."""
 
@@ -1492,7 +1495,16 @@ class PortalHandler(BaseHTTPRequestHandler):
             if not snapshot.exists():
                 self._send(503, json.dumps({"error": "فایل اطلاعات آبان ساخته نشده است (scripts/aban_review.py)."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
-            self._send(200, snapshot.read_bytes(), "application/json; charset=utf-8")
+            body = snapshot.read_bytes()
+            # واریزی‌های عمل (شیت «ثبت واریزی»: حساب و مبلغ) فقط برای مدیر، واحد مالی و اتاق قوتی؛ بقیه بدون این ردیف‌ها.
+            if not (self._is_manager() or any(self._can(p) for p in ("fin", "finance-p", "room-fin"))):
+                key = snapshot.stat().st_mtime_ns
+                if _ABAN_PUBLIC_CACHE.get("key") != key:
+                    data = json.loads(body)
+                    data["records"] = [r for r in data.get("records", []) if r.get("stage") != "surgeryfinance"]
+                    _ABAN_PUBLIC_CACHE.update(key=key, body=json.dumps(data, ensure_ascii=False).encode("utf-8"))
+                body = _ABAN_PUBLIC_CACHE["body"]
+            self._send(200, body, "application/json; charset=utf-8")
             return
         if path == "/api/payroll/mine":
             # «پرداختی من»: فقط ردیف خود کاربر از حقوق ماه‌های بارگذاری‌شده (تطبیق نام چارت با نام شیت حقوق؛ فقط اگر یکتا باشد).

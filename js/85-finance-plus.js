@@ -60,21 +60,32 @@ function renderFinReview(root) {
 }
 
 // ── تحلیل ماهانهٔ عمل ─────────────────────────────────────────
+// واریزی‌های شیت «ثبت واریزی» (F2): وقتی مالی عمل در پنل ثبت نشده، جایگزین می‌شود و منبعش کنار عدد می‌آید.
+const surgeryFinanceOf = caseId => (demo.state.surgeryFinance || []).find(f => f.caseId === caseId) || null;
+function impPaidTo(imp) { return imp.payments.filter(p => p.amount !== null).map(p => [p.account || "ثبت نشده", p.amount, p.kind]); }
+function impTotals(imp) { const by = k => imp.payments.filter(p => p.kind === k).reduce((n, p) => n + (p.amount || 0), 0); return { equipTotal: by("تجهیزات"), roomTotal: by("اتاق عمل"), otherTotal: by("سایر"), cheques: imp.chequeTotal || 0 }; }
+// بیمارانی که فقط واریزی دارند (رکورد عمل در پنل نیست): با تاریخ اولین واریزی؛ تاریخ عمل نامعلوم است و همین در وضعیت گفته می‌شود.
+function depositOnlyRows(month) {
+  const withOp = new Set(demo.state.surgeries.map(x => x.caseId));
+  return (demo.state.surgeryFinance || []).filter(imp => !withOp.has(imp.caseId)).map(imp => { const c = demo.state.cases.find(k => k.id === imp.caseId) || { personId: imp.personId }, dates = imp.payments.map(p => p.date).filter(Boolean).sort(), date = dates[0] || "";
+    return { x: { caseId: c.id }, c, date, hospital: imp.hospital || "ثبت نشده", insurance: "ثبت نشده", type: imp.type || "ثبت نشده", status: "از شیت واریزی", equip: "", price: 0, paidTo: impPaidTo(imp), f: null, tax: 0, bank: 0, company: 0, finSource: "شیت ثبت واریزی", ...impTotals(imp) };
+  }).filter(r => r.date && sheetDate(r.date).startsWith(month));
+}
 function surgeryMonthRows(month) {
-  return demo.state.surgeries.filter(x => x.status !== "cancelled" && sheetDate(x.actualDate || x.date).startsWith(month)).map(x => { const c = demo.state.cases.find(k => k.id === x.caseId) || {}, f = x.finance, room = c.room || {};
+  return demo.state.surgeries.filter(x => x.status !== "cancelled" && sheetDate(x.actualDate || x.date).startsWith(month)).map(x => { const c = demo.state.cases.find(k => k.id === x.caseId) || {}, f = x.finance, imp = !f && surgeryFinanceOf(c.id), room = c.room || {};
     const equip = (x.doctorRecord?.items || []).map(i => `${i.name}${i.qty ? ` ×${i.qty}` : ""}`).join("، ") || x.doctorRecord?.equipment || "";
-    const paidTo = f ? [...f.equipmentPayments.map(r => [r.account || r.counterparty || "ثبت نشده", r.amount, "تجهیزات"]), ...f.roomPayments.map(r => [r.counterparty || r.settlement || "ثبت نشده", r.amount, "اتاق عمل"])] : [];
+    const paidTo = imp ? impPaidTo(imp) : f ? [...f.equipmentPayments.map(r => [r.account || r.counterparty || "ثبت نشده", r.amount, "تجهیزات"]), ...f.roomPayments.map(r => [r.counterparty || r.settlement || "ثبت نشده", r.amount, "اتاق عمل"])] : [];
     return { x, c, date: x.actualDate || x.date, hospital: x.location || room["بیمارستان"] || "ثبت نشده", insurance: [room["بیمه پایه"] || room["نوع بیمه"], room["بیمه تکمیلی"]].filter(x => x && x !== "ثبت نشده").join(" + ") || "ثبت نشده", type: x.type || room["نوع عمل"] || "ثبت نشده", status: x.status === "completed" ? "انجام‌شده" : "رزرو", price: Number(String(room["قیمت"] || "").replace(/\D/g, "")) || 0, equip, f, paidTo,
-      equipTotal: f?.totals?.equipment || 0, roomTotal: f?.totals?.room || 0, tax: f?.totals?.tax || 0, cheques: f?.totals?.cheques || 0, bank: f?.totals?.bank || 0, hospitalDebt: f?.hospitalDebt || 0, company: f?.companyShare || 0 };
-  }).sort((a, b) => a.date.localeCompare(b.date));
+      equipTotal: f?.totals?.equipment || 0, roomTotal: f?.totals?.room || 0, tax: f?.totals?.tax || 0, cheques: f?.totals?.cheques || 0, bank: f?.totals?.bank || 0, company: f?.companyShare || 0, finSource: f ? "ثبت پنل" : imp ? "شیت ثبت واریزی" : "", ...(imp ? impTotals(imp) : {}) };
+  }).concat(depositOnlyRows(month)).sort((a, b) => a.date.localeCompare(b.date));
 }
 function renderFinSurgeryMonth(root) {
   const s = finS("fin-surgerymonth", { month: sheetDate(todayISO).slice(0, 7) });
-  const months = [...new Set([sheetDate(todayISO).slice(0, 7), ...demo.state.surgeries.map(x => sheetDate(x.actualDate || x.date).slice(0, 7))])].filter(Boolean).sort().reverse();
+  const months = [...new Set([sheetDate(todayISO).slice(0, 7), ...demo.state.surgeries.map(x => sheetDate(x.actualDate || x.date).slice(0, 7)), ...(demo.state.surgeryFinance || []).flatMap(f => f.payments.map(p => p.date && sheetDate(p.date).slice(0, 7)))])].filter(Boolean).sort().reverse();
   const bar = el("div", undefined, "panel list-filters"); bar.append(selectFilter("ماه", months.map(m => [m, `${JALALI_MONTHS[Number(m.slice(5, 7)) - 1]} ${faDigits(m.slice(0, 4))}`]), s.month, v => { s.month = v; rerenderFin(); })); root.append(bar);
   const rows = surgeryMonthRows(s.month), sumOf = (list, k) => list.reduce((n, r) => n + (r[k] || 0), 0);
-  const head = ["تاریخ", "بیمار", "بیمارستان", "نوع بیمه", "نوع عمل", "وضعیت", "تجهیزات مصرفی", "مبلغ کل عمل", "پرداخت تجهیزات", "پرداخت اتاق عمل", "مالیات", "بدهی بیمارستان", "سهم شرکت", "پرداخت به کجا"];
-  const line = r => [jalaliText(r.date), person(r.c.personId), r.hospital, r.insurance, r.type, r.status, r.equip || "—", r.price, r.equipTotal, r.roomTotal, r.tax, r.hospitalDebt, r.company, r.paidTo.map(([w, a, k]) => `${k}: ${w} ${Number(a).toLocaleString("fa-IR")}`).join("؛ ") || (r.f ? "—" : "مالی عمل ثبت نشده")];
+  const head = ["تاریخ", "بیمار", "بیمارستان", "نوع بیمه", "نوع عمل", "وضعیت", "تجهیزات مصرفی", "مبلغ کل عمل", "پرداخت تجهیزات", "پرداخت اتاق عمل", "مالیات", "منبع مالی", "سهم شرکت", "پرداخت به کجا"];
+  const line = r => [jalaliText(r.date), person(r.c.personId), r.hospital, r.insurance, r.type, r.status, r.equip || "—", r.price, r.equipTotal, r.roomTotal, r.tax, r.finSource || "ثبت نشده", r.company, r.paidTo.map(([w, a, k]) => `${k}: ${w} ${Number(a).toLocaleString("fa-IR")}`).join("؛ ") || (r.f ? "—" : "مالی عمل ثبت نشده")];
   // خلاصه به تفکیک بیمارستان و نوع عمل
   const groups = new Map(); for (const r of rows) { const k = `${r.hospital}|${r.type}`, g = groups.get(k) || { hospital: r.hospital, type: r.type, n: 0, price: 0, equip: 0, room: 0 }; g.n++; g.price += r.price; g.equip += r.equipTotal; g.room += r.roomTotal; groups.set(k, g); }
   const pay = new Map(); for (const r of rows) for (const [w, a, k] of r.paidTo) { const key = `${w}|${k}`, p = pay.get(key) || { to: w, kind: k, n: 0, amount: 0 }; p.n++; p.amount += a; pay.set(key, p); }
@@ -86,7 +97,7 @@ function renderFinSurgeryMonth(root) {
   const cards = el("div", undefined, "ov-cards fin-sm-cards"); for (const [t, v, sub] of [["عمل‌های ماه", faDigits(rows.length), `${faDigits(rows.filter(r => r.status === "انجام‌شده").length)} انجام‌شده`], ["مبلغ کل عمل‌ها", fnum(sumOf(rows, "price")), "ریال، از قیمت هماهنگی عمل"], ["پرداخت تجهیزات", fnum(sumOf(rows, "equipTotal")), "ریال"], ["پرداخت اتاق عمل", fnum(sumOf(rows, "roomTotal")), "ریال"]]) { const c = el("article", undefined, "summary-card"); c.append(el("span", t, "card-label"), el("strong", v), el("small", sub, "card-foot")); cards.append(c); } root.append(cards);
   root.append(el("h3", "به تفکیک بیمارستان و نوع عمل"), dataTable(["بیمارستان", "نوع عمل", "تعداد", "مبلغ کل", "تجهیزات", "اتاق عمل"], g1.map(g => [g.hospital, g.type, faDigits(g.n), fnum(g.price), fnum(g.equip), fnum(g.room)]), "عملی در این ماه نیست."));
   root.append(el("h3", "مبلغ‌ها به کجا پرداخت شده"), dataTable(["دریافت‌کننده", "بابت", "تعداد", "مبلغ"], p1.map(p => [p.to, p.kind, faDigits(p.n), fnum(p.amount)]), "پرداختی در مالی عمل‌های این ماه ثبت نشده."));
-  root.append(el("h3", "عمل‌های ماه"), dataTable(head, rows.map(r => { const l = line(r); for (const k of [7, 8, 9, 10, 11, 12]) l[k] = fnum(l[k]); return l; }), "عملی در این ماه نیست."));
+  root.append(el("h3", "عمل‌های ماه"), dataTable(head, rows.map(r => { const l = line(r); for (const k of [7, 8, 9, 10, 12]) l[k] = fnum(l[k]); return l; }), "عملی در این ماه نیست."));
 }
 Object.assign(finRenderers, { "fin-review": renderFinReview, "fin-surgerymonth": renderFinSurgeryMonth });
 internalRenderers["fin-review"] = internalRenderers["fin-surgerymonth"] = rerenderFin;

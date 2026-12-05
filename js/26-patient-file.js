@@ -234,7 +234,13 @@ function buildPatientFinance(c){
   if(s.financeHistory?.length){const history=el('details',undefined,'auto-fields');history.append(el('summary','نسخه‌های قبلی ثبت مالی'));for(const old of s.financeHistory)history.append(el('h4',`${timestamp(old.at)} · ${old.recordedBy}`),dataTable(['تجهیزات','اتاق عمل','چک دریافتی','دریافت بانکی','بدهی بیمارستان','مالیات بیمارستان','سهم شرکت'],[[faNumber(old.totals.equipment),faNumber(old.totals.room),faNumber(old.totals.cheques),faNumber(old.totals.bank),faNumber(old.hospitalDebt),faNumber(old.hospitalTax),faNumber(old.companyShare)]],''));root.append(history);}
 
  }
- const refs=new Set([...patientCases(c).flatMap(cc=>cc.sourceRefs||[]),...demo.state.leads.filter(l=>l.personId===c.personId).flatMap(l=>l.sourceRefs||[])]),source=[];for(const r of demo.state.sourceRecords||[])if(refs.has(r.id))for(const f of r.fields)if(/مبلغ|هزینه|قیمت|مالیات|چک|بدهی|قسط|پرداخت|تسویه|دریافت|بانک|ودیعه|تخفیف|وام|مالی/.test(f.header)&&!/حقوق|دستمزد|پاداش|پورسانت/.test(f.header))source.push([r.tab,f.header,f.value]);
+ for(const f of (demo.state.surgeryFinance||[]).filter(f=>ids.has(f.caseId))){const money=v=>v===null||v===undefined?'ثبت نشده':faNumber(v);
+  root.append(el('h3',`واریزی‌های عمل · ${f.type||'نوع عمل ثبت نشده'} · ${f.hospital||'بیمارستان ثبت نشده'}`),el('p',`منبع: شیت «${f.source}» · وضعیت ثبت: ${f.status||'ثبت نشده'} · کنترل جمع: ${f.control}${f.linkStatus==='name_similar'||f.linkStatus==='name_only'||f.linkStatus==='phone_conflict_review'?' · اتصال به پرونده با نام؛ بررسی شود':''}`,'patient-finance-source'));
+  const rows=f.payments.map(x=>[x.kind,x.date?dayLabel(x.date):'ثبت نشده',x.account||'ثبت نشده',money(x.amount),x.missing.length?'کمبود: '+x.missing.join('، '):'']);
+  rows.push(['جمع ردیف‌ها','','',faNumber(f.sum),f.total===null?'':f.control==='تطبیق'?'برابر با جمع منبع':`جمع منبع: ${faNumber(f.total)}`]);
+  root.append(dataTable(['نوع واریزی','تاریخ','حساب / طرف حساب','مبلغ (ریال)','کنترل'],rows,'واریزی ثبت نشده است.'));
+  if(f.chequeTotal!==null||f.note)root.append(dataTable(['جمع چک بیمار (ریال)','توضیحات'],[[money(f.chequeTotal),f.note||'']],''));}
+ const refs=new Set([...patientCases(c).flatMap(cc=>cc.sourceRefs||[]),...demo.state.leads.filter(l=>l.personId===c.personId).flatMap(l=>l.sourceRefs||[])]),source=[];for(const r of demo.state.sourceRecords||[])if(refs.has(r.id)&&r.stage!=='surgeryfinance')for(const f of r.fields)if(/مبلغ|هزینه|قیمت|مالیات|چک|بدهی|قسط|پرداخت|تسویه|دریافت|بانک|ودیعه|تخفیف|وام|مالی/.test(f.header)&&!/حقوق|دستمزد|پاداش|پورسانت/.test(f.header))source.push([r.tab,f.header,f.value]);
  if(source.length)root.append(el('h3','اطلاعات مالی واردشده؛ جدا از ثبت‌های جدید'),dataTable(['منبع','عنوان','مقدار گزارش‌شده'],source,'اطلاعاتی نیست.'));
  if(typeof buildPanelFinance==='function')root.append(buildPanelFinance(c.personId));
  if(!root.querySelector('table'))root.append(el('p','سند مالی برای این بیمار ثبت نشده است.','data-message'));return root;
