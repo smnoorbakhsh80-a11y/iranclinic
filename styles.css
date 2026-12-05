@@ -2423,3 +2423,11 @@ label:has(> #demo-reception-referrer-text), .bt-field:has(#demo-reception-referr
   [data-world] #demo-reception-form .bt-grid, [data-world] #demo-reception-form .bt-identity-grid, #demo-reception-form .bt-identity-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) { #demo-reception-form .bt-identity-grid { display: flex; flex-direction: column; gap: 8px; } #demo-reception-form .bt-identity-grid > * { width: 100%; } }
+/* صندوق پذیرش: هر مبلغ روبه‌روی حساب خودش (درخواست مدیر ۱۴۰۵/۰۹/۱۴) */
+#demo-reception-form .inv-pairs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+@media (max-width: 520px) { #demo-reception-form .inv-pairs { grid-template-columns: minmax(0, 1fr); } }
+.fd-phone-hint { display: block; margin-top: 4px; }
+.week-summary h4 { margin: 10px 0 4px; font-size: 13px; }
+.nv-receipt-list { margin: 6px 0; padding-inline-start: 18px; }
+.fd-phone .fd-phone-hint { grid-column: 2; color: var(--green-dark); }
+@media (max-width: 520px) { .fd-phone .fd-phone-hint { grid-column: 1 / -1; } }

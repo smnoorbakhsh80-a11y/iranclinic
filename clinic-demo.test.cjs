@@ -530,3 +530,15 @@ test("booking slots: a department row with another doctor and a looser departmen
   assert.equal(d.daySlots(tue,{provider:"دکتر ایرانمنش",department:"آمپول"}).length,2);
   assert.equal(d.daySlots(tue,{provider:"دکتر ایرانمنش",department:"جراحی"}).length,0);
 });
+test("second phone: valid mobile stored, same-as-first and malformed rejected, empty clears", () => {
+  const d = create(() => new Date("2026-12-05T08:00:00Z")), p = d.people[0]; p.phone = "09121112233";
+  d.setPhone2(p.id, "۰۹۱۲۳۴۵۶۷۸۹"); assert.equal(p.phone2, "09123456789");
+  assert.throws(() => d.setPhone2(p.id, p.phone), /یکی است/); assert.throws(() => d.setPhone2(p.id, "123"), /۱۱ رقمی/);
+  d.setPhone2(p.id, ""); assert.equal(p.phone2, "");
+});
+test("reception invoice: card-to-card counts as paid and needs a destination account", () => {
+  const d = create(() => new Date("2026-12-05T08:00:00Z"));
+  assert.throws(() => d.computeInvoice({ amount: 10_000_000, cardToCard: 2_000_000 }), /حساب مقصد/);
+  const v = d.computeInvoice({ amount: 10_000_000, cash: 3_000_000, cardToCard: 2_000_000, cardToCardAccount: "سامان – حساب کلینیک" });
+  assert.equal(v.paid, 5_000_000); assert.equal(v.remaining, 5_000_000);
+});

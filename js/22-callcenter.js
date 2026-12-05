@@ -61,12 +61,16 @@ function saveOperatorRow(lead,values,view,goBooking=false){
   }
   if(lead.consultation.height && lead.consultation.weight)lead.bmi=Number((Number(lead.consultation.weight)/(Number(lead.consultation.height)/100)**2).toFixed(1));
   if(raw)delete lead.backTag; // برچسب «برگشت از …» با نتیجهٔ تازهٔ کارشناس پاک می‌شود
+  { const lock = ccSourceLock(lead); if (lock) values["نحوه آشنایی"] = lock; }
   lead.sheetData={...values};lead.sheetResult=raw;if(values["توضیح نتیجه"])lead.resultNote=String(values["توضیح نتیجه"]).trim();sheetDrafts.set(lead.id,{...values});
   renderAll();message(`${view}-status`,follow?(due?"تماس و تاریخ پیگیری ثبت شد.":"تماس ثبت شد؛ پیگیری با فاصلهٔ ۴۸ ساعت در صف قرار گرفت."):"اطلاعات این ردیف ثبت شد.");
   if(booking && goBooking)beginBooking(lead,/درمانی/.test(raw)?"therapeutic":/[اآ]مپول/.test(raw)?"ampoule":"obesity");
 }
 // Call-center workspace. First a filtered list (date + queue + source); a click opens one full patient record.
 const ccView = {};
+// روش آشنایی که همکاران سایت و اینستاگرام ثبت کرده‌اند قفل است (درخواست مدیر ۱۴۰۵/۰۹/۱۴): بیمار ممکن است بعداً روش دیگری بگوید.
+const CC_INTAKE_SOURCE = /سایت|اینستا|دایرکت|ستایش/;
+function ccSourceLock(l) { if (!l || !(l.intake || CC_INTAKE_SOURCE.test(l.source || ""))) return ""; return l.intake?.["نحوه آشنایی"] || l.sheetData?.["نحوه آشنایی"] || l.source || ""; }
 const ccSections = {
   surgery: [
     ["اطلاعات لید", "از ورودی ستایش، فاطمه یا تماس مستقیم", ["نام و نام خانوادگی", "شماره تماس", "تاریخ دریافت لید", "منبع لید", "خدمت مورد نظر", "تاریخ ثبت در دایرکت (از لید ستایش)", "توضیحات ورودی"]],
@@ -147,7 +151,7 @@ function ccWhen(s, key) {
   return s.a ? `نوبت: ${dayLabel(s.a.date)}` : "";
 }
 function ccControl(l, f, values, view, amp, readonly, record) {
-  if (readonly.has(f)) { const o = el("output", String(values[f] ?? "") || "—"); if (f === "bmi") o.dataset.bmi = "1"; return o; }
+  if (readonly.has(f)) { const o = el("output", String(f === "نحوه آشنایی" && ccSourceLock(l) ? ccSourceLock(l) : values[f] ?? "") || "—"); if (f === "نحوه آشنایی" && ccSourceLock(l)) o.title = "ثبت‌شده توسط ورودی سایت یا اینستاگرام؛ قابل تغییر نیست"; if (f === "bmi") o.dataset.bmi = "1"; return o; }
   const choices = (amp ? ampouleOptions : callCenterOptions)[f], input = el(choices ? "select" : /شرح|توضیحات/.test(f) ? "textarea" : "input");
   input.dataset.field = f; input.setAttribute("aria-label", `${person(l.personId)} · ${f}`);
   if (choices) options(input, ["", ...choices,...(values[f]&&!choices.includes(values[f])?[values[f]]:[])], values[f] || "");
@@ -253,6 +257,7 @@ function renderOperatorSheets() {
     if (state.mode === "new") { root.append(ccNewLead(view, owner)); continue; }
     const leads = demo.state.leads.filter(l => l.owner === owner); // همهٔ لیدهای این کارشناس؛ باز کردن/نتیجه، لید را از فهرست کال‌سنتر حذف نمی‌کند
     const current = state.open && leads.find(l => l.id === state.open);
+    if (current && ccSourceLock(current)) readonly.add("نحوه آشنایی");
     if (current) {
       const back = action("بازگشت به فهرست", () => { state.open = null;const origin=state.returnView;state.returnView=null;if(origin){navigateToView(origin);if(origin==="saleswork")renderSalesWork();else renderLeadQueues();}else renderOperatorSheets(); }, "text-button cc-back");
       root.append(back, ccRecord(current, view, owner, amp, adapt, readonly, fields));

@@ -140,7 +140,6 @@ costForm = (orig => function (key, opts) {
       const sync = () => { if (nodes.some(filled)) d.open = true; }; sync(); form.addEventListener("change", sync); };
     group(["flag-bloodfat", "surgery-history", "meds", "special-disease", "surgery-goal"], "سابقهٔ پزشکی (اختیاری)");
     group(["assistant", "device"], "دستیار و دستگاه (اختیاری)");
-    group(["inv-card-ref", "inv-points", "inv-counterparty", "inv-counterparty-payment", "inv-deposit", "inv-installment"], "پرداخت‌های دیگر: طرف حساب، ودیعه، اقساط، امتیاز");
     // اقلام مصرفی خدمت (اختیاری): با ثبت پذیرش، حوالهٔ مصرف به مرکز همان خدمت با بهای میانگین موزون و سند هزینه.
     const dept = () => byId("demo-reception-department")?.value || "", target = () => /زیبایی/.test(dept()) ? ["wh-beauty", "beauty"] : /آمپول|تزریق/.test(dept()) ? ["wh-ampoule", "ampoule"] : ["wh-clinic", "clinic"];
     const box = el("fieldset", undefined, "bt-section rec-items"), rows = el("div", undefined, "minutes-rows"), total = el("output", "—");

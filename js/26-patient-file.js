@@ -37,7 +37,7 @@ function buildIdentityBlock(c) {
   if(hasValue(ident.tag)){const tag=readOnly("برچسب",ident.tag,true);tag.classList.add("bt-identity-tag");identityGrid.append(tag);}
   for (const [label, value] of [
     ["شماره پرونده", fileNumber(c)], ["تاریخ تشکیل پرونده", (c.history[0]?.at ? jalaliText(admissionIso({at:c.history[0].at})) : "—")], ["نام", firstName], ["نام خانوادگی", lastName.join(" ")],
-    ["شماره موبایل", demo.people.find(p=>p.id===c.personId).phone], ["کد ملی", ident.nationalCode || demo.people.find(p=>p.id===c.personId)?.nationalCode], ["روش آشنایی", c.source], ["علت مراجعه", rp.reason || demo.services[c.service]],
+    ["شماره موبایل", demo.people.find(p=>p.id===c.personId).phone], ["شماره موبایل دوم", demo.people.find(p=>p.id===c.personId)?.phone2], ["کد ملی", ident.nationalCode || demo.people.find(p=>p.id===c.personId)?.nationalCode], ["روش آشنایی", c.source], ["علت مراجعه", rp.reason || demo.services[c.service]],
     ["معرف", rp.referrer && rp.referrer !== "ثبت نشده" ? rp.referrer : ""], ["موجودی کیف پول", hasValue(c.walletBalance)?faNumber(c.walletBalance):undefined], ["شهر", ident.city], ["تاریخ تولد", ident.birthDate?jalaliText(ident.birthDate):(demo.people.find(p=>p.id===c.personId)?.birthDate?jalaliText(demo.people.find(p=>p.id===c.personId).birthDate):"")],
     ["شغل", ident.job], ["تحصیلات", "ثبت نشده"], ["معرف بیمار", ""],
   ]) if(hasValue(value))identityGrid.append(readOnly(label, value));

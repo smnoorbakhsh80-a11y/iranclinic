@@ -68,6 +68,13 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const old=people.find(p=>p.phone===phone);if(old)return old;
     const p={id:nextId('portal-person'),name,phone,nationalCode:'',birthDate:'',address:''};people.push(p);return p;
   }
+  // شمارهٔ تماس دوم (پذیرش و پرونده؛ درخواست مدیر ۱۴۰۵/۰۹/۱۴). خالی = حذف؛ تکراری با شمارهٔ اول پذیرفته نمی‌شود.
+  function setPhone2(personId, value){
+    const p=people.find(x=>x.id===personId);if(!p)throw Error('بیمار پیدا نشد.');
+    let t=String(value||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s()-]/g,'').replace(/^\+98/,'0');if(/^9\d{9}$/.test(t))t='0'+t;
+    if(t&&!/^09\d{9}$/.test(t))throw Error('شمارهٔ دوم باید موبایل ۱۱ رقمی باشد.');if(t&&t===String(p.phone||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s()-]/g,''))throw Error('شمارهٔ دوم با شمارهٔ اول یکی است.');
+    p.phone2=t;return p;
+  }
   // بیمار واردشده از منبع مالی که در پنل نیست (بدون شماره؛ برای بررسی علامت دارد)
   function addImportedPerson(name,linkStatus='finance_only'){const p={id:nextId('import-person'),name:textValue(String(name||'نام ثبت نشده').slice(0,100),100)||'نام ثبت نشده',phone:'',nationalCode:'',birthDate:'',address:'',linkStatus};people.push(p);return p;}
   function bookDirectPatient(input,identity){
@@ -416,7 +423,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
   const medicalConditionNames = ["دیابت", "چربی خون", "حساسیت", "سابقه جراحی", "بیماری خاص"];
   const profileTextLimits = { referrer: 100, address: 500, city: 40, job: 40, region: 40, tag: 300, surgeryHistory: 300, meds: 300, specialDisease: 300, surgeryGoal: 300 };
   const profileFlagNames = ["diabetes", "bloodFat", "allergy", "heart", "hasSurgery"];
-  const invoiceAmountFields = [["amount", "مبلغ صورتحساب"], ["centerDiscount", "کل تخفیف مرکز"], ["doctorDiscount", "کل تخفیف سهم پزشک"], ["festivalDiscount", "کل تخفیف جشنواره"], ["cash", "مبلغ نقدی"], ["card", "مبلغ کارتخوان"], ["deposit", "ودیعه"], ["installment", "بدهی / اقساط"], ["counterpartyPayment", "مبلغ واریز به طرف حساب"], ["referrerPoints", "امتیاز معرف"]];
+  const invoiceAmountFields = [["amount", "مبلغ صورتحساب"], ["centerDiscount", "کل تخفیف مرکز"], ["doctorDiscount", "کل تخفیف سهم پزشک"], ["festivalDiscount", "کل تخفیف جشنواره"], ["cash", "مبلغ نقدی"], ["card", "مبلغ کارتخوان"], ["cardToCard", "مبلغ کارت به کارت"], ["deposit", "ودیعه"], ["installment", "بدهی / اقساط"], ["counterpartyPayment", "مبلغ واریز به طرف حساب"], ["referrerPoints", "امتیاز معرف"]];
   function cleanMeasure(value, min, max, label) {
     if (value === undefined || value === null || value === "") return "";
     const n = Number(value);
@@ -432,7 +439,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
       if (!Number.isInteger(n) || n < 0 || n > 1e12) throw new Error(`«${label}» باید عدد صحیح نامنفی باشد.`);
       v[key] = n;
     }
-    for (const [key, max, label] of [["note", 300, "توضیحات صورتحساب"], ["cardRef", 40, "پیگیری / ارجاع کارت"]]) {
+    for (const [key, max, label] of [["note", 300, "توضیحات صورتحساب"], ["cardRef", 40, "پیگیری / ارجاع کارت"], ["cardToCardAccount", 80, "حساب مقصد کارت به کارت"], ["cardToCardRef", 40, "پیگیری کارت به کارت"]]) {
       const text = input[key] === undefined ? "" : input[key];
       if (typeof text !== "string" || text.length > max) throw new Error(`«${label}» حداکثر ${max} نویسه است.`);
       v[key] = text.trim();
@@ -449,8 +456,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const approvedBy = typeof input.discountApprovedBy === "string" ? input.discountApprovedBy.trim().slice(0, 60) : "";
     if (v.centerDiscount + v.doctorDiscount > Math.floor(v.amount * INVOICE_DISCOUNT_CAP / 100) && !approvedBy) throw new Error(`تخفیف بیش از ${INVOICE_DISCOUNT_CAP}٪ مبلغ صورتحساب است؛ تأیید مدیر لازم است.`);
     if (approvedBy) v.discountApprovedBy = approvedBy;
-    const payable = v.amount - discount, paid = v.cash + v.card + v.deposit;
-    if (paid > payable) throw new Error("جمع نقدی، کارتخوان و ودیعه از مبلغ قابل پرداخت بیشتر است.");
+    if (v.cardToCard && !v.cardToCardAccount) throw new Error("حساب مقصد کارت به کارت را انتخاب کنید.");
+    const payable = v.amount - discount, paid = v.cash + v.card + v.cardToCard + v.deposit;
+    if (paid > payable) throw new Error("جمع نقدی، کارتخوان، کارت به کارت و ودیعه از مبلغ قابل پرداخت بیشتر است.");
     const remaining = payable - paid;
     if (v.installment > remaining) throw new Error("مبلغ بدهی / اقساط از مانده بیشتر است.");
     return { ...v, payable, paid, remaining };
@@ -845,7 +853,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
         state.appointments.splice(state.appointments.indexOf(o), 1); ap++; } }
     return { followups: fu, appointments: ap };
   }
-  return { dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  return { setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 

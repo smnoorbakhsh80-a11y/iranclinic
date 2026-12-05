@@ -536,6 +536,7 @@ function createFinance(d, today) {
       const lines = [], add = (l, amt) => { if (amt > 0) lines.push({ ...l, debit: amt }); };
       add({ moein: desk.startsWith("petty") ? "010102" : "010101", tafsili: `box:${desk}`, desc: `نقدی · ${inv.cashDesk}` }, inv.cash);
       add({ ...acct(inv.terminal, { moein: "010201", tafsili: `bank:${banks.find(b => b.holder === "clinic")?.id || banks[0]?.id}` }), desc: `کارتخوان ${inv.terminal}${inv.cardRef ? ` · ${inv.cardRef}` : ""}` }, inv.card);
+      add({ ...acct(inv.cardToCardAccount, { moein: "010201", tafsili: `bank:${banks.find(b => b.holder === "clinic")?.id || banks[0]?.id}` }), desc: `کارت به کارت${inv.cardToCardRef ? ` · ${inv.cardToCardRef}` : ""}` }, inv.cardToCard || 0);
       const cp = Math.min(inv.counterpartyPayment || 0, inv.remaining); add({ ...acct(inv.counterparty, { moein: "010301", tafsili: `unmatched:${inv.counterparty}` }), desc: `واریز به طرف حساب · ${inv.counterparty}` }, cp);
       add({ moein: "040102", tafsili: `party:${pid}`, desc: "مصرف ودیعه" }, inv.deposit);
       add({ moein: "010303", tafsili: `party:${pid}`, desc: inv.installment ? "بدهی / اقساط" : "مانده" }, inv.remaining - cp);
