@@ -2,7 +2,9 @@
 // گزارش‌های جامع مالی (فاز F3، درخواست مدیر ۱۴۰۵/۰۹/۱۳؛ موارد ۵، ۶، ۷، ۸، ۹ و ۱۶).
 // قاعده‌ها: دادهٔ ثبت‌نشده صفر نیست و «ثبت نشده» نوشته می‌شود؛ کنار هر عدد منبع و شمارهٔ سندش می‌آید؛
 // پذیرش‌های تاریخی CRM و واریزی‌های شیت سند پنل ندارند و منبعشان جدا نوشته می‌شود. چیزی ثبت یا تغییر نمی‌شود.
-const FR_KINDS = [["reception", "پذیرش‌ها و دریافت‌ها"], ["surgery", "عمل‌ها: مصرف و مالی"], ["usage", "مصرف کالا"], ["cost", "بهای هر پرونده و هزینهٔ جاری"], ["parties", "بدهکاران و بستانکاران"], ["overdue", "اقساط معوق"]];
+// [کلید، عنوان، گروه]؛ گروه‌ها در یک ردیف عنوان‌دار کنار هم می‌آیند.
+const FR_GROUPS = { ops: "گزارش‌های عملیاتی", acc: "حساب‌ها و خزانه", audit: "کنترل و حسابرسی" };
+const FR_KINDS = [["reception", "پذیرش‌ها و دریافت‌ها", "ops"], ["surgery", "عمل‌ها: مصرف و مالی", "ops"], ["usage", "مصرف کالا", "ops"], ["cost", "بهای هر پرونده و هزینهٔ جاری", "ops"], ["parties", "بدهکاران و بستانکاران", "acc"], ["overdue", "اقساط معوق", "acc"]];
 const FR_ROOM_KINDS = ["surgery", "overdue"]; // اتاق قوتی (نقش room-fin)
 const FR_SERVICE = { surgery: "جراحی", ampoule: "آمپول", beauty: "زیبایی", clinic: "کلینیک" };
 const FR_MOVE_KIND = { "or-use": "مصرف عمل", "ampoule-dose": "تزریق آمپول", "factor-sale": "فروش به بیمار", "factor-preturn": "برگشت از خرید", "wh-transfer": "حوالهٔ بین انبار", count: "کسری انبارگردانی", manual: "خروج دستی", "or-record": "ثبت اتاق عمل (بدون سند انبار)" };
@@ -226,12 +228,17 @@ function renderFrOverdue(root, s, bar) {
   if (un.length) frTable(root, "برنامهٔ قسطی بدون سررسید (کنترل)", ["بیمار", "بودجهٔ اولیه", "تعداد قسط", "مبلغ هر قسط"], un.map(c => ({ cells: [frWho(c.personId, c.id), frMoney(frNum(c.room["بودجهٔ اولیه"])), faDigits(c.room["تعداد قسط"] || "—"), frMoney(frNum(c.room["مبلغ هر قسط"]))] })), "");
 }
 
+// برگه‌ها گسترش‌پذیرند: فایل‌های بعدی (کنترل اسناد، تطبیق، خزانه…) به FR_KINDS و FR_RENDER اضافه می‌کنند.
+const FR_RENDER = { reception: renderFrReception, surgery: renderFrSurgery, usage: renderFrUsage, cost: renderFrCost, parties: renderFrParties, overdue: renderFrOverdue };
 function renderFinReports(root) {
   const s = finS("fin-reports", { kind: "reception", preset: "all", from: "", to: "" }), allowed = frAllowed();
   if (!allowed.some(([k]) => k === s.kind)) s.kind = allowed[0][0];
-  const tabs = el("div", undefined, "bt-tab-row"); for (const [k, t] of allowed) { const b = action(t, () => { s.kind = k; s.open = null; rerenderFin(); }, "bt-tab"); b.setAttribute("aria-selected", String(s.kind === k)); tabs.append(b); } root.append(tabs);
+  const nav = el("nav", undefined, "fr-tabs"); nav.setAttribute("aria-label", "گزارش‌ها");
+  for (const [g, gname] of Object.entries(FR_GROUPS)) { const list = allowed.filter(x => x[2] === g); if (!list.length) continue; const row = el("div", undefined, "bt-tab-row fr-tab-group"); row.append(el("span", gname, "fr-tab-label"));
+    for (const [k, t] of list) { const b = action(t, () => { s.kind = k; s.open = null; rerenderFin(); }, "bt-tab"); b.setAttribute("aria-selected", String(s.kind === k)); row.append(b); } nav.append(row); }
+  root.append(nav);
   const bar = el("div", undefined, "panel list-filters"); bar.append(dateRangeControl(s, rerenderFin, s.kind === "parties" ? "تاریخ (مانده تا پایان بازه)" : "تاریخ")); root.append(bar);
-  ({ reception: renderFrReception, surgery: renderFrSurgery, usage: renderFrUsage, cost: renderFrCost, parties: renderFrParties, overdue: renderFrOverdue })[s.kind](root, s, bar);
+  FR_RENDER[s.kind](root, s, bar);
 }
 finRenderers["fin-reports"] = renderFinReports; internalRenderers["fin-reports"] = rerenderFin;
 if (!ROOM_FIN_VIEWS.includes("fin-reports")) ROOM_FIN_VIEWS.push("fin-reports");

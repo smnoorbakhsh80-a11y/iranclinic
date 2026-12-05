@@ -205,3 +205,34 @@ test("Reception-form invoice posts once: cash, card, counterparty, receivable vs
   assert.equal(v[0].lines.find(l => l.moein === "070101").credit, 9_000_000);
   assert.equal(v[0].lines.filter(l => l.moein === "010303").reduce((s, l) => s + l.debit, 0), 3_000_000, "receivable = remaining − counterparty payment");
 });
+test("F5 issue to a cost center lowers stock and posts one balanced expense voucher", () => {
+  const { f } = setup(); const before = f.stock("p-gloves", "wh-clinic");
+  const t = f.saveIssue({ date: DAY, warehouseId: "wh-clinic", costCenter: "clinic", lines: [{ productId: "p-gloves", qty: 3 }], desc: "مصرف اتاق معاینه" });
+  assert.equal(f.stock("p-gloves", "wh-clinic"), before - 3); const v = f.data.vouchers.find(x => x.id === t.voucherId);
+  assert.equal(v.source.kind, "issue"); assert.equal(v.costCenter, "clinic"); assert.equal(v.total, t.total); assert.ok(t.total > 0); assert.ok(balanced(f));
+  assert.throws(() => f.saveIssue({ date: DAY, warehouseId: "wh-clinic", costCenter: "", lines: [{ productId: "p-gloves", qty: 1 }] }), /مرکز هزینه/);
+});
+test("discount above 10% needs a manager approval; within the cap it does not", () => {
+  const { d, f } = setup(), p = P(d), base = { date: DAY, patientId: p, lines: [{ serviceId: "sv-visit" }], acceptDebt: true };
+  assert.throws(() => f.saveBill({ ...base, discounts: { center: 2_000_000 } }), /تأیید مدیر/);
+  assert.ok(f.saveBill({ ...base, discounts: { center: 1_500_000 } }));
+  const b = f.saveBill({ ...base, discounts: { center: 3_000_000 }, approvedBy: "مدیر" }); assert.equal(b.discountApprovedBy, "مدیر");
+});
+test("cheque image, standard use and per-person payroll with payment", () => {
+  const { f } = setup(); const c = f.registerCheque({ direction: "in", no: "123", bank: "ملت", amount: 1_000_000, dueDate: DAY, partyId: "doc-1" });
+  f.attachChequeFile(c.id, "a".repeat(24), "روی چک"); assert.equal(f.data.cheques.find(x => x.id === c.id).files.length, 1); assert.throws(() => f.attachChequeFile(c.id, "bad"), /فایل/);
+  f.setStandardUse("اسلیو", [{ productId: "p-cart-blue", qty: 4 }, { productId: "p-ligasure", qty: 1 }]); assert.equal(f.settings.standardUse["اسلیو"].length, 2);
+  const run = f.postPayroll({ month: "1405/08", date: DAY, rows: [{ staffId: "s1", name: "کارمند آزمایشی", gross: 100_000_000, deductions: 10_000_000, advances: 20_000_000 }] });
+  const row = run.rows[0]; assert.equal(row.net, 70_000_000); assert.equal(f.balance("040104", `party:${row.partyId}`), 70_000_000); assert.ok(balanced(f));
+  assert.throws(() => f.postPayroll({ month: "1405/08", date: DAY, rows: [{ staffId: "s1", name: "x", gross: 1 }] }), /قبلاً/);
+  f.payPayroll({ runId: run.id, staffId: "s1", date: DAY, payments: [{ method: "bank", bankId: "bank-a", ref: "77", amount: 70_000_000 }] });
+  assert.equal(f.balance("040104", `party:${row.partyId}`), 0); assert.throws(() => f.payPayroll({ runId: run.id, staffId: "s1", date: DAY, payments: [{ method: "bank", bankId: "bank-a", ref: "78", amount: 1 }] }), /بیش از/);
+});
+test("F5 exchange: received dollars and delivered coins move from the exchange to the clinic's own holdings", () => {
+  const { f } = setup(), x = f.exchanges[0];
+  f.exchangeOp({ kind: "deposit", exchangeId: x.id, date: DAY, amount: 100_000_000, bankId: "bank-a" });
+  const usd = f.exchangeOp({ kind: "usd", exchangeId: x.id, date: DAY, amount: 50_000_000, rate: 1_000_000 });
+  f.exchangeReceive(usd.id); assert.equal(f.balance("010202", `exchange:${x.id}`), 0); assert.equal(f.balance("010202", "box:box-fx"), 50_000_000);
+  const coin = f.exchangeOp({ kind: "coin", exchangeId: x.id, date: DAY, coinType: f.coinTypes[0], qty: 2, unitPrice: 20_000_000 });
+  f.exchangeReceive(coin.id, 1); assert.equal(f.balance("010110", "box:gold"), 20_000_000); assert.equal(f.balance("010110", `exchange:${x.id}`), 20_000_000); assert.ok(balanced(f));
+});

@@ -97,7 +97,9 @@ function renderFinPayroll(root) {
   root.append(el("h3", "جمع هر واحد"), dataTable(["واحد", "نفر", "جمع حقوق و مزایا", "قابل واریز"], units.map(u => { const g = people.filter(p => (p.unit || "بدون واحد") === u); return [u, faDigits(g.length), rial(g.reduce((t, p) => t + (p.values["جمع حقوق و مزایا"] || 0), 0)), rial(g.reduce((t, p) => t + (p.values["قابل واریز"] || 0), 0))]; }), ""));
   const status = el("p", "", "data-message"), posted = fin.data.vouchers.find(v => v.source?.kind === "payroll" && v.source.id === up.id && v.status !== "void");
   const post = action(posted ? `سند حقوق ثبت شده (${voucherNo(posted.id)})` : "ثبت سند حقوق این ماه", () => { try { const total = sum("جمع حقوق و مزایا") + (d.fixed || []).reduce((t, f) => t + (f.values["جمع حقوق و مزایا"] || 0), 0), date = upIso(`${(up.meta?.month || sheetDate(todayISO).slice(0, 7))}/28`) || todayISO; if (!total) throw Error("جمع حقوق صفر است."); const v = fin.post({ date, desc: `حقوق و دستمزد ${up.meta?.month || ""}`, source: { kind: "payroll", id: up.id }, lines: [{ moein: fin.accounts.find(a => a.name === "حقوق و دستمزد").code, debit: Math.round(total) }, { moein: "040104", credit: Math.round(total) }] }); status.textContent = `سند ${voucherNo(v.id)} ثبت شد (جمع ماه؛ ریز در همین صفحه).`; renderFinPayroll(root); } catch (e) { status.textContent = e.message; status.classList.add("warning"); } }, "refresh-button");
-  post.disabled = !!posted; root.append(post, status);
+  // اگر برای همین ماه «حقوق در پنل» به تفکیک نفر سند خورده، سند جمعی دوباره‌شماری است.
+  const perPerson = (fin.data.payrollRuns || []).some(r => r.status === "posted" && r.month === normalizeDigits(up.meta?.month || "").replace(/[-.]/g, "/"));
+  post.disabled = !!posted || perPerson; if (perPerson) post.textContent = "سند حقوق این ماه به تفکیک نفر ثبت شده"; root.append(post, status);
 }
 
 // ── تنخواه از شیت ──────────────────────────────────────────────

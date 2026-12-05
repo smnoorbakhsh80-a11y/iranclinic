@@ -80,6 +80,7 @@ const titles = {
   "fin-review": "مرور حساب‌ها و اسناد",
   "fin-surgerymonth": "تحلیل ماهانهٔ عمل",
   "fin-reports": "گزارش‌های جامع",
+  mgmtreport: "گزارش مدیریت",
   "inv-factors": "فاکتورها",
   "inv-transfers": "حواله‌های انبار",
   "inv-count": "انبارگردانی",

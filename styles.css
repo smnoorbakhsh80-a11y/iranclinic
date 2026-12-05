@@ -2394,3 +2394,32 @@ label:has(> #demo-reception-referrer-text), .bt-field:has(#demo-reception-referr
 #fin-reports-root tr.fr-drill > td { background: var(--surface-2); padding: 12px; }
 #fin-reports-root > p.muted { margin: 4px 0 12px; }
 @media (max-width: 520px) { .fin-sm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+
+/* گزارش‌های جامع: برگه‌ها در سه گروه عنوان‌دار (F4–F6) */
+.fr-tabs { display: grid; gap: 6px; margin-bottom: 12px; }
+.fr-tab-group { flex-wrap: wrap; align-items: center; gap: 6px; }
+.fr-tab-label { font-size: 12px; color: var(--muted); min-width: 108px; }
+.disc-requests, .cheque-files, .std-use, .py-rules { margin-block: 12px; }
+.py-rules > summary { cursor: pointer; font-weight: 600; }
+.std-use .minutes-row select { min-width: 220px; }
+.cost-suggest { margin: 4px 0 0; }
+.mg-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+@media (max-width: 520px) { .fr-tab-label { min-width: 0; width: 100%; } }
+/* صفحه‌های گزارش خروجی اکسل خودشان را دارند؛ نوار عمومی جست‌وجو و خروجی تکراری پنهان (بند ۲). */
+#view-fin-reports > .data-tools, #view-mgmtreport > .data-tools { display: none; }
+/* فرم پذیرش در موبایل یک‌ستونه؛ هیچ کادری از قاب بیرون نمی‌زند (بند ۲۳). */
+@media (max-width: 520px) {
+  #demo-reception-form .bt-grid { grid-template-columns: minmax(0, 1fr); }
+  #demo-reception-form .bt-field input, #demo-reception-form .bt-field select, #demo-reception-form .bt-field textarea { min-width: 0; max-width: 100%; }
+  .rec-more > summary, .rec-items legend { font-size: 13px; }
+}
+.rec-more { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 4px; }
+.rec-more > summary { cursor: pointer; color: var(--green-dark); font-weight: 600; margin-bottom: 8px; }
+#demo-reception-form .rec-more, #demo-reception-form .rec-items, #demo-reception-form .bt-checks { grid-column: 1 / -1; width: 100%; }
+#demo-reception-form .rec-more > summary { display: block; }
+@media (max-width: 520px) { #demo-reception-form .bt-check { align-items: flex-start; } #demo-reception-form .bt-check span { white-space: normal; } }
+/* پذیرش در موبایل: قاعدهٔ دوستونهٔ ظاهرها (data-world) برای این فرم یک‌ستونه می‌شود تا قاب‌ها و تیک‌ها تمام عرض باشند. */
+@media (max-width: 520px) {
+  [data-world] #demo-reception-form .bt-grid, [data-world] #demo-reception-form .bt-identity-grid, #demo-reception-form .bt-identity-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) { #demo-reception-form .bt-identity-grid { display: flex; flex-direction: column; gap: 8px; } #demo-reception-form .bt-identity-grid > * { width: 100%; } }

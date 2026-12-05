@@ -21,8 +21,9 @@ try {
   assert.ok(await run(`document.querySelectorAll('#fin-review-root tbody tr').length>0`));
   await run(`document.querySelector('#fin-review-root tbody .row-open').click()`); await wait(20);
   assert.ok(await run(`!!document.querySelector('#fin-review-root tr.voucher-lines table')`), 'voucher lines expand');
-  await run(`navigateToView('fin-surgerymonth');rerenderFin()`); await wait(30);
-  assert.ok(await run(`document.querySelectorAll('#fin-surgerymonth-root h3').length===3 && !!document.querySelector('#fin-surgerymonth-root .fin-sm-cards')`));
+  // «تحلیل ماهانهٔ عمل» برگهٔ «گزارش‌های جامع» شد (F4–F6)؛ صفحهٔ قدیمی به همین برگه می‌رود.
+  await run(`navigateToView('fin-surgerymonth')`); await wait(60);
+  assert.ok(await run(`location.hash==='#fin-reports' && finS('fin-reports',{}).kind==='surgerymonth' && document.querySelectorAll('#fin-reports-root > h3').length===3 && !!document.querySelector('#fin-reports-root .fin-sm-cards')`));
   console.log('PASS finance: bank/box counterparty, trial balance by coding tree, voucher review, monthly surgery sheet.');
 
   // ۱. تعریف نوبت‌دهی: تقویم ماه با چند بخش

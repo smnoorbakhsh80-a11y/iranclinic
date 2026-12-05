@@ -424,6 +424,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     return String(n);
   }
   // Demo-only arithmetic on sample amounts (rial). It is not a confirmed accounting rule of the clinic or the source CRM.
+  const INVOICE_DISCOUNT_CAP = 10;
   function computeInvoice(input = {}) {
     const v = {};
     for (const [key, label] of invoiceAmountFields) {
@@ -444,6 +445,10 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     requireValue(v.counterparty, receptionCatalog.counterparties, "طرف حساب معتبر نیست.");
     const discount = v.centerDiscount + v.doctorDiscount + v.festivalDiscount;
     if (discount > v.amount) throw new Error("جمع تخفیف‌ها از مبلغ صورتحساب بیشتر است.");
+    // سقف تخفیف بدون تأیید مدیر: ۱۰٪ مبلغ (تصمیم مدیر ۱۴۰۵/۰۹/۱۴)؛ تخفیف جشنواره قاعدهٔ خودش را دارد.
+    const approvedBy = typeof input.discountApprovedBy === "string" ? input.discountApprovedBy.trim().slice(0, 60) : "";
+    if (v.centerDiscount + v.doctorDiscount > Math.floor(v.amount * INVOICE_DISCOUNT_CAP / 100) && !approvedBy) throw new Error(`تخفیف بیش از ${INVOICE_DISCOUNT_CAP}٪ مبلغ صورتحساب است؛ تأیید مدیر لازم است.`);
+    if (approvedBy) v.discountApprovedBy = approvedBy;
     const payable = v.amount - discount, paid = v.cash + v.card + v.deposit;
     if (paid > payable) throw new Error("جمع نقدی، کارتخوان و ودیعه از مبلغ قابل پرداخت بیشتر است.");
     const remaining = payable - paid;

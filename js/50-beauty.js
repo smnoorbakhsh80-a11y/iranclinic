@@ -137,7 +137,7 @@ function createBeauty(d, fin, club, today) {
     const payments = free ? [] : (data.payments || []);
     if (data.payStatus === "کسر از حقوق" && payments.length) fail("برای «کسر از حقوق» دریافتی ثبت نکنید؛ مانده به حساب پرسنل می‌رود.");
     // صورتحساب صندوق: درآمد بخش زیبایی، تخفیف، پرداخت چندروشی/کیف پول، سهم پزشک، خروج پکیج از انبار زیبایی.
-    const bill = fin.saveBill({ date, patientId: data.personId, lines: items.map(i => ({ serviceId: i.id, qty: i.qty })), discounts: { center: free ? gross : Number(data.discount || 0), doctor: 0 }, payments, acceptDebt: true, warehouseId: "wh-beauty" });
+    const bill = fin.saveBill({ date, patientId: data.personId, lines: items.map(i => ({ serviceId: i.id, qty: i.qty })), discounts: { center: free ? gross : Number(data.discount || 0), doctor: 0 }, payments, acceptDebt: true, warehouseId: "wh-beauty", approvedBy: free ? "خدمت رایگان/داخلی (قاعدهٔ زیبایی)" : String(data.discountApprovedBy || "") });
     const status = free ? "رایگان/داخلی" : data.payStatus === "کسر از حقوق" ? "کسر از حقوق" : bill.remaining > 0 ? "بدهکار" : "پرداخت شده";
     const consumed = fin.data.moves.filter(m => m.source?.kind === "bill" && m.source.id === bill.id && m.qty < 0);
     const cost = consumed.reduce((s, m) => s + (m.cost || 0), 0);
@@ -248,7 +248,7 @@ function renderBeautySales() {
     addLine(); lines.after(action("+ خدمت", addLine, "text-button"));
     const pays = paymentsEditor({ direction: "in", patientId: () => who.value, methods: ["cash", "pos", "card", "online", "deposit", "wallet"] }); field(section(f, "دریافت", "کیف پول باشگاه تا سقف کلاس خدمت پذیرفته می‌شود."), "ردیف‌ها", pays, true);
     actionsBar(f, submitButton("ثبت فروش"));
-    f.addEventListener("submit", e => { e.preventDefault(); guarded("beautysales-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); finUser(); const s = beauty.saveSale({ personId: who.value, date: readDate(date), seller: seller.value, payStatus: pay.value, discount: finRead(disc), lines: Array.from(lines.children).map(r => r.read()), payments: pays.read(), note: note.value }); beautyState.saleOpen = false; renderBeautySales(); message("beautysales-status", `فروش ثبت شد · ${rial(s.total)} · ${s.payStatus} · منبع: ${s.source}.`); }); });
+    f.addEventListener("submit", e => { e.preventDefault(); guarded("beautysales-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); finUser(); const s = beauty.saveSale({ personId: who.value, date: readDate(date), seller: seller.value, payStatus: pay.value, discount: finRead(disc), discountApprovedBy: typeof discountApprover === "function" ? discountApprover(who.value, finRead(disc)) : "", lines: Array.from(lines.children).map(r => r.read()), payments: pays.read(), note: note.value }); beautyState.saleOpen = false; renderBeautySales(); message("beautysales-status", `فروش ثبت شد · ${rial(s.total)} · ${s.payStatus} · منبع: ${s.source}.`); }); });
     root.append(action("بازگشت", () => { beautyState.saleOpen = false; renderBeautySales(); }, "text-button cc-back"), f); return;
   }
   const bar = el("div", undefined, "panel list-filters"); bar.append(action("ثبت فروش زیبایی", () => { beautyState.saleOpen = true; renderBeautySales(); })); root.append(bar);

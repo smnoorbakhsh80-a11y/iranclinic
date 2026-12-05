@@ -8,7 +8,7 @@
 function createFinance(d, today) {
   const st = d.state;
   if (st.finance) return st.finance.api;
-  const F = st.finance = { seq: 0, vouchers: [], receipts: [], costs: [], transfers: [], cheques: [], chequebooks: [], deposits: [], installments: [], bills: [], factors: [], moves: [], whTransfers: [], counts: [], companyInvoices: [], exOps: [], synced: {}, settings: { inventoryMethod: "average", allowNegative: false, doctorShareFrom: "net", referrerShareFrom: "net", taxPercent: 10, chequeAlertDays: 3 } };
+  const F = st.finance = { seq: 0, vouchers: [], receipts: [], costs: [], transfers: [], cheques: [], chequebooks: [], deposits: [], installments: [], bills: [], factors: [], moves: [], whTransfers: [], counts: [], companyInvoices: [], exOps: [], synced: {}, settings: { inventoryMethod: "average", allowNegative: false, doctorShareFrom: "net", referrerShareFrom: "net", taxPercent: 10, chequeAlertDays: 3, maxDiscountPercent: 10, standardUse: {} }, issues: [], payrollRuns: [], payrollConfig: {}, payrollInputs: {} };
   const now = () => d.now();
   const id = p => `${p}-${globalThis.clinicId ? globalThis.clinicId(() => ++F.seq) : ++F.seq}`;
   const fail = m => { throw new Error(m); };
@@ -147,7 +147,7 @@ function createFinance(d, today) {
     if (!payments?.length) fail("روش پرداخت را مشخص کنید.");
     const rows = payments.map(p => paymentLine(p, kind === "cost" ? "out" : "in", { cheques: [] })), total = rows.reduce((s, r) => s + r.amount, 0), petty = rows.some(r => r.petty);
     const lines = kind === "cost" ? [{ moein, tafsili, debit: total }, ...rows.map(r => ({ moein: r.moein, tafsili: r.tafsili, credit: r.amount }))] : [...rows.map(r => ({ moein: r.moein, tafsili: r.tafsili, debit: r.amount })), { moein, tafsili, credit: total }];
-    const rec = { id: id("cost"), kind, date, costCenter, moein, tafsili, payments, total, desc, petty, approval: petty ? { status: "pending" } : null, at: now() };
+    const rec = { id: id("cost"), kind, date, costCenter, moein, tafsili, payments, total, desc, petty, by: F.user || "", approval: petty ? { status: "pending" } : null, at: now() };
     rec.voucherId = post({ date, desc: `${acc(moein).name}${desc ? ` · ${desc}` : ""}`, source: { kind: "cost", id: rec.id }, costCenter, lines, type: petty ? "temp" : "final" }).id;
     F.costs.push(rec); return rec;
   }
@@ -155,9 +155,11 @@ function createFinance(d, today) {
     const c = F.costs.find(x => x.id === costId) || fail("ثبت تنخواه پیدا نشد.");
     if (!c.petty || c.approval.status !== "pending") fail("این ثبت منتظر تأیید نیست.");
     if (!approve && !String(note).trim()) fail("برای برگشت، توضیح لازم است.");
+    // تفکیک وظایف (کنترل C06): ثبت‌کنندهٔ تنخواه آن را تأیید نمی‌کند.
+    if (approve && F.user && c.by && F.user === c.by) fail("تأییدکنندهٔ تنخواه نباید همان ثبت‌کننده باشد.");
     const v = F.vouchers.find(x => x.id === c.voucherId);
-    if (approve) { v.type = "final"; c.approval = { status: "approved", at: now() }; }
-    else { voidVoucher(v.id, `برگشت حسابدار: ${note}`); c.approval = { status: "returned", note, at: now() }; }
+    if (approve) { v.type = "final"; c.approval = { status: "approved", at: now(), by: F.user || "" }; }
+    else { voidVoucher(v.id, `برگشت حسابدار: ${note}`); c.approval = { status: "returned", note, at: now(), by: F.user || "" }; }
     return c;
   }
   // انتقال وجه (FN-04)
@@ -259,23 +261,26 @@ function createFinance(d, today) {
 
   // صورتحساب پذیرش. قاعدهٔ مانده پیشنهادی است و منتظر تأیید حسابدار (Q3):
   // مانده = Σ(قیمت − سهم بیمه) − تخفیف مرکز − تخفیف از سهم پزشک − تخفیف جشنواره − پرداخت‌ها − ودیعهٔ تخصیصی.
-  function computeBill({ lines, discounts = {}, payments = [], festivalId = "" }) {
+  function computeBill({ lines, discounts = {}, payments = [], festivalId = "", approvedBy = "" }) {
     if (!lines?.length) fail("دست‌کم یک خدمت انتخاب کنید.");
     const rows = lines.map((l, i) => { const sv = services.find(s => s.id === l.serviceId) || fail(`خدمت ردیف ${i + 1} معتبر نیست.`); const qty = pos(l.qty || 1, "تعداد"), price = sv.priceFree * qty, insurance = int(l.insuranceShare || 0, "سهم بیمه"); if (insurance > price) fail(`سهم بیمه ردیف ${i + 1} بیشتر از قیمت است.`); return { ...l, qty, service: sv, price, insurance, doctorId: l.doctorId || sv.doctorId, net: price - insurance }; });
     const gross = rows.reduce((s, r) => s + r.net, 0);
     let festival = 0; if (festivalId) { const f = festivals.find(x => x.id === festivalId) || fail("جشنواره معتبر نیست."); const t = today(); if (t < f.from || t > f.to || f.used >= f.quota) fail("جشنواره فعال نیست یا ظرفیتش پر شده."); festival = Math.round(rows.filter(r => f.serviceIds.includes(r.serviceId)).reduce((s, r) => s + r.net, 0) * f.percent / 100); }
     const center = int(discounts.center || 0, "تخفیف مرکز"), fromDoctor = int(discounts.doctor || 0, "تخفیف از سهم پزشک");
     if (center + fromDoctor + festival > gross) fail("جمع تخفیف‌ها بیشتر از مبلغ قابل پرداخت است.");
+    // سقف تخفیف بدون تأیید مدیر (تصمیم مدیر ۱۴۰۵/۰۹/۱۴: ۱۰٪)؛ تخفیف جشنواره قاعدهٔ خودش را دارد و جدا شمرده نمی‌شود.
+    const cap = Math.floor(gross * (F.settings.maxDiscountPercent ?? 10) / 100);
+    if (center + fromDoctor > cap && !String(approvedBy || "").trim()) fail(`تخفیف ${center + fromDoctor} ریال بیش از ${F.settings.maxDiscountPercent ?? 10}٪ مبلغ است؛ تأیید مدیر لازم است.`);
     const paid = sumRows(payments), payable = gross - center - fromDoctor - festival;
     if (paid > payable) fail("پرداخت‌ها بیشتر از مبلغ قابل پرداخت است.");
     return { rows, gross, center, fromDoctor, festival, payable, paid, remaining: payable - paid };
   }
-  function saveBill({ date, patientId, appointmentId = "", lines, discounts, payments = [], festivalId = "", referrerId = "", installments = [], acceptDebt = false, warehouseId = "wh-clinic" }) {
+  function saveBill({ date, patientId, appointmentId = "", lines, discounts, payments = [], festivalId = "", referrerId = "", installments = [], acceptDebt = false, warehouseId = "wh-clinic", approvedBy = "" }) {
     party(patientId);
-    const b = computeBill({ lines, discounts, payments, festivalId });
+    const b = computeBill({ lines, discounts, payments, festivalId, approvedBy });
     if (b.remaining > 0 && !installments.length && !acceptDebt) fail(`ماندهٔ ${b.remaining} ریال تسویه نشده؛ اقساط ثبت کنید یا «بدهی بماند» را بزنید.`);
     checkInstallments(installments, b.remaining);
-    const bill = { id: id("bill"), date, patientId, appointmentId, ...b, payments, referrerId, festivalId, at: now(), shares: [] };
+    const bill = { id: id("bill"), date, patientId, appointmentId, ...b, payments, referrerId, festivalId, at: now(), shares: [], ...(approvedBy ? { discountApprovedBy: approvedBy } : {}) };
     const ctx = { partyId: patientId, cheques: [], billRows: b.rows }, payRows = payments.map(p => paymentLine(p, "in", ctx));
     const pat = partyAccount(patientId), lines2 = [];
     // درآمد به تفکیک بخش (مرکز هزینه در شرح ردیف)
@@ -373,6 +378,56 @@ function createFinance(d, today) {
     F.counts.push(c); return c;
   }
 
+  // حوالهٔ مصرف (F5، مورد ۱۷): خروج از انبار به یک مرکز هزینه با یک سند هزینه؛ بها به روش ارزش‌گذاری انبار (میانگین موزون).
+  const usageExpense = p => expenseCode(p.group.includes("بیمارستان") ? "هزینهٔ تجهیزات عمل" : "کالای پزشکی کلینیک");
+  function saveIssue({ date, warehouseId, costCenter, lines, desc = "", caseId = "" }) {
+    day(date, "تاریخ حواله"); wh(warehouseId); if (!costCenters.some(c => c.id === costCenter)) fail("مرکز هزینه را انتخاب کنید."); if (!lines?.length) fail("دست‌کم یک کالا لازم است.");
+    const t = { id: id("iss"), no: F.issues.length + 1, date, warehouseId, costCenter, caseId, desc, lines: [], at: now(), by: F.user || "" }, rows = [];
+    for (const l of lines) { const p = product(l.productId), m = stockOut({ productId: p.id, warehouseId, qty: l.qty, date, source: { kind: "issue", id: t.id }, costCenter, post: false }); t.lines.push({ productId: p.id, qty: -m.qty, cost: m.cost, moveId: m.id }); if (m.cost) rows.push({ moein: usageExpense(p), debit: m.cost, desc: p.name }, { moein: "010501", tafsili: `product:${p.id}`, credit: m.cost }); }
+    t.total = t.lines.reduce((s, l) => s + l.cost, 0);
+    if (rows.length) t.voucherId = post({ date, desc: `حوالهٔ مصرف ${t.no} · ${wh(warehouseId).name} به ${costCenters.find(c => c.id === costCenter).name}${desc ? ` · ${desc}` : ""}`, source: { kind: "issue", id: t.id }, costCenter, lines: rows }).id;
+    F.issues.push(t); return t;
+  }
+  // تصویر چک (F5، مورد ۱۵): فایل در «فایل‌های پنل» ذخیره می‌شود و این‌جا فقط شناسه‌اش.
+  function attachChequeFile(cid, fileId, name = "") {
+    const c = F.cheques.find(x => x.id === cid) || fail("چک پیدا نشد."); if (!/^[0-9a-f]{24}$/.test(String(fileId))) fail("فایل معتبر نیست.");
+    c.files = [...(c.files || []), { id: fileId, name: String(name).slice(0, 80), at: now(), by: F.user || "" }]; return c;
+  }
+  // مصرف استاندارد هر نوع عمل (F5، مورد ۱۹): مبنای مقایسهٔ مصرف واقعی؛ پیش‌فرض خالی است و مدیر مالی تعیین می‌کند.
+  function setStandardUse(type, rows) {
+    const t = String(type || "").trim(); if (!t) fail("نوع عمل را بنویسید.");
+    const clean = (rows || []).filter(r => r.productId && String(r.qty ?? "").trim() !== "").map(r => { const q = Math.round(Number(r.qty) * 100) / 100; if (!(q > 0 && q <= 1000)) fail(`تعداد استاندارد «${product(r.productId).name}» معتبر نیست.`); return { productId: product(r.productId).id, qty: q }; });
+    F.settings.standardUse = { ...(F.settings.standardUse || {}), [t]: clean }; if (!clean.length) delete F.settings.standardUse[t]; return F.settings.standardUse;
+  }
+  // حقوق به تفکیک هر نفر (F6، مورد ۲۲): هزینهٔ حقوق در برابر «حقوق و دستمزد پرداختنی» با تفصیلی همان نفر؛
+  // کسورات (قسط وام، بدهی خدمات، کسری) به «وام یا مساعدهٔ کارکنان» و علی‌الحساب به حساب همان نفر برده می‌شود.
+  function staffParty(staffId, name) { const pid = `staff-${staffId}`; if (!parties.some(p => p.id === pid)) parties.push({ id: pid, type: "personnel", name: String(name || staffId) }); return pid; }
+  function postPayroll({ month, date, rows }) {
+    if (!/^\d{4}\/\d{2}$/.test(String(month || ""))) fail("ماه حقوق معتبر نیست (مثل ۱۴۰۵/۰۸)."); day(date, "تاریخ سند حقوق"); if (!rows?.length) fail("ردیف حقوقی نیست.");
+    if (F.payrollRuns.some(r => r.month === month && r.status === "posted")) fail(`حقوق ${month} قبلاً سند خورده است؛ برای اصلاح، اول همان سندها را باطل کنید.`);
+    if (F.vouchers.some(v => v.source?.kind === "payroll" && v.status !== "void" && String(v.desc || "").includes(month))) fail(`برای ${month} سند جمعی حقوق ثبت شده؛ سند تفکیکی دوباره‌شماری می‌شود.`);
+    const run = { id: id("pay"), month, date, rows: [], at: now(), by: F.user || "", status: "posted" };
+    for (const r of rows) {
+      const gross = int(r.gross, `جمع حقوق ${r.name}`), ded = int(r.deductions || 0, `کسورات ${r.name}`), adv = int(r.advances || 0, `علی‌الحساب ${r.name}`); if (!gross) continue;
+      if (ded + adv > gross) fail(`کسورات و علی‌الحساب ${r.name} از جمع حقوقش بیشتر است.`);
+      const pid = staffParty(r.staffId, r.name), t = `party:${pid}`, lines = [{ moein: SALARY, tafsili: t, debit: gross, desc: `حقوق ${month}` }, { moein: "040104", tafsili: t, credit: gross }];
+      if (ded) lines.push({ moein: "040104", tafsili: t, debit: ded, desc: "کسورات" }, { moein: "010308", tafsili: t, credit: ded, desc: "کسر وام و بدهی" });
+      // علی‌الحساب با «دریافت و پرداخت» به حساب همان نفر (اشخاص) پرداخت شده؛ همان‌جا تسویه می‌شود.
+      if (adv) lines.push({ moein: "040104", tafsili: t, debit: adv, desc: "علی‌الحساب" }, { ...partyAccount(pid), credit: adv, desc: "تسویهٔ علی‌الحساب" });
+      const v = post({ date, desc: `حقوق ${month} · ${party(pid).name}`, source: { kind: "payroll-person", id: `${run.id}:${r.staffId}` }, costCenter: r.costCenter || "", lines });
+      run.rows.push({ staffId: r.staffId, partyId: pid, name: party(pid).name, gross, deductions: ded, advances: adv, net: gross - ded - adv, voucherId: v.id, paid: 0, parts: r.parts || {} });
+    }
+    if (!run.rows.length) fail("جمع حقوق همهٔ ردیف‌ها صفر است.");
+    F.payrollRuns.push(run); return run;
+  }
+  function payPayroll({ runId, staffId, date, payments }) {
+    const run = F.payrollRuns.find(r => r.id === runId) || fail("دورهٔ حقوق پیدا نشد."), row = run.rows.find(r => r.staffId === staffId) || fail("این نفر در حقوق این ماه نیست.");
+    const ctx = { partyId: row.partyId, cheques: [] }, pays = (payments || []).map(p => paymentLine(p, "out", ctx)), amount = pays.reduce((s, p) => s + p.amount, 0);
+    if (!amount) fail("مبلغ پرداخت را بنویسید."); if (row.paid + amount > row.net) fail(`پرداخت بیش از خالص قابل پرداخت (${row.net - row.paid} ریال) است.`);
+    const v = post({ date: day(date, "تاریخ پرداخت"), desc: `پرداخت حقوق ${run.month} · ${row.name}`, source: { kind: "payroll-pay", id: `${run.id}:${staffId}` }, lines: [{ moein: "040104", tafsili: `party:${row.partyId}`, debit: amount }, ...pays.map(p => ({ moein: p.moein, tafsili: p.tafsili, credit: p.amount }))] });
+    row.paid += amount; return v;
+  }
+
   // ── حساب‌های دریافت‌کننده (ستون «حساب ۱…۸» شیت ثبت واریزی): بانک‌ها، صرافی‌ها، شرکت تجهیزات، بیمارستان، کادر عمل ──
   const norm = t => String(t || "").replace(/[\s‌]+/g, " ").trim();
   const receivingAccounts = () => [
@@ -416,8 +471,12 @@ function createFinance(d, today) {
   }
   function exchangeReceive(oid, qty) {
     const o = F.exOps.find(x => x.id === oid) || fail("عملیات پیدا نشد.");
-    if (o.kind === "usd") { if (o.received) fail("دلار قبلاً دریافت شده است."); o.received = true; o.receivedAt = today(); return o; }
-    if (o.kind === "coin") { const q = pos(qty ?? o.qty - o.delivered, "تعداد تحویل"); if (o.delivered + q > o.qty) fail("تعداد تحویل بیشتر از خرید است."); o.delivered += q; o.receivedAt = today(); return o; }
+    // تحویل (F5، مورد ۲۰): دارایی از «نزد صرافی» به موجودی خود کلینیک (صندوق ارزی / سکه و طلای کلینیک) منتقل و حساب صرافی تسویه می‌شود.
+    const ex = `exchange:${o.exchangeId}`;
+    if (o.kind === "usd") { if (o.received) fail("دلار قبلاً دریافت شده است."); o.received = true; o.receivedAt = today();
+      o.receiveVoucherId = post({ date: today(), desc: `دریافت دلار از صرافی به صندوق ارزی · ${(o.usdCents / 100).toFixed(2)} دلار`, source: { kind: "exchange", id: `${o.id}:receive` }, costCenter: "finance", lines: [{ moein: "010202", tafsili: "box:box-fx", debit: o.amount }, { moein: "010202", tafsili: ex, credit: o.amount }] }).id; return o; }
+    if (o.kind === "coin") { const q = pos(qty ?? o.qty - o.delivered, "تعداد تحویل"); if (o.delivered + q > o.qty) fail("تعداد تحویل بیشتر از خرید است."); o.delivered += q; o.receivedAt = today();
+      post({ date: today(), desc: `تحویل ${q} سکهٔ ${o.coinType} از صرافی`, source: { kind: "exchange", id: `${o.id}:deliver:${o.delivered}` }, costCenter: "finance", lines: [{ moein: "010110", tafsili: "box:gold", debit: q * o.unitPrice }, { moein: "010110", tafsili: ex, credit: q * o.unitPrice }] }); return o; }
     fail("این عملیات دریافت ندارد.");
   }
 
@@ -502,15 +561,15 @@ function createFinance(d, today) {
   })();
 
   // هر ثبت «همه یا هیچ»: اگر جایی خطا داد، همهٔ تغییرهای همان ثبت برمی‌گردد (چک، سند، قسط، حرکت انبار).
-  const KEYS = ["vouchers", "receipts", "costs", "transfers", "cheques", "chequebooks", "deposits", "installments", "bills", "factors", "moves", "whTransfers", "counts", "companyInvoices", "exOps"];
+  const KEYS = ["vouchers", "receipts", "costs", "transfers", "cheques", "chequebooks", "deposits", "installments", "bills", "factors", "moves", "whTransfers", "counts", "companyInvoices", "exOps", "issues", "payrollRuns"];
   const tx = fn => (...args) => {
     const snap = { seq: F.seq, years: fiscalYears.map(y => y.lastRefNo), fest: festivals.map(f => f.used), data: Object.fromEntries(KEYS.map(k => [k, JSON.parse(JSON.stringify(F[k]))])) };
     try { return fn(...args); } catch (e) { F.seq = snap.seq; fiscalYears.forEach((y, i) => { y.lastRefNo = snap.years[i]; }); festivals.forEach((f, i) => { f.used = snap.fest[i]; }); for (const k of KEYS) { const byId = new Map(F[k].map(o => [o.id, o])); F[k].length = 0; for (const saved of snap.data[k]) { const o = byId.get(saved.id); if (o) { for (const key of Object.keys(o)) delete o[key]; Object.assign(o, saved); F[k].push(o); } else F[k].push(saved); } } throw e; }
   };
   const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, products, packages, methods, chequeStatus, transitions, factorTypes,
     post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, addChequebook, registerCheque, chequeAction, dueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
-    computeBill, saveBill, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, sync, syncErrors };
-  const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
+    computeBill, saveBill, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
+  const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
   const api = { ...api0, get data() { return F; } }; for (const k of writes) api[k] = tx(api0[k]);
   F.api = api; return api;
 }
