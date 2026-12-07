@@ -12,34 +12,40 @@ const tName = t => { try { return fin.tafsiliName(t) || t; } catch { return t; }
 function trialRows(s) {
   // گردش در بازه، مانده تا پایان بازه؛ هر سطح جمع سطح زیرش است.
   const acc = new Map(), add = (key, meta, dr, cr, bdr, bcr) => { const x = acc.get(key) || { ...meta, dr: 0, cr: 0, bal: 0 }; x.dr += dr; x.cr += cr; x.bal += bdr - bcr; acc.set(key, x); };
-  for (const j of fin.journal()) { if (j.voucher.status === "void") continue; const d = j.voucher.date, inR = inRange(d, s), upTo = !s.to || d <= s.to; if (!inR && !upTo) continue;
+  for (const j of fin.journal()) { const d = j.voucher.date, inR = inRange(d, s), upTo = !s.to || d <= s.to; if (!inR && !upTo) continue;
     const dr = inR ? j.debit || 0 : 0, cr = inR ? j.credit || 0 : 0, bd = upTo ? j.debit || 0 : 0, bc = upTo ? j.credit || 0 : 0, m = j.moein, a = fin.accounts.find(x => x.code === m);
     add(`1|${m.slice(0, 2)}`, { level: 1, code: m.slice(0, 2), name: fin.groups.find(g => g[0] === m.slice(0, 2))?.[1] || m.slice(0, 2) }, dr, cr, bd, bc);
     add(`2|${m.slice(0, 4)}`, { level: 2, code: m.slice(0, 4), name: kolName(m.slice(0, 4)) }, dr, cr, bd, bc);
     add(`3|${m}`, { level: 3, code: m, name: a?.name || m }, dr, cr, bd, bc);
-    if (j.tafsili) add(`4|${m}|${j.tafsili}`, { level: 4, code: m, name: tName(j.tafsili) }, dr, cr, bd, bc); }
+    add(`4|${m}|${j.tafsili || ""}`, { level: 4, code: m, detail:j.tafsili || "", name: j.tafsili ? tName(j.tafsili) : "بدون تفصیلی" }, dr, cr, bd, bc); }
   const level = Number(s.level || 3);
   return [...acc.entries()].filter(([, x]) => x.level <= level).sort(([a], [b]) => { const ka = a.split("|"), kb = b.split("|"); const pa = ka[1] + (ka[0] === "4" ? `~${ka[2]}` : ""), pb = kb[1] + (kb[0] === "4" ? `~${kb[2]}` : ""); return pa.localeCompare(pb) || Number(ka[0]) - Number(kb[0]); }).map(([, x]) => x);
 }
+function reviewTerms(x) { return finSearchKey([x.code,x.detail,x.name,kolName(x.code.slice(0,4)),fin.accounts.find(a=>a.code===x.code)?.name].filter(Boolean).join(" ")); }
 function renderFinReview(root) {
   const s = finS("fin-review", { tab: "trial", level: "3", preset: "all", from: "", to: "", q: "", open: null });
   const tabs = el("div", undefined, "bt-tab-row"); for (const [k, t] of [["trial", "مرور حساب‌ها (تراز)"], ["docs", "مرور اسناد"]]) { const b = action(t, () => { s.tab = k; rerenderFin(); }, "bt-tab"); b.setAttribute("aria-selected", String(s.tab === k)); tabs.append(b); } root.append(tabs);
   const bar = el("div", undefined, "panel list-filters"); bar.append(dateRangeControl(s, rerenderFin, "تاریخ سند")); root.append(bar);
   if (s.tab === "trial") {
     bar.append(selectFilter("سطح", [["1", "گروه"], ["2", "کل"], ["3", "معین"], ["4", "تفصیلی"]], s.level, v => { s.level = v; rerenderFin(); }));
-    const rows = trialRows(s), head = ["کد", "شرح حساب", "گردش بدهکار", "گردش بستانکار", "ماندهٔ بدهکار", "ماندهٔ بستانکار"];
+    const q = textInput(s.trialQuery || "", 75); q.type = "search"; q.placeholder = "کد یا نام حساب";
+    q.addEventListener("change",()=>{ s.trialQuery=q.value;s.drill=null;rerenderFin(); }); bar.append(labelled("جست‌وجو",q));
+    const all = trialRows(s), keyQuery = finSearchKey(s.trialQuery), rows = all.filter(x=>!keyQuery || reviewTerms(x).includes(keyQuery)), head = ["کد", "شرح حساب", "گردش بدهکار", "گردش بستانکار", "ماندهٔ بدهکار", "ماندهٔ بستانکار"];
     const data = rows.map(x => [x.level === 4 ? "" : faDigits(x.code), x.name, x.dr, x.cr, x.bal > 0 ? x.bal : 0, x.bal < 0 ? -x.bal : 0]);
-    const top = rows.filter(x => x.level === 1), tot = top.reduce((t, x) => [t[0] + x.dr, t[1] + x.cr, t[2] + (x.bal > 0 ? x.bal : 0), t[3] + (x.bal < 0 ? -x.bal : 0)], [0, 0, 0, 0]);
+    const top = all.filter(x => x.level === 1), tot = top.reduce((t, x) => [t[0] + x.dr, t[1] + x.cr, t[2] + (x.bal > 0 ? x.bal : 0), t[3] + (x.bal < 0 ? -x.bal : 0)], [0, 0, 0, 0]);
     bar.append(action("خروجی اکسل مرور حساب‌ها", () => finDownload("مرور-حساب‌ها", [{ name: "مرور حساب‌ها", headers: ["سطح", ...head], rows: rows.map((x, i) => [["", "گروه", "کل", "معین", "تفصیلی"][x.level], x.level === 4 ? "" : x.code, x.name, ...data[i].slice(2)]) }])));
     const wrap = el("div", undefined, "panel list-table trial-table"), t = el("table", undefined, "bt-table"), th = el("thead"), hr = el("tr"), tb = el("tbody"); for (const h of head) hr.append(el("th", h)); th.append(hr); t.append(th, tb); wrap.append(t);
     // کلیک روی هر ردیف: ریز گردش همان حساب (و تفصیلی) در بازه، با شمارهٔ سند؛ کلیک روی شمارهٔ سند = خود سند در «مرور اسناد».
     rows.forEach((x, i) => { const tr = el("tr", undefined, `lvl-${x.level} trial-row`); data[i].forEach((v, k) => tr.append(el("td", k < 2 ? v : fnum(v)))); tr.tabIndex = 0; tr.title = "برای دیدن ریز گردش کلیک کنید";
-      const key = `${x.level}|${x.code}|${x.name}`; tr.addEventListener("click", () => { s.drill = s.drill === key ? null : key; rerenderFin(); }); tr.addEventListener("keydown", e => { if (e.key === "Enter") tr.click(); }); tb.append(tr);
-      if (s.drill === key) { const lines = fin.journal().filter(j => j.voucher.status !== "void" && inRange(j.voucher.date, s) && (x.level === 4 ? j.moein === x.code && tName(j.tafsili) === x.name : j.moein.startsWith(x.code))).sort((a2, b2) => a2.voucher.date.localeCompare(b2.voucher.date));
-        let bal = 0; const r2 = el("tr", undefined, "voucher-lines"), td = el("td"); td.colSpan = 6; const tbl = dataTable(["تاریخ", "شمارهٔ سند", "شرح", "تفصیلی", "بدهکار", "بستانکار", "مانده"], lines.map(j => { bal += (j.debit || 0) - (j.credit || 0); const no = action(faDigits(j.voucher.fixedNo), () => { s.tab = "docs"; s.q = String(j.voucher.fixedNo); s.open = j.voucher.id; rerenderFin(); }, "text-button"); return [jalaliText(j.voucher.date), no, j.desc || j.voucher.desc || "—", j.tafsili ? tName(j.tafsili) : "—", fnum(j.debit), fnum(j.credit), `${fnum(Math.abs(bal))} ${bal >= 0 ? "بد" : "بس"}`]; }), "گردشی در این بازه نیست.");
-        td.append(el("strong", `ریز گردش: ${x.name}`), tbl); r2.append(td); tb.append(r2); } });
+      const key = `${x.level}|${x.code}|${x.detail || ""}`; tr.addEventListener("click", () => { s.drill = s.drill === key ? null : key; rerenderFin(); }); tr.addEventListener("keydown", e => { if (e.key === "Enter") tr.click(); }); tb.append(tr);
+      if (s.drill === key) {
+        const scope = fin.journal().filter(j => x.level === 4 ? j.moein === x.code && (j.tafsili || "") === x.detail : j.moein.startsWith(x.code));
+        const lines = scope.filter(j => inRange(j.voucher.date, s)).sort((a2, b2) => a2.voucher.date.localeCompare(b2.voucher.date) || a2.voucher.fixedNo - b2.voucher.fixedNo);
+        let bal = s.from ? scope.filter(j=>j.voucher.date<s.from).reduce((n,j)=>n+j.debit-j.credit,0) : 0;
+        const opening = bal; const r2 = el("tr", undefined, "voucher-lines"), td = el("td"); td.colSpan = 6; const tbl = dataTable(["تاریخ", "شمارهٔ سند", "شرح", "تفصیلی", "بدهکار", "بستانکار", "مانده"], lines.map(j => { bal += (j.debit || 0) - (j.credit || 0); const no = action(faDigits(j.voucher.fixedNo), () => { s.tab = "docs"; s.q = String(j.voucher.fixedNo); s.open = j.voucher.id; rerenderFin(); }, "text-button"); return [jalaliText(j.voucher.date), no, j.desc || j.voucher.desc || "—", j.tafsili ? tName(j.tafsili) : "—", fnum(j.debit), fnum(j.credit), `${fnum(Math.abs(bal))} ${bal >= 0 ? "بد" : "بس"}`]; }), "گردشی در این بازه نیست.");
+        td.append(el("strong", `ریز گردش: ${x.name} · ماندهٔ اول بازه: ${fnum(opening)} ریال`), tbl); r2.append(td); tb.append(r2); } });
     if (!rows.length) { const tr = el("tr"), td = el("td", "در این بازه سندی نیست.", "bt-empty"); td.colSpan = 6; tr.append(td); tb.append(tr); }
-    else { const tr = el("tr", undefined, "trial-total"); tr.append(el("td", ""), el("td", "جمع کل"), ...tot.map(v => el("td", fnum(v)))); tb.append(tr);
+    else { const tr = el("tr", undefined, "trial-total"); tr.append(el("td", ""), el("td", keyQuery ? "جمع دفتر (همهٔ حساب‌ها)" : "جمع کل"), ...tot.map(v => el("td", fnum(v)))); tb.append(tr);
       root.append(el("p", tot[0] === tot[1] && tot[2] === tot[3] ? "تراز است: جمع گردش و جمع مانده‌های بدهکار و بستانکار برابرند." : "تراز نیست؛ اسناد موقت یا ناقص را بررسی کنید.", `data-message${tot[0] === tot[1] && tot[2] === tot[3] ? "" : " warning"}`)); }
     root.append(wrap);
     return;

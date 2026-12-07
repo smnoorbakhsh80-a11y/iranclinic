@@ -139,7 +139,8 @@ function renderSalesWork() {
 // a day opens its slots: booked slots green with the patient, empty slots plain and clickable to book this lead.
 const bookingState = { category: null, month: null, day: null };
 const bookingBoxes = [["obesity", "جراحی چاقی"], ["ampoule", "آمپول"], ["therapeutic", "درمانی"], ["postop", "بعد عمل"]];
-const appointmentCategory = a => a.category || (a.service === "ampoule" ? "ampoule" : a.service === "beauty" ? "beauty" : "obesity");
+const appointmentCategory = a => /تغذیه/.test(a?.department || "") || a?.createdFrom === "nutrition" || /تغذیه/.test(a?.provider || "") && !a.category ? "nutrition" : a.category || (a.service === "ampoule" ? "ampoule" : a.service === "beauty" ? "beauty" : "obesity");
+const appointmentServiceLabel = a => a && appointmentCategory(a) === "nutrition" ? "ویزیت تغذیه" : demo.services[a?.service] || "خدمت ثبت نشده";
 const categoryService = category => category === "ampoule" ? "ampoule" : category === "beauty" ? "beauty" : "surgery";
 function matchesBookingFilters(a){
   const department=byId('booking-department-filter').value,provider=byId('booking-provider-filter').value;

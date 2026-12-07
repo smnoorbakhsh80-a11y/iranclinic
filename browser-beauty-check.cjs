@@ -21,14 +21,14 @@ const assert = require('node:assert/strict');
 
     await go('beautycalls'); await run(`Array.from(document.querySelectorAll('#beautycalls-root button')).find(b=>b.textContent==='ثبت تماس').click()`); await wait(30);
     await set('#beautycalls-root', 'بیمار', pid); await set('#beautycalls-root', 'منبع ورودی لید', 'اینستاگرام'); await set('#beautycalls-root', 'بازه پس از عمل', 'ماه ۶');
-    await set('#beautycalls-root', 'نیاز بیمار', 'چروک و خطوط'); await set('#beautycalls-root', 'نتیجه پیگیری', 'نوبت رزرو شد'); await set('#beautycalls-root', 'خدمت رزرو شده', 'بوتاکس'); await set('#beautycalls-root', 'تاریخ رزرو خدمات', await run(`jalaliText(todayISO)`));
+    await set('#beautycalls-root', 'نیاز بیمار', 'چروک و خطوط'); await set('#beautycalls-root', 'نتیجهٔ اولیه', 'نوبت رزرو شد'); await set('#beautycalls-root', 'خدمت رزرو شده', 'بوتاکس'); await set('#beautycalls-root', 'تاریخ رزرو خدمات', await run(`jalaliText(todayISO)`));
     await run(`document.querySelector('#beautycalls-root form').requestSubmit()`); await wait(40);
     assert.ok((await status('beautycalls')).includes('تماس ثبت شد'), await status('beautycalls'));
     console.log('PASS call: Instagram lead, stage from manual range, booking recorded.');
 
     await go('beautyconsult'); await run(`Array.from(document.querySelectorAll('#beautyconsult-root button')).find(b=>b.textContent==='ثبت مشاورهٔ حضوری').click()`); await wait(30);
-    await set('#beautyconsult-root', 'بیمار', pid); await set('#beautyconsult-root', 'نتیجه مشاوره', 'خرید همان روز'); await run(`document.querySelector('#beautyconsult-root form').requestSubmit()`); await wait(40);
-    assert.ok((await status('beautyconsult')).includes('ثبت شد'), await status('beautyconsult'));
+    await set('#beautyconsult-root', 'بیمار', pid); await set('#beautyconsult-root', 'خدمت پیشنهادی', 'بوتاکس'); await set('#beautyconsult-root', 'نتیجه مشاوره', 'خرید همان روز'); await run(`document.querySelector('#beautyconsult-root form').requestSubmit()`); await wait(40);
+    assert.ok(await run(`demo.state.appointments.some(a=>a.personId===${JSON.stringify(pid)}&&a.service==='beauty'&&a.requestedServices?.includes('بوتاکس'))`), 'same-day consultation sends the patient to reception');
 
     await go('beautysales'); await run(`Array.from(document.querySelectorAll('#beautysales-root button')).find(b=>b.textContent==='ثبت فروش زیبایی').click()`); await wait(30);
     await set('#beautysales-root', 'بیمار', pid);

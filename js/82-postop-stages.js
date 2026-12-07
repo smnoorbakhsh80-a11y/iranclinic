@@ -5,8 +5,36 @@ const POSTOP_STAGES = [["2w", "۲ هفته بعد عمل", "ویزیت دو هف
 const POSTOP_LABS = ["CBC", "فریتین و آهن", "ویتامین D", "ویتامین B12", "فولیک اسید", "آلبومین و پروتئین", "کلسیم و PTH", "قند ناشتا / HbA1c", "چربی خون", "TSH", "آنزیم‌های کبدی", "کراتینین"];
 // داروهای چاپی برگهٔ نسخهٔ مطب؛ دوز و تعداد را پزشک در هر مرحله می‌نویسد.
 const POSTOP_RX = ["Tab multi vitamin mineral nextyle+ lutein", "Pearl vit D 50000", "Amp nurobion", "Cap omega 3 1000 golden seas", "Tab calcitrate Eurovital"];
-// برگهٔ آزمایش: [نام، واحد، محدودهٔ مرجع (عمومی؛ با برگهٔ آزمایشگاه تطبیق داده شود)، کمینه، بیشینه]
-const POSTOP_LAB_SHEET = [["هموگلوبین (Hb)", "g/dL", "۱۲ تا ۱۶", 12, 16], ["فریتین", "ng/mL", "۱۵ تا ۱۵۰", 15, 150], ["آهن سرم", "µg/dL", "۶۰ تا ۱۷۰", 60, 170], ["ویتامین D", "ng/mL", "۳۰ تا ۱۰۰", 30, 100], ["ویتامین B12", "pg/mL", "۲۰۰ تا ۹۰۰", 200, 900], ["فولیک اسید", "ng/mL", "۳ تا ۱۷", 3, 17], ["آلبومین", "g/dL", "۳.۵ تا ۵", 3.5, 5], ["کلسیم", "mg/dL", "۸.۵ تا ۱۰.۵", 8.5, 10.5], ["PTH", "pg/mL", "۱۵ تا ۶۵", 15, 65], ["قند ناشتا (FBS)", "mg/dL", "۷۰ تا ۱۰۰", 70, 100], ["HbA1c", "%", "۴ تا ۵.۶", 4, 5.6], ["کلسترول تام", "mg/dL", "کمتر از ۲۰۰", null, 200], ["تری‌گلیسرید", "mg/dL", "کمتر از ۱۵۰", null, 150], ["TSH", "mIU/L", "۰.۴ تا ۴", 0.4, 4], ["ALT", "U/L", "کمتر از ۴۰", null, 40], ["AST", "U/L", "کمتر از ۴۰", null, 40], ["کراتینین", "mg/dL", "۰.۶ تا ۱.۳", 0.6, 1.3]];
+// برگهٔ آزمایش: [نام، واحد، محدودهٔ مرجع برگهٔ آزمایشگاه ساره، نوع ورودی اختیاری]
+// Reference intervals transcribed from the supplied Sareh report; the patient's own report takes precedence.
+const POSTOP_LAB_SHEET = [
+  ["هموگلوبین (Hb)", "g/dL", "12.1–15.1"], ["RBC", "10⁶/µL", "4.2–5.4"],
+  ["MCV", "fL", "77–96"], ["MCHC", "g/dL", "30–38"], ["RDW-CV", "", "11–14.5"],
+  ["ESR (1h)", "mm/h", "0–20"], ["CRP", "mg/L", "در برگهٔ مرجع درج نشده", "text"],
+  ["فریتین", "ng/mL", "20–110"], ["آهن سرم", "µg/dL", "39–149"],
+  ["ویتامین D", "ng/mL", "30–70 (کافی)"], ["ویتامین B12", "pg/mL", "211–911"],
+  ["فولیک اسید", "ng/mL", "در برگهٔ مرجع درج نشده"], ["آلبومین", "g/dL", "3.5–5"],
+  ["کلسیم", "mg/dL", "8.5–10.5"], ["Magnesium", "mg/dL", "1.8–2.6"], ["Zinc", "µg/dL", "77–114"],
+  ["PTH", "pg/mL", "سرم 18.5–88.0؛ پلاسما 18.4–80.1"], ["قند ناشتا (FBS)", "mg/dL", "70–115"],
+  ["HbA1c", "%", "< 5.6"], ["کلسترول تام", "mg/dL", "< 200"], ["تری‌گلیسرید", "mg/dL", "< 200"],
+  ["HDL", "mg/dL", "کم‌خطر >65؛ مرزی 45–65؛ پرخطر <45"], ["TSH", "µIU/mL", "0.4–5"],
+  ["ALT", "U/L", "< 32"], ["AST", "U/L", "< 31"], ["کراتینین", "mg/dL", "0.6–1.3"],
+];
+function labResultFields(root, saved = {}) {
+  const table = el("table", undefined, "lab-sheet"), head = table.createTHead().insertRow(), body = table.createTBody(), fields = {};
+  for (const h of ["آزمایش", "نتیجه", "واحد", "محدودهٔ مرجع"]) head.append(el("th", h));
+  for (const [name, unit, reference, kind] of POSTOP_LAB_SHEET) {
+    const row = body.insertRow(), input = el("input"), cell = el("td"), ref = el("td", reference, "lab-ref");
+    input.inputMode = kind || "decimal"; input.maxLength = 40; input.value = saved[name] ?? "";
+    input.setAttribute("aria-label", `نتیجهٔ ${name}`); ref.dir = "auto";
+    const mark = () => row.classList.toggle("has-value", Boolean(input.value.trim()));
+    input.addEventListener("input", mark); mark(); fields[name] = input; cell.append(input);
+    row.append(el("td", name, "lab-name"), cell, el("td", unit, "lab-unit"), ref);
+  }
+  const wrap = el("div", undefined, "lab-sheet-wrap"); wrap.append(table);
+  root.append(el("small", "مرجع: برگهٔ آزمایشگاه ساره. برای تفسیر، بازهٔ مرجع خود بیمار ملاک است.", "muted"), wrap);
+  return () => ({ ...saved, ...Object.fromEntries(Object.entries(fields).map(([name, input]) => [name, faToEn(input.value).trim()])) });
+}
 // قاعدهٔ آزمایش هر مرحله (مدیر ۱۴۰۵/۰۹/۱۱): ۲ هفته بر اساس آزمایش قبل عمل؛ ۳ و ۹ ماه آزمایش تازه الزامی؛ ۱.۵ و ۶ ماه اختیاری.
 const LAB_RULE = { "2w": "preop", "6w": "optional", "3m": "required", "6m": "optional", "9m": "required", "12m": "optional" };
 const POSTOP_UNITS = [["reception", "پذیرش"], ["nutrition", "تغذیه"], ["support", "پشتیبانی"]];
@@ -37,18 +65,17 @@ function postopStageForm(c, key, redraw) {
   if (rule === "preop") { labs.append(el("p", "مکمل‌های این مرحله بر اساس آزمایش قبل عمل نوشته می‌شود.", "data-message")); labs.append(preDocs.length ? docLinks(preDocs) : el("p", "آزمایش قبل عملی در پرونده بارگذاری نشده است.", "muted")); }
   if (rule === "required") labs.append(el("p", `در این مرحله آزمایش تازه لازم است: پشتیبان بارگذاری کند یا بیمار از سایت بفرستد؛ نسخهٔ مکمل بر اساس همین آزمایش نوشته می‌شود.${postDocs.length ? ` (${faDigits(postDocs.length)} آزمایش از سایت رسیده)` : ""}`, `data-message${postDocs.length || st.files.length ? "" : " warning"}`), docLinks(postDocs));
   if (rule === "optional") labs.append(el("p", "آزمایش در این مرحله الزامی نیست؛ اگر انجام شده، نتیجه‌ها را وارد کنید.", "muted"));
-  const sheet = el("table", undefined, "lab-sheet"), sh = el("thead"), shr = el("tr"), sb = el("tbody"); for (const h of ["آزمایش", "نتیجه", "واحد", "محدودهٔ مرجع", "وضعیت"]) shr.append(el("th", h)); sh.append(shr); sheet.append(sh, sb);
-  st.labResults ||= {}; const resIn = {};
-  for (const [name, unit, ref, lo, hi] of POSTOP_LAB_SHEET) { const tr = el("tr"), i = el("input"), flag = el("td", "", "lab-flag"); i.inputMode = "decimal"; i.maxLength = 12; i.value = st.labResults[name] || ""; i.setAttribute("aria-label", `نتیجهٔ ${name}`);
-    const mark = () => { const v = Number(faToEn(i.value)); flag.textContent = !i.value ? "" : !Number.isFinite(v) ? "" : (lo != null && v < lo) ? "پایین" : (hi != null && v > hi) ? "بالا" : "طبیعی"; flag.className = `lab-flag ${flag.textContent === "طبیعی" ? "ok" : flag.textContent ? "bad" : ""}`; tr.classList.toggle("has-value", !!i.value); };
-    i.addEventListener("input", mark); mark(); resIn[name] = i; const vtd = el("td"); vtd.append(i); tr.append(el("td", name, "lab-name"), vtd, el("td", unit, "lab-unit"), el("td", ref, "lab-ref"), flag); sb.append(tr); }
+  const expected = el("textarea"); expected.rows = 2; expected.maxLength = 500; expected.setAttribute("aria-label", "مدارک مورد انتظار این مرحله");
+  expected.value = st.expectedDocuments || "";
+  expected.placeholder = "مثلاً برگهٔ آزمایش، نسخه یا گزارش ویزیت";
+  labs.append(labelled("مدارک مورد انتظار این مرحله", expected, true));
+  const readLabs = labResultFields(labs, st.labResults);
   const labNote = el("textarea"); labNote.maxLength = 1000; labNote.rows = 2; labNote.value = st.labNote; labNote.setAttribute("aria-label", "توضیح آزمایش");
   const files = el("div", undefined, "postop-files"), drawFiles = () => { files.replaceChildren(...st.files.map(f => action(f.name, () => window.open(`/api/files/get?id=${encodeURIComponent(f.id)}`, "_blank", "noopener"), "text-button"))); };
   const up = el("input"); up.type = "file"; up.accept = ".pdf,image/*"; up.setAttribute("aria-label", "بارگذاری برگهٔ آزمایش"); up.className = "preop-upload";
   up.addEventListener("change", async () => { const f = up.files[0]; if (!f) return; try { const id = await uploadPatientFile(f); st.files.push({ id, name: f.name.slice(0, 120), at: new Date().toISOString() }); drawFiles(); say("برگهٔ آزمایش بارگذاری شد؛ برای ماندن در پرونده «ثبت مرحله» را بزنید."); } catch (e) { say(e.message, true); } });
   const upl = el("label", undefined, "text-button preop-upload-label"); upl.append(document.createTextNode("بارگذاری برگهٔ آزمایش"), up); drawFiles();
-  const sw = el("div", undefined, "lab-sheet-wrap"); sw.append(sheet); labs.append(sw, labelled("توضیح آزمایش", labNote, true), upl, files);
-  const lg = { querySelectorAll: () => Object.entries(resIn).filter(([, i]) => i.value.trim()).map(([n]) => ({ value: n })) };
+  labs.append(labelled("توضیح آزمایش", labNote, true), upl, files);
   // وزن همین ویزیت (برای نمودار روند کاهش وزن)
   const wv = el("input"); wv.inputMode = "decimal"; wv.placeholder = "کیلو"; wv.value = (c.weights || []).find(x => x.stage === key)?.weight || ""; wv.setAttribute("aria-label", `وزن در ویزیت ${label}`); labs.append(labelled(`وزن در ویزیت ${label}`, wv));
   // ۲. نسخه
@@ -76,7 +103,9 @@ function postopStageForm(c, key, redraw) {
     if ((LAB_RULE[key] || "") === "required" && st.rx.some(r => r.dose || r.count) && !Object.values(resIn).some(i => i.value.trim()) && !st.files.length && !postDocs.length) throw new Error("در این مرحله پیش از نوشتن نسخهٔ مکمل، آزمایش تازه را بارگذاری یا نتیجه‌ها را وارد کنید.");
     const by = typeof staffName === "function" ? staffName(internal.me) : "", at = new Date().toISOString(), text = opinion.value.trim();
     const prev = c.postopStages?.[key];
-    (c.postopStages ||= {})[key] = { ...st, labs: [...lg.querySelectorAll()].map(i => i.value), labResults: Object.fromEntries(Object.entries(resIn).map(([n, i]) => [n, faToEn(i.value).trim()]).filter(([, v]) => v)), labNote: labNote.value.trim(), rx: st.rx.filter(r => r.name.trim()).map(r => ({ name: r.name.trim(), dose: r.dose.trim(), count: r.count.trim() })), opinion: text, mentions: prev?.mentions || st.mentions || [], by, at };
+    const labResults = Object.fromEntries(Object.entries(readLabs()).filter(([, v]) => v));
+    const legacyLabs = (st.labs || []).filter(name => !POSTOP_LAB_SHEET.some(([key]) => key === name));
+    (c.postopStages ||= {})[key] = { ...st, labs: [...new Set([...legacyLabs, ...Object.keys(labResults)])], labResults, labNote: labNote.value.trim(), expectedDocuments: expected.value.trim(), rx: st.rx.filter(r => r.name.trim()).map(r => ({ name: r.name.trim(), dose: r.dose.trim(), count: r.count.trim() })), opinion: text, mentions: prev?.mentions || st.mentions || [], by, at };
     if (text && text !== prev?.opinion) (c.surgeonNotes ||= []).push({ at, by, stage: label, text, result: "" });
     { const W = Number(faToEn(wv.value || "").replace(/[^\d.]/g, "")); if (W) { if (!(W > 35 && W < 350)) throw new Error("وزن معتبر نیست."); c.weights = (c.weights || []).filter(x => x.stage !== key); c.weights.push({ stage: key, date: todayISO, weight: W, by }); } }
     c.history?.push({ at, text: `ویزیت بعد عمل ${label} ثبت شد${by ? ` · ${by}` : ""}` });

@@ -114,12 +114,14 @@ test("FN-09/12: sale needs stock unless negative allowed; average vs FIFO cost o
   assert.ok(f.stock("p-multi", "wh-clinic") < 0); assert.ok(balanced(f));
 });
 
-test("FN-10: warehouse transfer refuses same warehouse and serial items without serials", () => {
+test("FN-10: merged warehouses share stock; serial transfer to a separate warehouse still requires serials", () => {
   const { f } = setup();
-  assert.throws(() => f.saveWhTransfer({ date: DAY, from: "wh-or", to: "wh-or", lines: [{ productId: "p-ligasure", qty: 1 }] }), /یکسان/);
-  assert.throws(() => f.saveWhTransfer({ date: DAY, from: "wh-or", to: "wh-hospital", lines: [{ productId: "p-ligasure", qty: 1 }] }), /سریال/);
-  f.saveWhTransfer({ date: DAY, from: "wh-or", to: "wh-hospital", lines: [{ productId: "p-ligasure", qty: 1, serials: ["SN-1"] }] });
-  assert.equal(f.stock("p-ligasure", "wh-hospital"), 1); assert.equal(f.stock("p-ligasure", "wh-or"), 9);
+  assert.throws(() => f.saveWhTransfer({ date: DAY, from: "wh-or", to: "wh-hospital", lines: [{ productId: "p-ligasure", qty: 1 }] }), /یکسان/);
+  assert.throws(() => f.saveWhTransfer({ date: DAY, from: "wh-or", to: "wh-central", lines: [{ productId: "p-ligasure", qty: 1 }] }), /سریال/);
+  f.saveWhTransfer({ date: DAY, from: "wh-or", to: "wh-central", lines: [{ productId: "p-ligasure", qty: 1, serials: ["SN-1"] }] });
+  assert.equal(f.stock("p-ligasure", "wh-central"), 1);
+  assert.equal(f.stock("p-ligasure", "wh-hospital"), 9);
+  assert.equal(f.stock("p-ligasure", "wh-or"), 9);
 });
 
 test("FN-11: stock count difference = physical − system; adjustment voucher", () => {
@@ -235,4 +237,31 @@ test("F5 exchange: received dollars and delivered coins move from the exchange t
   f.exchangeReceive(usd.id); assert.equal(f.balance("010202", `exchange:${x.id}`), 0); assert.equal(f.balance("010202", "box:box-fx"), 50_000_000);
   const coin = f.exchangeOp({ kind: "coin", exchangeId: x.id, date: DAY, coinType: f.coinTypes[0], qty: 2, unitPrice: 20_000_000 });
   f.exchangeReceive(coin.id, 1); assert.equal(f.balance("010110", "box:gold"), 20_000_000); assert.equal(f.balance("010110", `exchange:${x.id}`), 20_000_000); assert.ok(balanced(f));
+});
+
+test("purchase creates a supplier, fractional ampoule item and perpetual net inventory entry without purchase VAT", () => {
+  const {d,f}=setup(), supplier=f.saveParty({name:"فروشنده آزمایشی فاکتور",type:"company"});
+  const item=f.saveProduct({name:"داروی سی سی آزمایشی",unit:"سی‌سی",group:"داروی آمپول",warehouseId:"wh-central"});
+  const lines=[{productId:item.id,qty:2.5,price:20000,warehouseId:"wh-ampoule"}];
+  assert.throws(()=>f.saveFactor({type:"purchase",date:DAY,partyId:P(d),lines}), /فروشنده/);
+  assert.ok(f.productsAt("wh-central").some(q=>q.id===item.id));
+  const b=f.saveFactor({type:"purchase",date:DAY,partyId:supplier.id,discount:10000,lines});
+  assert.equal(b.tax,0); assert.equal(b.total,40000);
+  assert.equal(f.lastPurchasePrice(item.id),20000);
+  assert.equal(f.stock(item.id,"wh-central"),2.5);
+  assert.equal(f.balance("010501",`product:${item.id}`),40000);
+  const issue=f.saveIssue({date:DAY,warehouseId:"wh-central",costCenter:"ampoule",lines:[{productId:item.id,qty:0.5}]});
+  assert.equal(issue.total,8000); assert.equal(f.balance("010501",`product:${item.id}`),32000);
+});
+
+test("supplier invoice spends a posted patient cheque at its face value just once", () => {
+  const {d,f}=setup();
+  const r=f.saveReceipt({direction:"in",date:DAY,partyId:P(d),payments:[{method:"cheque",chequeNo:"10099",chequeBank:"سامان",amount:100000,dueDate:DAY}]});
+  const ch=f.data.cheques.find(x=>x.id===r.cheques[0]);
+  const input={type:"purchase",date:DAY,partyId:"supplier-1",lines:[{productId:"p-protein",qty:1,price:100000,warehouseId:"wh-central"}],payments:[{method:"existingCheque",chequeId:ch.id,amount:100000}]};
+  const f1=f.saveFactor(input);
+  assert.equal(ch.status,"spent"); assert.equal(f1.remaining,0); assert.equal(f.balance("010401",`cheque:${ch.id}`),0);
+  const before=f.stock("p-protein","wh-central");
+  assert.throws(()=>f.saveFactor(input),/چک دریافتی آزاد/);
+  assert.equal(f.stock("p-protein","wh-central"),before); assert.ok(balanced(f));
 });

@@ -542,3 +542,25 @@ test("reception invoice: card-to-card counts as paid and needs a destination acc
   const v = d.computeInvoice({ amount: 10_000_000, cash: 3_000_000, cardToCard: 2_000_000, cardToCardAccount: "سامان – حساب کلینیک" });
   assert.equal(v.paid, 5_000_000); assert.equal(v.remaining, 5_000_000);
 });
+
+test('beauty walk-in reuses an existing booking and a reception amendment does not duplicate its invoice', () => {
+  const d = create(() => new Date('2026-11-11T21:15:00Z'));
+  const booking = { personId: d.people[0].id, service: 'beauty', department: 'زیبایی', recordedBy: 'پذیرش آزمایشی' };
+  const ap = d.registerWalkIn(booking);
+  assert.equal(ap.date, '2026-11-12');
+  assert.equal(ap.status, 'arrived');
+  assert.equal(d.registerWalkIn(booking).id, ap.id);
+  d.receptionCatalog.services['زیبایی'].push({ name: 'خدمت آزمایشی دوم', code: 'QA' });
+  const primary = d.receptionCatalog.services['زیبایی'][0].name;
+  const r = d.admit(ap.id, 'اولین مراجعه', 'ثبت نشده', 'ثبت نشده', {
+    department: 'زیبایی', service: primary, services: [primary, 'خدمت آزمایشی دوم'],
+    invoice: { amount: 10000, cash: 10000, paymentMethod: 'نقدی' },
+  });
+  assert.equal(r.profile.services.length, 2);
+  assert.throws(() => d.editBeautyReception(r.id, { service: primary, services: ['خدمت نامعتبر'] }));
+  d.editBeautyReception(r.id, { service: primary, services: [] });
+  assert.equal(r.profile.services.length, 1);
+  assert.equal(d.state.receptions.length, 1);
+  assert.equal(r.invoice.paymentMethod, 'نقدی');
+  assert.equal(r.invoice.paid, 10000);
+});

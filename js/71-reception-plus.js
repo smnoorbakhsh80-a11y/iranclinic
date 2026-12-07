@@ -2,8 +2,8 @@
 // پذیرش (درخواست مدیر ۱۴۰۵/۰۹/۰۸): تاریخ تولد، نشانی، دارو و سابقهٔ جراحی اگر خالی بود قابل نوشتن؛ معرف از بیماران خودمان (جست‌وجو) یا دستی؛
 // علت مراجعه چهار گزینه و خودکار از نوع نوبت؛ مرحلهٔ مراجعه از سابقهٔ پرونده؛ بیمهٔ پایه و تکمیلی «دارد / ندارد» و نوع بیمه؛
 // تخفیفات و جشنواره و برچسب حذف.
-const RECEPTION_REASONS = ["مشاوره جراحی", "آمپول", "درمانی", "ویزیت بعد عمل"];
-const reasonForAppointment = a => !a ? "مشاوره جراحی" : a.category === "ampoule" || a.service === "ampoule" ? "آمپول" : a.category === "therapeutic" ? "درمانی" : ["postop", "supportvisit"].includes(a.category) ? "ویزیت بعد عمل" : "مشاوره جراحی";
+const RECEPTION_REASONS = ["مشاوره جراحی", "آمپول", "درمانی", "ویزیت بعد عمل", "زیبایی"];
+const reasonForAppointment = a => !a ? "مشاوره جراحی" : a.service === "beauty" ? "زیبایی" : a.category === "ampoule" || a.service === "ampoule" ? "آمپول" : a.category === "therapeutic" ? "درمانی" : ["postop", "supportvisit"].includes(a.category) ? "ویزیت بعد عمل" : "مشاوره جراحی";
 {
   const hideField = id => { const l = rf(id)?.closest("label, .bt-field"); if (l) l.hidden = true; };
   hideField("discount"); hideField("tag");

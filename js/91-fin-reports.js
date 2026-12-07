@@ -4,7 +4,7 @@
 // پذیرش‌های تاریخی CRM و واریزی‌های شیت سند پنل ندارند و منبعشان جدا نوشته می‌شود. چیزی ثبت یا تغییر نمی‌شود.
 // [کلید، عنوان، گروه]؛ گروه‌ها در یک ردیف عنوان‌دار کنار هم می‌آیند.
 const FR_GROUPS = { ops: "گزارش‌های عملیاتی", acc: "حساب‌ها و خزانه", audit: "کنترل و حسابرسی" };
-const FR_KINDS = [["reception", "پذیرش‌ها و دریافت‌ها", "ops"], ["surgery", "عمل‌ها: مصرف و مالی", "ops"], ["usage", "مصرف کالا", "ops"], ["cost", "بهای هر پرونده و هزینهٔ جاری", "ops"], ["parties", "بدهکاران و بستانکاران", "acc"], ["overdue", "اقساط معوق", "acc"]];
+const FR_KINDS = [["reception", "پذیرش‌ها و دریافت‌ها", "ops"], ["surgery", "عمل‌ها: مصرف و مالی", "ops"], ["usage", "مصرف کالا", "ops"], ["cost", "بهای هر پرونده و هزینهٔ جاری", "ops"], ["parties", "گردش طرف حساب‌ها", "acc"], ["ledger", "مرور حساب", "acc"], ["overdue", "اقساط معوق", "acc"]];
 const FR_ROOM_KINDS = ["surgery", "overdue"]; // اتاق قوتی (نقش room-fin)
 const FR_SERVICE = { surgery: "جراحی", ampoule: "آمپول", beauty: "زیبایی", clinic: "کلینیک" };
 const FR_MOVE_KIND = { "or-use": "مصرف عمل", "ampoule-dose": "تزریق آمپول", "factor-sale": "فروش به بیمار", "factor-preturn": "برگشت از خرید", "wh-transfer": "حوالهٔ بین انبار", count: "کسری انبارگردانی", manual: "خروج دستی", "or-record": "ثبت اتاق عمل (بدون سند انبار)" };
@@ -179,11 +179,12 @@ function renderFrCost(root, s, bar) {
 function frPartyRows(s) {
   const m = new Map(), unmatched = new Map();
   for (const j of fin.journal()) {
-    if (j.voucher.status === "void" || (s.to && j.voucher.date > s.to) || !j.tafsili) continue;
+    if ((s.to && j.voucher.date > s.to) || !j.tafsili) continue;
     if (j.tafsili.startsWith("unmatched:")) { const u = unmatched.get(j.tafsili) || { name: j.tafsili.slice(10) || "بی‌نام", amount: 0, n: 0 }; u.amount += (j.debit || 0) - (j.credit || 0); u.n++; unmatched.set(j.tafsili, u); continue; }
     if (!j.tafsili.startsWith("party:")) continue;
     const x = m.get(j.tafsili) || { t: j.tafsili, id: j.tafsili.slice(6), dr: 0, cr: 0, last: "", moved: false }; x.dr += j.debit || 0; x.cr += j.credit || 0; if (j.voucher.date > x.last) x.last = j.voucher.date; if (inRange(j.voucher.date, s)) x.moved = true; m.set(j.tafsili, x);
   }
+  for (const p of [...fin.parties, ...demo.people.map(p => ({id:p.id,type:"patient"}))]) if (!m.has(`party:${p.id}`)) m.set(`party:${p.id}`, { t:`party:${p.id}`, id:p.id, dr:0, cr:0, last:"", moved:false });
   const rows = [...m.values()].map(x => { let p = null; try { p = fin.party(x.id); } catch {} const type = p?.type || "person"; return { ...x, name: p?.name || "ثبت نشده", type, typeName: fin.partyTypes[type]?.[0] || type, balance: x.dr - x.cr }; });
   return { rows: rows.sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance)), unmatched: [...unmatched.values()] };
 }
@@ -191,7 +192,9 @@ function renderFrParties(root, s, bar) {
   const { rows: all, unmatched } = frPartyRows(s), types = [...new Set(all.map(r => r.type))];
   bar.append(selectFilter("نوع طرف حساب", [["", "همه"], ...types.map(t => [t, `${fin.partyTypes[t]?.[0] || t} (${faDigits(all.filter(r => r.type === t).length)})`])], s.ptype || "", v => { s.ptype = v; s.open = null; rerenderFin(); }),
     selectFilter("مانده", [["open", "فقط دارای مانده"], ["debtor", "بدهکاران"], ["creditor", "بستانکاران"], ["all", "همه"]], s.pstate || "open", v => { s.pstate = v; rerenderFin(); }));
-  const st = s.pstate || "open", rows = all.filter(r => (!s.ptype || r.type === s.ptype) && (st === "all" || (st === "open" ? r.balance !== 0 : st === "debtor" ? r.balance > 0 : r.balance < 0)));
+  const text = textInput(s.partyQuery || "", 75); text.type = "search"; text.addEventListener("change", () => { s.partyQuery = text.value; rerenderFin(); }); bar.append(labelled("نام طرف حساب یا شرح", text));
+  const q = finSearchKey(s.partyQuery), matching = q ? new Set(fin.journal().filter(j => inRange(j.voucher.date, s) && finSearchKey(`${j.desc || ""} ${j.voucher.desc || ""}`).includes(q)).map(j => j.tafsili)) : null;
+  const st = s.pstate || "open", rows = all.filter(r => (!q || finSearchKey(r.name).includes(q) || matching.has(r.t)) && (!s.ptype || r.type === s.ptype) && (st === "all" || (st === "open" ? r.balance !== 0 : st === "debtor" ? r.balance > 0 : r.balance < 0)));
   const head = ["طرف حساب", "نوع", "گردش بدهکار", "گردش بستانکار", "مانده", "وضعیت", "آخرین گردش"];
   const label = b => b > 0 ? "بدهکار (طلب کلینیک)" : b < 0 ? "بستانکار (بدهی کلینیک)" : "تسویه";
   bar.append(action("خروجی اکسل", () => finDownload("بدهکاران-بستانکاران", [{ name: "طرف حساب‌ها", headers: head, rows: rows.map(r => [r.name, r.typeName, r.dr, r.cr, r.balance, label(r.balance), sheetDate(r.last)]) }])));
@@ -200,9 +203,9 @@ function renderFrParties(root, s, bar) {
   root.append(el("p", "مانده تا پایان بازه است (از ابتدای دفتر). روی هر ردیف بزنید تا ریز گردش همان طرف حساب باز شود.", "muted"));
   const body = frTable(root, "", head, rows.map(r => ({ r, cells: [r.type === "patient" ? frWho(r.id) : r.name, r.typeName, frMoney(r.dr), frMoney(r.cr), frMoney(Math.abs(r.balance)), label(r.balance), jalaliText(r.last)] })), "طرف حسابی با این فیلتر نیست.", row => { s.open = s.open === row.r.t ? null : row.r.t; rerenderFin(); });
   if (s.open) { const i = rows.findIndex(r => r.t === s.open); if (i >= 0) { body.children[i].setAttribute("aria-expanded", "true"); let run = 0;
-    const lines = fin.journal().filter(j => j.tafsili === s.open && j.voucher.status !== "void" && (!s.to || j.voucher.date <= s.to)).sort((a, b) => a.voucher.date.localeCompare(b.voucher.date) || a.voucher.fixedNo - b.voucher.fixedNo);
+    const lines = fin.journal().filter(j => j.tafsili === s.open && (!s.to || j.voucher.date <= s.to)).sort((a, b) => a.voucher.date.localeCompare(b.voucher.date) || a.voucher.fixedNo - b.voucher.fixedNo);
     const tr = el("tr", undefined, "fr-drill"), td = el("td"); td.colSpan = head.length; tr.append(td); body.children[i].after(tr);
-    frTable(td, `ریز گردش ${rows[i].name}`, ["تاریخ", "سند", "شرح", "حساب", "بدهکار", "بستانکار", "مانده"], lines.map(j => { run += (j.debit || 0) - (j.credit || 0); return { cells: [jalaliText(j.voucher.date), faDigits(j.voucher.fixedNo), j.desc || j.voucher.desc, fin.accounts.find(a => a.code === j.moein)?.name || j.moein, frMoney(j.debit || 0), frMoney(j.credit || 0), frMoney(run)] }; }), "گردشی نیست."); } }
+    frTable(td, `ریز گردش ${rows[i].name}`, ["تاریخ", "سند", "شرح", "حساب", "بدهکار", "بستانکار", "مانده"], lines.flatMap(j => { run += (j.debit || 0) - (j.credit || 0); if (!inRange(j.voucher.date, s) || (q && !finSearchKey(rows[i].name).includes(q) && !finSearchKey(`${j.desc || ""} ${j.voucher.desc || ""}`).includes(q))) return []; return [{ cells: [jalaliText(j.voucher.date), faDigits(j.voucher.fixedNo), j.desc || j.voucher.desc, fin.accounts.find(a => a.code === j.moein)?.name || j.moein, frMoney(j.debit || 0), frMoney(j.credit || 0), frMoney(run)] }]; }), "گردشی نیست."); } }
   if (unmatched.length) frTable(root, "واریزی به حساب ناشناخته (بحرانی)", ["عنوان حساب در ثبت", "تعداد ردیف", "مبلغ"], unmatched.map(u => ({ cells: [u.name, faDigits(u.n), frMoney(u.amount)] })), "");
 }
 
@@ -228,8 +231,14 @@ function renderFrOverdue(root, s, bar) {
   if (un.length) frTable(root, "برنامهٔ قسطی بدون سررسید (کنترل)", ["بیمار", "بودجهٔ اولیه", "تعداد قسط", "مبلغ هر قسط"], un.map(c => ({ cells: [frWho(c.personId, c.id), frMoney(frNum(c.room["بودجهٔ اولیه"])), faDigits(c.room["تعداد قسط"] || "—"), frMoney(frNum(c.room["مبلغ هر قسط"]))] })), "");
 }
 
+function renderFrLedger(root, s, bar) {
+  bar.append(action("باز کردن مرور حساب‌ها و اسناد", () => {
+    Object.assign(finS("fin-review",{tab:"trial",level:"4"}), { tab:"trial", preset:s.preset, from:s.from, to:s.to });
+    navigateToView("fin-review");
+  }));
+}
 // برگه‌ها گسترش‌پذیرند: فایل‌های بعدی (کنترل اسناد، تطبیق، خزانه…) به FR_KINDS و FR_RENDER اضافه می‌کنند.
-const FR_RENDER = { reception: renderFrReception, surgery: renderFrSurgery, usage: renderFrUsage, cost: renderFrCost, parties: renderFrParties, overdue: renderFrOverdue };
+const FR_RENDER = { reception: renderFrReception, surgery: renderFrSurgery, usage: renderFrUsage, cost: renderFrCost, parties: renderFrParties, ledger: renderFrLedger, overdue: renderFrOverdue };
 function renderFinReports(root) {
   const s = finS("fin-reports", { kind: "reception", preset: "all", from: "", to: "" }), allowed = frAllowed();
   if (!allowed.some(([k]) => k === s.kind)) s.kind = allowed[0][0];

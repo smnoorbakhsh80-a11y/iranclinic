@@ -11,7 +11,7 @@ const upCanUse = () => typeof finCanUse === "function" ? finCanUse() : false;
 const toBase64 = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(Error("فایل خوانده نشد.")); r.readAsDataURL(file); });
 async function finUpload(kind, file, meta = {}) {
   if (!file) throw Error("فایل را انتخاب کنید.");
-  if (!/\.(xlsx|csv)$/i.test(file.name)) throw Error("فقط فایل xlsx یا csv.");
+  if (!(kind === "bank" ? /\.(xlsx|csv|pdf)$/i : /\.(xlsx|csv)$/i).test(file.name)) throw Error("فرمت فایل پشتیبانی نمی‌شود.");
   const r = await fetch(`/api/finance/upload?kind=${kind}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, fileName: file.name, contentBase64: await toBase64(file), meta }) });
   const body = await r.json().catch(() => ({})); if (!r.ok) throw Error(body.error || "بارگذاری انجام نشد."); return body;
 }
@@ -19,14 +19,14 @@ async function finUploads(kind) { const r = await fetch(`/api/finance/uploads?ki
 const upIso = d => /^\d{4}-\d\d-\d\d$/.test(d) ? d : (typeof parseSheetDate === "function" ? parseSheetDate(d) : "") || "";
 function uploadBox(title, hint, kind, metaFn, after) {
   const box = el("div", undefined, "panel list-filters fin-upload"), file = el("input"), status = el("p", "", "data-message");
-  file.type = "file"; file.accept = ".xlsx,.csv"; file.setAttribute("aria-label", title);
+  file.type = "file"; file.accept = kind === "bank" ? ".xlsx,.csv,.pdf" : ".xlsx,.csv"; file.setAttribute("aria-label", title);
   const go = action(title, async () => { status.classList.remove("warning"); status.textContent = "در حال خواندن…"; try { const res = await finUpload(kind, file.files[0], metaFn ? metaFn() : {}); status.textContent = `${faDigits(res.rows)} ردیف خوانده شد.`; await finUploads(kind); after?.(res); } catch (e) { status.textContent = e.message; status.classList.add("warning"); } }, "refresh-button");
   box.append(el("small", hint, "muted"), file, go, status); return box;
 }
 
 // ── مغایرت‌گیری بانک ──────────────────────────────────────────
 function bankReconcile(bankId, statement) {
-  const lines = fin.journal().filter(j => j.voucher.status !== "void" && j.moein === "010201" && j.tafsili === `bank:${bankId}`).map(j => ({ date: j.voucher.date, in: j.debit || 0, out: j.credit || 0, desc: j.desc || j.voucher.desc, no: j.voucher.fixedNo, used: false }));
+  const lines = fin.journal().filter(j => j.moein === "010201" && j.tafsili === `bank:${bankId}`).map(j => ({ date: j.voucher.date, in: j.debit || 0, out: j.credit || 0, desc: j.desc || j.voucher.desc, no: j.voucher.fixedNo, used: false }));
   const rows = statement.map(s => ({ ...s, iso: upIso(s.date) })).filter(s => s.iso).sort((a, b) => a.iso.localeCompare(b.iso));
   if (!rows.length) return null;
   const from = rows[0].iso, to = rows.at(-1).iso, inRange = d => d >= from && d <= to, days = (a, b) => Math.abs((Date.parse(a) - Date.parse(b)) / 864e5);
@@ -37,16 +37,16 @@ function bankReconcile(bankId, statement) {
     if (hit) { hit.used = true; matched.push([s, hit]); } else bankOnly.push(s);
   }
   const panelOnly = ledger.filter(l => !l.used), sum = (a, k) => a.reduce((t, x) => t + (x[k] || 0), 0);
-  const ledgerBalance = fin.balance("010201", `bank:${bankId}`), lastBal = [...rows].reverse().find(r => r.balance != null && r.balance !== 0)?.balance ?? null;
+  const ledgerBalance = lines.filter(l => l.date <= to).reduce((n, l) => n + l.in - l.out, 0), lastBal = [...rows].reverse().find(r => r.balance != null)?.balance ?? null;
   return { from, to, matched, bankOnly, panelOnly, bankIn: sum(rows, "in"), bankOut: sum(rows, "out"), panelIn: sum(ledger, "in"), panelOut: sum(ledger, "out"), lastBal, ledgerBalance };
 }
 function renderBankRec(root) {
   root.replaceChildren(); if (!upCanUse()) { root.append(el("p", "فقط مدیر، دکتر و واحد مالی.", "data-message warning")); return; }
   const s = finUp.state, banks = fin.banks.filter(b => b.active !== false);
-  const pick = el("select"); options(pick, [{ id: "", name: "حساب بانکی را انتخاب کنید" }, ...banks.map(b => ({ id: b.id, name: b.name }))], s.bankId);
+  const pick = el("select"); options(pick, [{ id: "", name: "حساب بانکی را انتخاب کنید" }, ...banks.map(b => ({ id: b.id, name: bankLabel(b) }))], s.bankId);
   pick.addEventListener("change", () => { s.bankId = pick.value; renderBankRec(root); });
   const bar = el("div", undefined, "panel list-filters"); bar.append(labelled("حساب بانکی", pick)); root.append(bar);
-  if (!s.bankId) { root.append(el("p", "حساب را انتخاب کنید، بعد صورتحساب همان حساب را از اینترنت‌بانک (xlsx یا csv) بارگذاری کنید.", "data-message")); return; }
+  if (!s.bankId) { root.append(el("p", "حساب را انتخاب کنید، بعد صورتحساب همان حساب را از اینترنت‌بانک (XLSX، CSV یا PDF متنی) بارگذاری کنید.", "data-message")); return; }
   root.append(uploadBox("بارگذاری صورتحساب و تطبیق", "ستون‌های تاریخ، واریز/برداشت (یا بدهکار/بستانکار)، شرح و مانده خودکار پیدا می‌شوند.", "bank", () => ({ bankId: s.bankId, key: s.bankId }), () => renderBankRec(root)));
   const up = finUp.bank.filter(u => u.meta?.bankId === s.bankId).at(-1);
   if (!up) { root.append(el("p", "برای این حساب هنوز صورتحسابی بارگذاری نشده.", "data-message")); return; }
@@ -103,16 +103,20 @@ function renderFinPayroll(root) {
 }
 
 // ── تنخواه از شیت ──────────────────────────────────────────────
-function importPetty(rows) {
+function importPetty(rows, { multiplier = 1, chargeFrom = "" } = {}) {
   const rep = { costs: 0, charges: 0, skipped: 0, approved: 0 };
   const acc = name => fin.accounts.find(a => a.code.startsWith("06") && a.name === name), rules = [[/پذیرایی|ناهار|میوه|شیرینی|غذا/, "پذیرایی"], [/پیک|اسنپ|ایاب|تاکسی/, "ایاب و ذهاب و پیک"], [/تحریر|کاغذ/, "لوازم تحریر"], [/نظافت|بهداشتی/, "کالای بهداشتی و نظافتی"], [/تعمیر/, "تعمیرات و نگهداری"], [/قبض|قبوض/, "قبوض"], [/اینترنت|شبکه/, "اینترنت و شبکه"], [/خرید|ملزومات|مصرفی/, "ملزومات مصرفی"]];
   const center = t => /زیبایی/.test(t) ? "beauty" : /جراحی|اتاق عمل/.test(t) ? "surgery" : /مارکت|تبلیغ/.test(t) ? "marketing" : "clinic";
   for (const r of rows) {
     const date = upIso(r.date), key = [r.box, r.date, r.amount, r.charge, r.desc, r.invoice].join("|");
-    if (!date || finUp.pettyImported.has(key)) { rep.skipped++; continue; }
+    if (!date || finUp.pettyImported.has(key) || fin.data.costs.some(c => c.pettySource === key) || fin.data.vouchers.some(v => v.source?.kind === "petty-charge" && v.source.id === key)) { rep.skipped++; continue; }
     try {
-      if (r.charge > 0 || /شارژ/.test(r.rowKind)) { const amt = Math.round(r.charge || r.amount); fin.post({ date, desc: `شارژ ${r.tab} · ${r.desc}`, source: { kind: "petty-charge", id: key }, lines: [{ moein: "010102", tafsili: `box:${r.box}`, debit: amt }, { moein: "010101", tafsili: "box:box-cash", credit: amt }] }); rep.charges++; }
-      else if (r.amount > 0) { const text = `${r.costType} ${r.desc}`, rule = rules.find(([re]) => re.test(text)), a = acc(rule ? rule[1] : "متفرقه") || acc("متفرقه"); const c = fin.saveCost({ kind: "cost", date, costCenter: center(`${r.center} ${r.tab}`), moein: a.code, payments: [{ method: "cash", boxId: r.box, amount: Math.round(r.amount) }], desc: [r.desc, r.party, r.invoice && `فاکتور ${r.invoice}`].filter(Boolean).join(" · ") }); c.pettySource = key; if (/تأیید|تایید/.test(r.status) && !/عدم/.test(r.status)) { fin.reviewPetty(c.id, true, "تأییدشده در شیت تنخواه"); rep.approved++; } rep.costs++; }
+      if (r.charge > 0 || /شارژ/.test(r.rowKind)) {
+        const amt = Math.round((r.charge || r.amount) * multiplier);
+        if (!chargeFrom || !amt) { rep.skipped++; continue; }
+        fin.post({ date, desc: `شارژ ${r.tab} · ${r.desc}`, source: { kind: "petty-charge", id: key }, lines: [{ moein: "010102", tafsili: `box:${r.box}`, debit: amt }, { moein: chargeFrom.startsWith("bank:") ? "010201" : "010101", tafsili: chargeFrom, credit: amt }] }); rep.charges++;
+      }
+      else if (r.amount > 0) { const text = `${r.costType} ${r.desc}`, rule = rules.find(([re]) => re.test(text)), a = acc(rule ? rule[1] : "متفرقه") || acc("متفرقه"); const c = fin.saveCost({ kind: "cost", date, costCenter: center(`${r.center} ${r.box === "petty-beauty" ? "زیبایی" : r.tab}`), moein: a.code, payments: [{ method: "cash", boxId: r.box, amount: Math.round(r.amount * multiplier) }], desc: [r.desc, r.party, r.invoice && `فاکتور ${r.invoice}`].filter(Boolean).join(" · ") }); c.pettySource = key; if (/^(?:تأیید شده|تایید شده|تأیید|تایید)$/.test(r.status)) { fin.reviewPetty(c.id, true, "تأییدشده در شیت تنخواه"); rep.approved++; } rep.costs++; }
       else { rep.skipped++; continue; }
       finUp.pettyImported.add(key);
     } catch { rep.skipped++; }
@@ -121,16 +125,33 @@ function importPetty(rows) {
 }
 async function loadFinanceUploads() {
   if (!upCanUse()) return null;
-  const petty = await finUploads("petty"); await finUploads("bank"); await finUploads("payroll");
-  // آخرین فایل هر تنخواه (بالینی و زیبایی) وارد دفتر می‌شود.
-  const latest = {}; for (const u of petty) for (const r of u.data) latest[r.box] = u; let rep = null;
-  for (const u of new Set(Object.values(latest))) { const r = importPetty(u.data); rep = rep ? Object.fromEntries(Object.keys(r).map(k => [k, rep[k] + r[k]])) : r; }
-  fin.sync(); return rep;
+  await Promise.all(["petty","bank","payroll"].map(finUploads));
+  return null;
 }
 function renderPettyUpload(root) {
   if (!upCanUse()) return;
-  root.prepend(uploadBox("بارگذاری شیت تنخواه", "تب «تنخواه جراحی و کلینیک» یا «تنخواه زیبایی» را xlsx بگیرید؛ هزینه‌ها منتظر تأیید حسابدار ثبت می‌شوند و ردیف تکراری دوباره ثبت نمی‌شود.", "petty", () => ({}), async () => { const u = finUp.petty.at(-1); const r = importPetty(u.data); fin.sync(); const st = byId(finStatus("fin-pettycash")); rerenderFin(); if (st) st.textContent = `${faDigits(r.costs)} هزینه و ${faDigits(r.charges)} شارژ ثبت شد؛ ${faDigits(r.skipped)} ردیف تکراری یا نامعتبر.`; }));
+  const block = el("section", undefined, "panel bt-form");
+  block.append(uploadBox("خواندن فایل تنخواه", "خروجی XLSX یا CSV تب «تنخواه کلینیک»، «تنخواه زیبایی» یا «ورودی تنخواه» خوانده می‌شود. بارگذاری فایل سند صادر نمی‌کند.", "petty", () => ({}), () => rerenderFin()));
+  const up = finUp.petty.at(-1);
+  if (up) {
+    const rows = up.data || [], total = rows.length, reversals = rows.filter(r => r.amount < 0 || r.charge < 0).length;
+    const review = el("details", undefined, "bt-section"); review.append(el("summary", `پیش‌نمایش آخرین فایل · ${faDigits(total)} ردیف`));
+    const grid = el("div", undefined, "bt-grid");
+    const units = field(grid, "واحد مبلغ در فایل", finSel([["1","ریال"],["10","تومان"]], "", "انتخاب کنید"));
+    const from = field(grid, "حساب مبدأ شارژ", finSel([["box:box-cash","صندوق ریالی"], ...fin.banks.filter(b => b.active && b.kind !== "fx").map(b => [`bank:${b.id}`,bankLabel(b)])], "", "بدون ثبت شارژها"));
+    const feedback = el("p", "", "data-message"); feedback.setAttribute("role","status");
+    review.append(grid, dataTable(["تاریخ","نوع","شرح","مبلغ در فایل"], rows.slice(0,20).map(r => [faDigits(r.date),r.rowKind,r.desc,faNumber(r.amount || r.charge)]),"ردیفی نیست."));
+    if (reversals) review.append(el("p", `${faDigits(reversals)} ردیف برگشت در پیش‌نمایش است و خودکار سند نمی‌شود؛ رسید برگشت را جدا بررسی کنید.`, "warning"));
+    review.append(action("ثبت ردیف‌های بررسی‌شده", () => {
+      if (!units.value) { feedback.textContent = "واحد مبلغ فایل را مشخص کنید."; return; }
+      finUser(); const result = importPetty(rows, { multiplier:Number(units.value), chargeFrom:from.value });
+      feedback.textContent = `${faDigits(result.costs)} هزینه و ${faDigits(result.charges)} شارژ ثبت شد؛ ${faDigits(result.skipped)} ردیف بدون ثبت ماند.`;
+      storeSoon();
+    }),feedback); block.append(review);
+  }
+  root.prepend(block);
 }
+
 const _renderPetty = finRenderers["fin-pettycash"];
 finRenderers["fin-pettycash"] = root => { _renderPetty(root); renderPettyUpload(root); };
 finRenderers["fin-bankrec"] = root => renderBankRec(root);

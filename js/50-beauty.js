@@ -61,7 +61,7 @@ function createBeauty(d, fin, club, today) {
   };
   // خدمات زیبایی در تعرفهٔ صندوق (بخش زیبایی) با کلاس باشگاه؛ یک بار.
   const catalog = priceList.map(([g, n, toman], i) => ({ id: `bt-${i + 1}`, group: g, name: n, price: toman * 10, ...meta(g, n) }));
-  if (fin && !fin.services.some(s => s.id === "bt-1")) for (const c of catalog) fin.services.push({ id: c.id, sectionId: "s-beauty", name: `${c.group} · ${c.name}`, priceFree: c.price, priceInsurance: c.price, doctorId: c.performer === "پزشک" ? "doc-2" : "", packageId: c.category === "PRP / PRF" ? "pk-prp" : c.category === "بوتاکس" ? "pk-botox" : "", productId: "", active: true, clubClass: c.club, beauty: c });
+  if (fin && !fin.services.some(s => s.id === "bt-1")) for (const c of catalog) fin.services.push({ id: c.id, sectionId: "s-beauty", name: `${c.group} · ${c.name}`, priceFree: c.price, priceInsurance: c.price, doctorId: c.performer === "پزشک" ? "doc-2" : "", packageId: c.category === "PRP / PRF" ? "pk-prp" : c.category === "بوتاکس" ? "pk-botox" : "", productId: "", warehouseId: "wh-beauty", active: true, clubClass: c.club, beauty: c });
 
   // ── مرحلهٔ اسکریپت از تاریخ عمل (شیت: ماه ۱، ۲، ۳، ۶، ۹، ۱۲ به بعد) ──
   function surgeryOf(pid) { const cs = st.cases.filter(c => c.personId === pid).map(c => c.id); return st.surgeries.filter(s => cs.includes(s.caseId) && s.status === "completed").sort((a, b) => (b.actualDate || b.date).localeCompare(a.actualDate || a.date))[0] || null; }
@@ -77,6 +77,7 @@ function createBeauty(d, fin, club, today) {
   const clubResult = { "پاسخ داد": "موفق", "پاسخ نداد": "بی‌پاسخ", "خاموش/در دسترس نیست": "بی‌پاسخ", "تماس مجدد": "تماس مجدد", "عدم تمایل": "عدم تمایل", "شماره اشتباه": "بی‌پاسخ" };
 
   // ── تماس و پیگیری (تب‌های قاسمی و درسا) ──
+  const noFollowup = ["نوبت رزرو شد", "عدم نیاز/عدم تمایل", "شماره اشتباه", "در حال درمان جای دیگر", "شهرستان/خارج از تهران"];
   function saveCall(data) {
     person(data.personId); pick(data.seller, L.sellers, "فروشنده");
     const date = day(data.callDate || today(), "تاریخ تماس"), source = data.source || defaultSource(data.personId);
@@ -87,14 +88,16 @@ function createBeauty(d, fin, club, today) {
     const stage = stageFor(data.personId, date, data.range || "");
     pick(data.callType || "تلفنی", L.callTypes, "نوع تماس"); pick(data.callStatus, L.callStatus, "پیگیری تماس");
     if (data.need) pick(data.need, L.needs, "نیاز بیمار"); if (data.offered) pick(data.offered, L.services, "خدمت پیشنهادی");
-    if (data.result) pick(data.result, L.results, "نتیجه پیگیری");
-    if (data.callStatus === "پاسخ داد" && !data.result) fail("وقتی بیمار پاسخ داد، «نتیجه پیگیری» را انتخاب کنید.");
-    const closed = ["نوبت رزرو شد", "عدم نیاز/عدم تمایل", "شماره اشتباه"].includes(data.result) || ["عدم تمایل", "شماره اشتباه"].includes(data.callStatus);
+    const offeredServices = [...new Set([...(data.offeredServices || []), ...(data.offered ? [data.offered] : [])])];
+    for (const service of offeredServices) pick(service, L.services, "خدمت پیشنهادی");
+    if (data.result) pick(data.result, L.results, "نتیجهٔ اولیه");
+    if (data.callStatus === "پاسخ داد" && !data.result) fail("وقتی بیمار پاسخ داد، «نتیجهٔ اولیه» را انتخاب کنید.");
+    const closed = noFollowup.includes(data.result) || ["عدم تمایل", "شماره اشتباه"].includes(data.callStatus);
     if (!closed && !data.nextDate) fail("تاریخ پیگیری بعدی لازم است (جز «نوبت رزرو شد» و «عدم نیاز»).");
     if (data.nextDate && day(data.nextDate, "تاریخ پیگیری بعدی") < date) fail("تاریخ پیگیری بعدی نباید قبل از تماس باشد.");
     if (data.result === "نوبت رزرو شد") { pick(data.bookedService, L.services, "خدمت رزرو شده"); day(data.bookedDate, "تاریخ رزرو خدمات"); }
     const attempts = B.calls.filter(c => c.personId === data.personId && c.stage === stage).length + 1;
-    const c = { id: nid("bc"), personId: data.personId, seller: data.seller, source, callDate: date, surgeryDate: s ? (s.actualDate || s.date) : "", surgeryType: s?.type || "", range: s ? "" : (data.range || ""), stage, need: data.need || "", offered: data.offered || "", callType: data.callType || "تلفنی", callStatus: data.callStatus, attempts, result: data.result || "", nextDate: closed ? "" : data.nextDate, bookedService: data.bookedService || "", bookedDate: data.bookedDate || "", serviceStatus: data.result === "نوبت رزرو شد" ? "رزرو شد" : "", note: String(data.note || "").slice(0, 300), auto: !!data.auto, at: d.now() };
+    const c = { id: nid("bc"), personId: data.personId, seller: data.seller, source, callDate: date, surgeryDate: s ? (s.actualDate || s.date) : "", surgeryType: s?.type || "", range: s ? "" : (data.range || ""), stage, need: data.need || "", offered: offeredServices[0] || "", offeredServices, callType: data.callType || "تلفنی", callStatus: data.callStatus, attempts, result: data.result || "", nextDate: closed ? "" : data.nextDate, bookedService: data.bookedService || "", bookedDate: data.bookedDate || "", serviceStatus: data.result === "نوبت رزرو شد" ? "رزرو شد" : "", note: String(data.note || "").slice(0, 300), auto: !!data.auto, at: d.now() };
     // لید باز قبلی همین بیمار بسته می‌شود (پیگیری بعدی فقط روی آخرین تماس)
     for (const o of B.calls.filter(o => o.personId === c.personId && o.nextDate && o.id !== c.id)) o.nextDate = "";
     B.calls.push(c);
@@ -203,10 +206,22 @@ function beautyHistory(root, pid) {
 function callForm(pid) {
   const f = el("form", undefined, "panel bt-form"), g = section(f, "ثبت تماس", "مرحلهٔ اسکریپت و تعداد تلاش خودکار است؛ بازهٔ پس از عمل فقط وقتی تاریخ عمل در پنل نیست.");
   const L = beauty.lists, who = beautyPersonPicker(g, pid), seller = field(g, "فروشنده", finSel(L.sellers.map(x => [x, x]), internal.me === "beauty" ? "قاسمی" : "قاسمی")), date = field(g, "تاریخ تماس", dateInput(todayISO)), src = field(g, "منبع ورودی لید", finSel(L.sources.map(x => [x, x]), "", "خودکار")), range = field(g, "بازه پس از عمل", finSel(L.ranges.map(x => [x, x]), "", "از تاریخ عمل"));
-  const need = field(g, "نیاز بیمار", finSel(L.needs.map(x => [x, x]), "", "—")), offered = field(g, "خدمت پیشنهادی", finSel(L.services.map(x => [x, x]), "", "—")), type = field(g, "نوع تماس", finSel(L.callTypes.map(x => [x, x]), "تلفنی")), cs = field(g, "پیگیری تماس", finSel(L.callStatus.map(x => [x, x]), "پاسخ داد")), res = field(g, "نتیجه پیگیری", finSel(L.results.map(x => [x, x]), "", "—")), next = field(g, "تاریخ پیگیری بعدی", dateInput("")), bs = field(g, "خدمت رزرو شده", finSel(L.services.map(x => [x, x]), "", "—")), bd = field(g, "تاریخ رزرو خدمات", dateInput("")), note = field(g, "توضیحات", textInput("", 300), true);
-  const toggle = () => { const book = res.value === "نوبت رزرو شد"; bs.parentElement.hidden = bd.parentElement.hidden = !book; next.parentElement.hidden = book; }; res.addEventListener("change", toggle); toggle();
-  actionsBar(f, submitButton("ثبت تماس"));
-  f.addEventListener("submit", e => { e.preventDefault(); guarded("beautycalls-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); const c = beauty.saveCall({ personId: who.value, seller: seller.value, callDate: readDate(date), source: src.value, range: range.value, need: need.value, offered: offered.value, callType: type.value, callStatus: cs.value, result: res.value, nextDate: readDate(next), bookedService: bs.value, bookedDate: readDate(bd), note: note.value }); beautyState.callOpen = ""; beautyState.open = c.personId; renderBeautyCalls(); message("beautycalls-status", `تماس ثبت شد · مرحله ${c.stage || "—"} · تلاش ${faDigits(c.attempts)}.`); }); });
+  const need = field(g, "نیاز بیمار", finSel(L.needs.map(x => [x, x]), "", "—")), offered = field(g, "خدمت پیشنهادی", finSel(L.services.map(x => [x, x]), "", "—")), type = field(g, "نوع تماس", finSel(L.callTypes.map(x => [x, x]), "تلفنی")), cs = field(g, "پیگیری تماس", finSel(L.callStatus.map(x => [x, x]), "پاسخ داد")), res = field(g, "نتیجهٔ اولیه", finSel(L.results.map(x => [x, x]), "", "—")), next = field(g, "تاریخ پیگیری بعدی", dateInput("")), bs = field(g, "خدمت رزرو شده", finSel(L.services.map(x => [x, x]), "", "—")), bd = field(g, "تاریخ رزرو خدمات", dateInput("")), note = field(g, "توضیحات", textInput("", 300), true);
+  const newPerson = section(f, "مراجع جدید"), newName = field(newPerson, "نام و نام خانوادگی", textInput("", 100)), newPhone = field(newPerson, "شمارهٔ همراه", textInput("", 18)); newPhone.inputMode = "tel";
+  const context = el("p", "", "muted bt-wide"); g.append(context);
+  offered.multiple = true; offered.size = 4; offered.querySelector('option[value=""]')?.remove();
+  const syncPatient = () => { const p = demo.people.find(x => x.id === who.value), latest = p && demo.state.surgeries.filter(s => s.status === "completed" && demo.state.cases.some(c => c.id === s.caseId && c.personId === p.id)).sort((a,b) => (a.actualDate || a.date).localeCompare(b.actualDate || b.date)).at(-1);
+    newPerson.closest("fieldset").hidden = !!p; range.parentElement.hidden = !!latest;
+    if (latest) { range.value = ""; src.value = "عمل شده"; }
+    else if (src.value === "عمل شده") src.value = "";
+    context.textContent = p ? [p.phone, latest && [latest.type, latest.location, jalaliText(latest.actualDate || latest.date)].filter(Boolean).join(" · ")].filter(Boolean).join(" | ") : "";
+  };
+  who.addEventListener("change", syncPatient); syncPatient();
+  const toggle = () => { const book = res.value === "نوبت رزرو شد"; bs.parentElement.hidden = bd.parentElement.hidden = !book; next.parentElement.hidden = book || ["در حال درمان جای دیگر", "شماره اشتباه", "شهرستان/خارج از تهران", "عدم نیاز/عدم تمایل"].includes(res.value); if (next.parentElement.hidden) next.value = ""; }; res.addEventListener("change", toggle); toggle();
+  actionsBar(f, submitButton("ثبت تماس"), ...(pid ? [action("پروندهٔ زیبایی", () => { bfState.open = pid; navigateToView("beautyfile"); }, "text-button")] : []));
+  f.addEventListener("submit", e => { e.preventDefault(); guarded("beautycalls-status", () => { let pid = who.value;
+    if (!pid) { const phone = fdPhone(newPhone.value); if (!fdValid(phone) || !newName.value.trim()) throw Error("نام و شمارهٔ همراه معتبر را وارد کنید."); pid = (fdFind(phone) || demo.registerPerson({ name: newName.value.trim(), phone })).id; }
+    const c = beauty.saveCall({ personId: pid, seller: seller.value, callDate: readDate(date), source: src.value, range: range.value, need: need.value, offeredServices: [...offered.selectedOptions].map(x => x.value), callType: type.value, callStatus: cs.value, result: res.value, nextDate: readDate(next), bookedService: bs.value, bookedDate: readDate(bd), note: note.value }); beautyState.callOpen = ""; beautyState.open = c.personId; renderBeautyCalls(); message("beautycalls-status", `تماس ثبت شد · مرحله ${c.stage || "—"} · تلاش ${faDigits(c.attempts)}.`); storeSoon(); }); });
   return f;
 }
 function renderBeautyCalls() {
@@ -229,8 +244,11 @@ function renderBeautyConsults() {
   const root = byId("beautyconsult-root"); if (!root) return; root.replaceChildren(); beauty.sync();
   if (beautyState.consultOpen) {
     const L = beauty.lists, f = el("form", undefined, "panel bt-form"), g = section(f, "مشاورهٔ حضوری", "تماس‌گیرندهٔ قبلی، خرید و روز تا خرید خودکار از تماس و فروش حساب می‌شود.");
-    const who = beautyPersonPicker(g), date = field(g, "تاریخ مشاوره", dateInput(todayISO)), cons = field(g, "مشاور", finSel(L.consultants.map(x => [x, x]), "قاسمی")), arr = field(g, "نحوه مراجعه", finSel(L.arrivals.map(x => [x, x]), "رزرو از تماس تلفنی")), src = field(g, "منبع ورودی لید", finSel(L.sources.map(x => [x, x]), "", "خودکار از تماس")), need = field(g, "نیاز بیمار", finSel(L.needs.map(x => [x, x]), "", "—")), off = field(g, "خدمت پیشنهادی", finSel(L.services.map(x => [x, x]), "", "—")), amt = field(g, "مبلغ پیشنهادی (ریال)", finMoney()), res = field(g, "نتیجه مشاوره", finSel(L.consultResults.map(x => [x, x]), "در حال تصمیم‌گیری")), next = field(g, "تاریخ پیگیری بعدی", dateInput("")), note = field(g, "توضیحات", textInput("", 300), true);
-    actionsBar(f, submitButton("ثبت مشاوره")); f.addEventListener("submit", e => { e.preventDefault(); guarded("beautyconsult-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); beauty.saveConsult({ personId: who.value, date: readDate(date), consultant: cons.value, arrival: arr.value, source: src.value, need: need.value, offered: off.value, offerAmount: finRead(amt), result: res.value, nextDate: readDate(next), note: note.value }); beautyState.consultOpen = false; renderBeautyConsults(); message("beautyconsult-status", "مشاوره ثبت شد."); }); });
+    const who = beautyPersonPicker(g), date = field(g, "تاریخ مشاوره", dateInput(todayISO)), cons = field(g, "مشاور", finSel(L.consultants.map(x => [x, x]), "قاسمی")), arr = field(g, "نحوه مراجعه", finSel(L.arrivals.map(x => [x, x]), "رزرو از تماس تلفنی")), src = field(g, "منبع ورودی لید", finSel(L.sources.map(x => [x, x]), "", "خودکار از تماس")), need = field(g, "نیاز بیمار", finSel(L.needs.map(x => [x, x]), "", "—")), off = field(g, "خدمت پیشنهادی", finSel(L.services.map(x => [x, x]), "", "—")), res = field(g, "نتیجه مشاوره", finSel(L.consultResults.map(x => [x, x]), "در حال تصمیم‌گیری")), next = field(g, "تاریخ پیگیری بعدی", dateInput("")), note = field(g, "توضیحات", textInput("", 300), true);
+    actionsBar(f, submitButton("ثبت مشاوره")); f.addEventListener("submit", e => { e.preventDefault(); guarded("beautyconsult-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); const consult = beauty.saveConsult({ personId: who.value, date: readDate(date), consultant: cons.value, arrival: arr.value, source: src.value, need: need.value, offered: off.value, result: res.value, nextDate: readDate(next), note: note.value }); beautyState.consultOpen = false; renderBeautyConsults(); storeSoon();
+      if (consult.result === "خرید همان روز" && consult.date === todayISO && consult.offered && canView("reception")) {
+        prepareWalkIn(consult.personId, "beauty", [consult.offered]); navigateToView("reception"); message("demo-reception-status", "مشاورهٔ همان روز ثبت و مراجع به پذیرش اضافه شد.");
+      } else message("beautyconsult-status", "مشاوره ثبت شد."); }); });
     root.append(action("بازگشت", () => { beautyState.consultOpen = false; renderBeautyConsults(); }, "text-button cc-back"), f); return;
   }
   const bar = el("div", undefined, "panel list-filters"); bar.append(action("ثبت مشاورهٔ حضوری", () => { beautyState.consultOpen = true; renderBeautyConsults(); })); root.append(bar);
@@ -243,13 +261,23 @@ function renderBeautySales() {
   if (beautyState.saleOpen) {
     const L = beauty.lists, f = el("form", undefined, "panel bt-form"), g = section(f, "ثبت فروش", "منبع لید خودکار از فایل تماس؛ قیمت از لیست قیمت؛ ثبت = صورتحساب صندوق، سند، امتیاز باشگاه و مصرف انبار زیبایی.");
     const who = beautyPersonPicker(g), date = field(g, "تاریخ خدمت", dateInput(todayISO)), seller = field(g, "مشاور/فروشنده", finSel(L.saleSellers.map(x => [x, x]), "قاسمی")), pay = field(g, "وضعیت پرداخت", finSel(L.payStatus.map(x => [x, x]), "پرداخت شده")), disc = field(g, "تخفیف (ریال)", finMoney("0")), note = field(g, "توضیحات", textInput("", 300), true);
+    if (beautyState.salePid && [...who.options].some(o => o.value === beautyState.salePid)) who.value = beautyState.salePid;
     const lines = el("div", undefined, "minutes-rows"); field(section(f, "خدمات"), "ردیف‌ها", lines, true);
     const addLine = () => { const r = el("div", undefined, "checklist-add minutes-row"), s = finSel(beauty.catalog.map(c => [c.id, `${c.group} · ${c.name} · ${rial(c.price)}`]), beauty.catalog[0].id), q = textInput("1", 3); q.className = "qty-input"; s.setAttribute("aria-label", "خدمت"); q.setAttribute("aria-label", "تعداد"); r.read = () => ({ serviceId: s.value, qty: Number(normalizeDigits(q.value) || 1) }); r.append(s, q, action("حذف", () => r.remove(), "text-button")); lines.append(r); };
-    addLine(); lines.after(action("+ خدمت", addLine, "text-button"));
-    const pays = paymentsEditor({ direction: "in", patientId: () => who.value, methods: ["cash", "pos", "card", "online", "deposit", "wallet"] }); field(section(f, "دریافت", "کیف پول باشگاه تا سقف کلاس خدمت پذیرفته می‌شود."), "ردیف‌ها", pays, true);
+    addLine();
+    const warehouseHint = el("small", "", "muted");
+    const showWarehouse = () => {
+      const usesStock = [...lines.children].some(r => fin.services.find(s => s.id === r.read().serviceId)?.packageId);
+      warehouseHint.textContent = usesStock ? "انبار مصرفی: انبار زیبایی" : "برای خدمت‌های انتخابی کالای مصرفی تعریف نشده است.";
+    };
+    lines.addEventListener("change", showWarehouse);
+    lines.addEventListener("click", showWarehouse);
+    lines.after(action("+ خدمت", () => { addLine(); showWarehouse(); }, "text-button"), warehouseHint);
+    showWarehouse();
+    const pays = paymentsEditor({ direction: "in", patientId: () => who.value, methods: ["cash", "pos", "card", "online", "deposit", "wallet", "party"] }); field(section(f, "دریافت", "کیف پول باشگاه تا سقف کلاس خدمت پذیرفته می‌شود."), "ردیف‌ها", pays, true);
     actionsBar(f, submitButton("ثبت فروش"));
-    f.addEventListener("submit", e => { e.preventDefault(); guarded("beautysales-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); finUser(); const s = beauty.saveSale({ personId: who.value, date: readDate(date), seller: seller.value, payStatus: pay.value, discount: finRead(disc), discountApprovedBy: typeof discountApprover === "function" ? discountApprover(who.value, finRead(disc)) : "", lines: Array.from(lines.children).map(r => r.read()), payments: pays.read(), note: note.value }); beautyState.saleOpen = false; renderBeautySales(); message("beautysales-status", `فروش ثبت شد · ${rial(s.total)} · ${s.payStatus} · منبع: ${s.source}.`); }); });
-    root.append(action("بازگشت", () => { beautyState.saleOpen = false; renderBeautySales(); }, "text-button cc-back"), f); return;
+    f.addEventListener("submit", e => { e.preventDefault(); guarded("beautysales-status", () => { if (!who.value) throw new Error("بیمار را انتخاب کنید."); finUser(); const s = beauty.saveSale({ personId: who.value, date: readDate(date), seller: seller.value, payStatus: pay.value, discount: finRead(disc), discountApprovedBy: typeof discountApprover === "function" ? discountApprover(who.value, finRead(disc)) : "", lines: Array.from(lines.children).map(r => r.read()), payments: pays.read(), note: note.value }); beautyState.saleOpen = false; beautyState.salePid = ""; renderBeautySales(); message("beautysales-status", `فروش ثبت شد · ${rial(s.total)} · ${s.payStatus} · منبع: ${s.source}.`); }); });
+    root.append(action("بازگشت", () => { beautyState.saleOpen = false; beautyState.salePid = ""; renderBeautySales(); }, "text-button cc-back"), f); return;
   }
   const bar = el("div", undefined, "panel list-filters"); bar.append(action("ثبت فروش زیبایی", () => { beautyState.saleOpen = true; renderBeautySales(); })); root.append(bar);
   finTable(root, ["ماه", "تعداد خدمت", "مراجعه‌کنندهٔ یکتا", "فروش", "بهای مصرفی", "سود", "حاشیه", "مانده بدهی", "سود پزشک", "سود دستگاهی"], beauty.monthly(monthOf).map(m => [m.month, faDigits(m.services), faDigits(m.people), rial(m.sales), rial(m.cost), rial(m.profit), `${faDigits(m.margin)}٪`, rial(m.debt), rial(m.doctor), rial(m.device)]), "هنوز فروشی ثبت نشده است.");

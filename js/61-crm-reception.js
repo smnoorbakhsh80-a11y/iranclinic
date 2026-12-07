@@ -31,7 +31,10 @@ function applyCrmReceptionSpec(spec) {
   if (desks.length) cat.cashDesks.splice(0, cat.cashDesks.length, ...desks);
   // کارتخوان و طرف حساب: فهرست CRM + حساب‌هایی که از حسابداری CRM آمده‌اند (بدون تکرار).
   if (terms.length) cat.terminals.splice(0, cat.terminals.length, ...new Set([...terms, ...cat.terminals]));
-  if (parties.length) cat.counterparties.splice(0, cat.counterparties.length, ...new Set([...parties, ...cat.counterparties]));
+  if (parties.length) {
+    const bank = new Set([...(typeof fin === "object" ? fin.banks.map(b => b.name) : []), ...terms].map(clean));
+    cat.counterparties.splice(0, cat.counterparties.length, ...new Set([...parties, ...cat.counterparties].filter(x => !bank.has(clean(x)) && !/^(?:بانک|کارتخوان|کارت‌خوان)\s/.test(clean(x)))));
+  }
   cat.lists = { sources: opts("Introduction_id"), referrers: opts("ReferralFromDoctor_id"), reasons: opts("patient.ReasonReference"), provinces: opts("State_id"), cities: opts("City_id"), regions: opts("PatientLocation"), visits: opts("ReceptionType"), tags: opts("Labels_Id"), insurance: opts("Insurance_id"), supplementary: opts("SupplementaryInsurance_id") };
 
   // مقدارهایی که در پذیرش‌های واقعی CRM به‌کار رفته‌اند هم به فهرست اضافه می‌شوند (بدون ساختن گزینهٔ تازه).
@@ -46,18 +49,11 @@ function applyCrmReceptionSpec(spec) {
   options(rf("assistant"), cat.assistants.map(d => d.name)); options(rf("device"), cat.devices.map(d => d.name));
   options(rf("inv-desk"), cat.cashDesks); options(rf("inv-terminal"), cat.terminals); options(rf("inv-counterparty"), ["", ...cat.counterparties]);
   // فرم نوبت‌دهی هم همین بخش‌ها و پزشک‌ها را دارد (نام‌های قدیمی برای نوبت‌های ثبت‌شده می‌مانند).
-  for (const [id, list] of [["demo-department", cat.departments.map(d => d.name)], ["demo-provider", [...new Set(["دکتر ایرانمنش", ...cat.doctors.map(d => d.name)])]]]) { const sel = byId(id); if (sel && list.length) { const cur = sel.value; options(sel, list, list.includes(cur) ? cur : list[0]); } }
+  for (const [id, list] of [["demo-department", cat.departments.map(d => d.name)], ["demo-provider", [...new Set(["دکتر ایرانمنش", "پزشک زیبایی", "متخصص تغذیه", ...cat.doctors.map(d => d.name)])]]]) { const sel = byId(id); if (sel && list.length) { const cur = sel.value; options(sel, list, list.includes(cur) ? cur : list[0]); } }
   if (typeof syncReceptionServices === "function") syncReceptionServices();
   if (typeof syncReceptionDerived === "function") syncReceptionDerived();
   return { sections: sections.length, services: Object.values(cat.services).flat().length, doctors: docs.length, counterparties: cat.counterparties.length };
 }
-
-// قیمت خدمت CRM: انتخاب خدمت، مبلغ صورتحساب خالی را با تعرفهٔ همان خدمت پر می‌کند.
-document.addEventListener("change", e => {
-  if (e.target?.id !== "demo-reception-service") return;
-  const s = (demo.receptionCatalog.services[rf("department").value] || []).find(x => x.name === rf("service").value), amount = rf("inv-amount");
-  if (s?.price && amount && !String(amount.value).replace(/\D/g, "")) { amount.value = typeof formatRial === "function" ? formatRial(String(s.price)) : String(s.price); amount.dispatchEvent(new Event("input", { bubbles: true })); }
-});
 
 async function loadCrmReceptionSpec() {
   try { const r = await fetch("/api/crm-reception-spec", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return null; return applyCrmReceptionSpec(await r.json()); } catch { return null; }

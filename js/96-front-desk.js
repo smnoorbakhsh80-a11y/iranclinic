@@ -63,16 +63,31 @@ function fdPhoneBox(label, onFound, onMissing) {
 // ── ۷. صندوق پذیرش: مبلغ خدمت، کارت به کارت، طرف حساب و چیدمان «مبلغ روبه‌روی حساب» ─────────────
 { const amount = byId("demo-reception-inv-amount");
   if (amount) {
+    for (const input of document.querySelectorAll("#demo-reception-form [data-invoice]")) { input.type = "text"; moneyField(input); }
     const rfx = id => byId(`demo-reception-${id}`), labOf = id => rfx(id)?.closest("label");
     // مبلغ خدمت: با انتخاب بخش یا خدمت، اگر مبلغ خالی، صفر یا خودکارِ قبلی است، تعرفهٔ همان خدمت می‌نشیند.
-    const fill = () => { const s = (demo.receptionCatalog.services[rfx("department").value] || []).find(x => x.name === rfx("service").value), cur = Number(String(amount.value).replace(/[^\d۰-۹]/g, "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))) || 0;
-      if (s?.price && (!cur || amount.dataset.auto === "1")) { amount.value = String(s.price); amount.dataset.auto = "1"; amount.dispatchEvent(new Event("input", { bubbles: true })); } };
-    for (const id of ["department", "service"]) rfx(id)?.addEventListener("change", () => setTimeout(fill));
+    const tariff = () => {
+      const selected = new Set([rfx("service").value, ...[...rfx("services").selectedOptions].map(o => o.value)]);
+      return (demo.receptionCatalog.services[rfx("department").value] || []).reduce((n,s) => n + (selected.has(s.name) ? Number(s.price) || 0 : 0), 0);
+    };
+    const fill = () => {
+      const total = tariff();
+      if (amount.dataset.auto === "1" || (!Number(normalizeDigits(amount.value).replace(/[^\d]/g, "")) && total)) { amount.value = formatRial(String(total)); amount.dataset.auto = "1"; amount.dispatchEvent(new Event("input", { bubbles: true })); }
+    };
+    const defaults = receptionDefaults;
+    receptionDefaults = function (force) { const before = receptionDefaultsFor; defaults(force); if (force || before !== receptionDefaultsFor) { delete amount.dataset.auto; if (receptionDefaultsFor) fill(); } };
+    for (const id of ["department", "service", "services"]) rfx(id)?.addEventListener("change", () => setTimeout(fill));
     amount.addEventListener("input", e => { if (e.isTrusted) amount.dataset.auto = ""; });
     // کارت به کارت با حساب مقصد و شمارهٔ پیگیری
     const mk = (id, label, ctl) => { ctl.id = `demo-reception-${id}`; const l = el("label", undefined, "bt-field"); l.append(el("span", label), ctl); return l; };
-    const c2c = el("input"); c2c.inputMode = "numeric"; c2c.value = "0"; const c2cAcc = el("select"), c2cRef = el("input"); c2cRef.maxLength = 40;
-    options(c2cAcc, [{ id: "", name: "انتخاب حساب" }, ...(typeof fin === "object" ? fin.banks.filter(b => b.active !== false).map(b => ({ id: b.name, name: typeof bankLabel === "function" ? bankLabel(b) : b.name })) : [])], "");
+    const c2c = moneyField(el("input")); c2c.value = "0"; const c2cAcc = el("select"), c2cRef = el("input"); c2cRef.maxLength = 40;
+    const fillBanks = (value = c2cAcc.value) => options(c2cAcc, [{id:"",name:"انتخاب حساب"}, ...fin.banks.filter(b => b.active !== false).map(b=>({id:b.name,name:bankLabel(b)}))],value);
+    fillBanks();
+    c2cAcc.addEventListener("focus",()=>fillBanks());
+    const prevDefaults = receptionDefaults;
+    receptionDefaults = function (force) { const before = receptionDefaultsFor; prevDefaults(force);
+      if (force || before !== receptionDefaultsFor) { fillBanks(""); c2c.value = "0"; c2cRef.value = ""; syncReceptionDerived(); }
+    };
     const c2cLab = mk("inv-card2card", "مبلغ کارت به کارت", c2c), accLab = mk("inv-card2card-account", "حساب مقصد کارت به کارت", c2cAcc), refLab = mk("inv-card2card-ref", "پیگیری کارت به کارت", c2cRef);
     for (const n of [c2c, c2cAcc, c2cRef]) n.addEventListener("input", () => typeof syncReceptionDerived === "function" && syncReceptionDerived());
     // جفت‌ها: هر مبلغ روبه‌روی حساب یا صندوق خودش.
@@ -81,10 +96,39 @@ function fdPhoneBox(label, onFound, onMissing) {
     // عددهای مبلغ با جداکننده یا رقم فارسی درست خوانده شوند؛ کارت به کارت هم در محاسبه بیاید.
     const money = ["amount", "centerDiscount", "doctorDiscount", "festivalDiscount", "cash", "card", "cardToCard", "deposit", "installment", "counterpartyPayment", "referrerPoints"];
     collectInvoice = (orig => function () { const x = orig(); x.cardToCard = c2c.value; x.cardToCardAccount = c2cAcc.value; x.cardToCardRef = c2cRef.value;
-      for (const k of money) if (x[k] !== undefined) x[k] = String(normalizeDigits(String(x[k]))).replace(/[^\d]/g, "") || "0"; return x; })(collectInvoice);
+      for (const k of money) if (x[k] !== undefined) x[k] = parseRial(String(x[k])) || "0";
+      const reduction = Math.max(0, tariff() - Number(x.amount));
+      x.tariffReduction = reduction;
+      if (reduction) {
+        const a = demo.state.appointments.find(a => a.id === rfx("appointment").value);
+        x.discountApprovedBy = discountApprover(a?.personId, reduction + Number(x.centerDiscount) + Number(x.doctorDiscount));
+      }
+      return x; })(collectInvoice);
   }
 }
 
+// پذیرش بدون نوبت همان فرم و مسیر پذیرش معمول را باز می‌کند.
+function prepareWalkIn(pid, service, offeredServices = []) {
+  const department = departmentByService[service];
+  const a = demo.registerWalkIn({ personId: pid, service, department, provider: catalogDoctorFor(department), recordedBy: session.user?.name || staffName(internal.me) || "پذیرش" });
+  a.requestedServices = [...new Set([...(a.requestedServices || []), ...offeredServices])];
+  refreshReceptionChoices(); rf("appointment").value = a.id; receptionDefaults(true); storeSoon();
+  return a;
+}
+{
+  const form = byId("demo-reception-form"), drawer = el("details", undefined, "panel bt-form"), walk = el("form", undefined, "bt-form");
+  drawer.append(el("summary", "پذیرش بدون نوبت"), walk); form.before(drawer);
+  const g = section(walk, "ثبت حضور مراجع"), name = field(g, "نام و نام خانوادگی", textInput("", 100));
+  const phone = fdPhoneBox("شمارهٔ همراه", p => { name.value = p.name; }, () => { name.focus(); }); g.append(phone.wrap);
+  const svc = field(g, "بخش مراجعه", finSel(Object.entries(demo.services), "surgery"));
+  actionsBar(walk, submitButton("ثبت حضور و باز کردن پذیرش"));
+  walk.addEventListener("submit", e => { e.preventDefault(); guarded("demo-reception-status", () => {
+    const mobile = fdPhone(phone.input.value); if (!fdValid(mobile)) throw Error("شمارهٔ همراه معتبر را وارد کنید.");
+    const known = fdFind(mobile); if (!known && !name.value.trim()) throw Error("نام مراجع را وارد کنید.");
+    const p = known || demo.registerPerson({name: name.value.trim(), phone:mobile});
+    prepareWalkIn(p.id, svc.value); drawer.open = false; walk.reset(); refreshPeopleChoices(p.id); rf("appointment").focus();
+  }); });
+}
 // ── ۴. فیش پرداخت ویزیت آنلاین تغذیه (پشتیبانی و کال‌سنتر) ─────────────
 nutritionRecord = (orig => function (v) {
   const node = orig(v); try {

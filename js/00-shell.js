@@ -150,6 +150,7 @@ function renderCrumbs(name, space, groupToggle) {
 function showView(name, selectedNavItem = null) {
   if(name==="preop")name="patientfinance";if(name==="surgeryentry")name="hospital";
   if (!Object.hasOwn(titles, name)) return;
+  if (typeof canView === "function" && session.authorized && !canView(name)) { name = "mydesk"; selectedNavItem = null; }
   const space = viewSpace(name); applySpace(space); spaceLast[space] = name;
   if (selectedNavItem && selectedNavItem.closest("[data-space]")?.dataset.space !== space) selectedNavItem = null;
   selectedNavItem ||= navItems.find((item) => item.dataset.view === name && !item.closest(".nav-narrow"));
@@ -172,7 +173,7 @@ function showView(name, selectedNavItem = null) {
   document.body.classList.toggle("operator-mode",["ccsalmani","ccmohseni","ccampoule"].includes(name));
   document.body.classList.toggle("queue-mode",["surgeryleads","ampoulepool"].includes(name));
   title.textContent = titles[name];
-  if (location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
+  if (location.hash !== `#${name}` && !(name === "beautyfile" && /^#beautyfile\/[A-Za-z0-9._-]{1,120}$/.test(location.hash))) history.replaceState(null, "", `#${name}`);
   document.dispatchEvent(new CustomEvent("clinic:view", { detail: name }));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -254,5 +255,5 @@ document.getElementById("open-employee-app").addEventListener("click", () => {
   status.textContent = "نشانی امن اپ کارکنان هنوز تنظیم نشده است.";
 });
 
-const requestedView = location.hash.slice(1);
+const [requestedView, requestedRecord] = location.hash.slice(1).split("/");
 showView(Object.hasOwn(titles, requestedView) ? requestedView : "overview");

@@ -48,6 +48,13 @@ function buildCaseRecord(c) {
   const emr=c.emr || {},med=c.medical || {},ident=emr.identity || {},reception=demo.state.receptions.find(r=>r.caseId===c.id),rp=reception?.profile || {};
   root.append(buildIdentityBlock(c));
   root.append(importedSourceDetails(c));
+  const reportsBox = el("details", undefined, "bt-section"); reportsBox.append(el("summary", "گزارش‌های پرونده"));
+  const reportList = el("div"), reportForm = el("form", undefined, "bt-form"), reportText = el("textarea"), reportStatus = el("p", "", "data-message");
+  reportText.required = true; reportText.maxLength = 1000; reportText.rows = 3; reportText.placeholder = "گزارش را بنویسید؛ برای اشاره به همکار @ را وارد کنید."; reportText.setAttribute("aria-label", "متن گزارش پرونده");
+  const drawReports = () => { reportList.replaceChildren(...(c.staffReports || []).slice().reverse().map(r => { const item = el("article", undefined, "panel"); item.append(el("small", `${staffName(r.by)} · ${timestamp(r.at)}`, "muted"), el("p", r.text)); return item; })); if (!reportList.children.length) reportList.append(el("p", "گزارشی ثبت نشده است.", "muted")); };
+  reportForm.append(reportText, submitButton("ثبت گزارش"), reportStatus); reportForm.addEventListener("submit", e => { e.preventDefault(); const text = reportText.value.trim(); if (!text) return;
+    (c.staffReports ||= []).push({ text, by: session.user?.staffId || internal.me, at: new Date().toISOString() }); reportText.value = ""; reportStatus.textContent = "گزارش ثبت شد."; drawReports(); storeSoon(); });
+  drawReports(); reportsBox.append(reportList, reportForm); root.append(reportsBox);
   const history = el("fieldset", undefined, "bt-section"), line = el("p", undefined, "bt-history-line");
   history.append(el("legend", "تاریخچه پزشکی"));
   line.append(el("strong", "سابقه جراحی: "), document.createTextNode(emr["شرح سابقه جراحی"] || (med["سابقه جراحی"] === "دارد" ? "دارد؛ شرح ثبت نشده" : "ثبت نشده")));

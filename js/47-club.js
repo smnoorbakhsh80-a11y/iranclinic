@@ -349,6 +349,7 @@ function renderMember(root, pid) {
 }
 function renderSms() {
   const root = byId("sms-root"); if (!root) return; root.replaceChildren(); club.sync();
+  root.append(el("p", "برای شروع، نوع ارسال و مخاطب را انتخاب کنید، قالب را در پیش‌نمایش ببینید و تاریخ را مشخص کنید. وضعیت هر پیام را در «صف و گزارش ارسال» ببینید؛ درگاه قطع باشد پیام ارسال نمی‌شود.", "panel data-message"));
   const S = club.settings, cards = el("div", undefined, "demo-metrics");
   for (const [l, v, f] of [["اعتبار پنل", rial(S.credit), `هر بخش ${rial(S.partCost)}`], ["در صف", faDigits(club.data.sms.filter(s => s.status === "queued").length), "ساعت ۹ تا ۲۱ تهران"], ["تحویل‌شده", faDigits(club.data.sms.filter(s => s.status === "delivered").length), ""], ["متوقف با قاعده", faDigits(club.data.sms.filter(s => s.status === "blocked").length), "سقف هفتگی یا انصراف"], ["درگاه", S.gateway === "demo" ? "شبیه‌سازی دمو" : S.gateway === "off" ? "وصل نشده؛ ارسالی نیست" : "متصل از سرور", ""]]) { const x = el("article", undefined, "panel demo-metric"); x.append(el("span", l), el("strong", v), el("small", f, "muted")); cards.append(x); } root.append(cards);
   clubTabs(root, { send: "ارسال", journey: "اتوماسیون مسیر بیمار", log: "صف و گزارش ارسال", templates: "قالب‌ها", lines: "خطوط و قواعد", inbound: "دریافتی و انصراف" }, clubState.smsTab, k => { clubState.smsTab = k; renderSms(); });

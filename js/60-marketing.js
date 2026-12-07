@@ -7,6 +7,7 @@
 // BEGIN ADS MODEL
 function createAds(store, today) {
   const A = store.ads ||= { list: [], seq: 0 };
+  A.sources ||= {};
   const fail = m => { throw new Error(m); };
   const methods = ["اینستاگرام (پولی)", "اینستاگرام (محتوای ارگانیک)", "گوگل ادز", "سئو و وب‌سایت", "پیامک", "واتساپ و تلگرام", "اینفلوئنسر", "تبلیغ محلی و بنر", "ارجاع بیماران و پزشکان", "رویداد و همایش", "دایرکتوری", "سایر"];
   const goals = ["جراحی", "آمپول", "زیبایی", "تغذیه", "برند و آگاهی"];
@@ -39,24 +40,44 @@ function createAds(store, today) {
 
 const ads = createAds(internal, () => todayISO);
 const syncAdCosts = () => { const m = ads.monthlyCosts(); for (const k of Object.keys(reports.costs)) delete reports.costs[k]; Object.assign(reports.costs, m); };
-const adsState = { open: null };
+const adsState = { open: null, refreshing: false };
+const tomanNumber = value => (value / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
+const adSourceKey = value => String(value || "").normalize("NFKC").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s\u200c]+/g, " ").trim().toLowerCase();
+const adSources = () => [...new Map([...demo.sources, ...Object.values(ads.data.sources)].map(x => [adSourceKey(x), x])).values()];
+function rememberAdSource(value) {
+  const name = String(value || "").trim().slice(0, 60), key = adSourceKey(name);
+  if (!key || ["__proto__", "constructor", "prototype"].includes(key)) throw Error("نام منبع معتبر نیست.");
+  const existing = adSources().find(x => adSourceKey(x) === key);
+  if (existing) { if (!demo.sources.includes(existing)) demo.sources.push(existing); return existing; }
+  demo.sources.push(name); ads.data.sources[key] = name; return name;
+}
 function renderAdsPage() {
   const root = byId("adsmanual-root"); if (!root) return; root.replaceChildren();
-  if (adsState.open) {
+  if (adsState.open && !String(adsState.open).startsWith("sheet-ad:")) {
     const a = adsState.open === "new" ? {} : ads.data.list.find(x => x.id === adsState.open) || {}, f = el("form", undefined, "panel bt-form"), g = section(f, a.id ? "ویرایش کمپین" : "کمپین تازه", "ستون‌ها مطابق شیت تبلیغات فاطمه؛ هزینه به تومان مثل شیت.");
-    const st = field(g, "تاریخ شروع (شمسی)", dateInput(a.start || todayISO)), en = field(g, "تاریخ پایان (شمسی)", dateInput(a.end || todayISO)), me = field(g, "روش تبلیغ", finSel(ads.methods.map(x => [x, x]), a.method || "", "انتخاب کنید")), so = field(g, "منبع لید متناظر در کال سنتر", finSel(demo.sources.map(x => [x, x]), a.source || "", "انتخاب کنید")), ca = field(g, "کمپین یا موضوع", textInput(a.campaign || "", 200), true), go = field(g, "هدف", finSel(ads.goals.map(x => [x, x]), a.goal || "", "—")), co = field(g, "هزینه (تومان)", textInput(a.costRial ? String(a.costRial / 10) : "", 15)), ow = field(g, "مسئول", textInput(a.owner || staffName(internal.me), 60)), no = field(g, "توضیحات", textInput(a.note || "", 300), true);
+    const st = field(g, "تاریخ شروع (شمسی)", dateInput(a.start || todayISO)), en = field(g, "تاریخ پایان (شمسی)", dateInput(a.end || todayISO)), me = field(g, "روش تبلیغ", finSel(ads.methods.map(x => [x, x]), a.method || "", "انتخاب کنید")), so = field(g, "منبع لید متناظر در کال سنتر", finSel(adSources().map(x => [x, x]), a.source || "", "انتخاب کنید")), ca = field(g, "کمپین یا موضوع", textInput(a.campaign || "", 200), true), go = field(g, "هدف", finSel(ads.goals.map(x => [x, x]), a.goal || "", "—")), co = field(g, "هزینه (تومان)", textInput(a.costRial ? tomanNumber(a.costRial) : "", 15)), ow = field(g, "مسئول", textInput(a.owner || staffName(internal.me), 60)), no = field(g, "توضیحات", textInput(a.note || "", 300), true);
+    const newSource = field(g, "منبع جدید (اختیاری)", textInput("", 60));
+    newSource.placeholder = "مثلاً ایزوویزیت";
+    co.inputMode = "decimal";
+    co.addEventListener("blur", () => { const raw = normalizeDigits(co.value).replace(/[,٬]/g, ""); if (raw && /^\d+(?:\.\d+)?$/.test(raw)) co.value = tomanNumber(Number(raw) * 10); });
     actionsBar(f, submitButton("ذخیره"), ...(a.id ? [action("حذف کمپین", () => { ads.remove(a.id); syncAdCosts(); adsState.open = null; renderAdsPage(); }, "text-button")] : []));
-    f.addEventListener("submit", e => { e.preventDefault(); guarded("adsmanual-status", () => { ads.save({ id: a.id, start: readDate(st), end: readDate(en) || readDate(st), method: me.value, source: so.value, campaign: ca.value, goal: go.value, costToman: normalizeDigits(co.value).replace(/[,٬]/g, ""), owner: ow.value, note: no.value }, demo.sources); syncAdCosts(); adsState.open = null; renderAdsPage(); message("adsmanual-status", "کمپین ذخیره شد؛ هزینه در گزارش فروش (هر لید و هر عمل) اعمال شد."); }); });
+    f.addEventListener("submit", e => { e.preventDefault(); guarded("adsmanual-status", () => { ads.save({ id: a.id, start: readDate(st), end: readDate(en) || readDate(st), method: me.value, source: newSource.value.trim() ? rememberAdSource(newSource.value) : so.value, campaign: ca.value, goal: go.value, costToman: normalizeDigits(co.value).replace(/[,٬]/g, ""), owner: ow.value, note: no.value }, demo.sources); syncAdCosts(); storeSoon(); adsState.open = null; renderAdsPage(); message("adsmanual-status", "کمپین ذخیره شد؛ هزینه در گزارش فروش (هر لید و هر عمل) اعمال شد."); }); });
     root.append(action("بازگشت", () => { adsState.open = null; renderAdsPage(); }, "text-button cc-back"), f); return;
   }
-  const bar = el("div", undefined, "panel list-filters"); bar.append(action("کمپین تازه", () => { adsState.open = "new"; renderAdsPage(); })); root.append(bar);
+  const bar = el("div", undefined, "panel list-filters"); bar.append(action("کمپین تازه", () => { adsState.open = "new"; renderAdsPage(); })); const refresh = action(adsState.refreshing ? "در حال خواندن…" : "به‌روزرسانی از شیت", async () => {
+    if (adsState.refreshing) return;
+    adsState.refreshing = true; refresh.disabled = true;
+    const result = await loadAdsSheet(); adsState.refreshing = false; renderAdsPage();
+    if (!result) { message("adsmanual-status", "خواندن آخرین خروجی شیت ممکن نشد.", true); return; }
+    message("adsmanual-status", `${faDigits(result.n)} کمپین از ${result.file} خوانده شد${result.skipped ? `؛ ${faDigits(result.skipped)} ردیف نامعتبر` : ""}. اگر شیت آنلاین تازه‌تر است، خروجی اکسل همگام‌شدهٔ سرور باید به‌روز شود.`);
+  }, "text-button"); refresh.disabled = adsState.refreshing; bar.append(refresh); root.append(bar);
   const rows = ads.data.list.slice().sort((a, b) => b.start.localeCompare(a.start)), total = rows.reduce((s, a) => s + a.costRial, 0);
-  repCards(root, [["کمپین", rows.length], ["هزینهٔ کل", rial(total)]]);
-  const body = finTable(root, ["کمپین", "بازه", "روش", "منبع", "هزینه", "لید", "نوبت", "حضور", "عمل", "هر لید", "هر عمل"], [], ""); body.replaceChildren();
-  for (const a of rows) { const p = ads.performance(a, demo.state); rowWith(body, a.campaign, () => { adsState.open = a.id; renderAdsPage(); }, [`${jalaliText(a.start)} تا ${jalaliText(a.end)}`, a.method, a.source, rial(a.costRial), faDigits(p.leads), faDigits(p.booked), faDigits(p.came), faDigits(p.surgery), p.cpl ? rial(p.cpl) : "—", p.cac ? rial(p.cac) : "—"]); }
+  repCards(root, [["کمپین", rows.length], ["هزینهٔ کل", `${tomanNumber(total)} تومان`]]);
+  const body = finTable(root, ["کمپین", "بازه", "روش", "منبع", "هزینه (تومان)", "لید", "نوبت", "حضور", "عمل", "هر لید (تومان)", "هر عمل (تومان)"], [], ""); body.replaceChildren();
+  for (const a of rows) { const p = ads.performance(a, demo.state); rowWith(body, a.campaign, () => { if (String(a.id).startsWith("sheet-ad:")) { message("adsmanual-status", "این کمپین از شیت می‌آید؛ برای ویرایش، ردیف شیت را اصلاح و خروجی همگام‌شده را به‌روز کنید."); return; } adsState.open = a.id; renderAdsPage(); }, [`${jalaliText(a.start)} تا ${jalaliText(a.end)}`, a.method, a.source, tomanNumber(a.costRial), faDigits(p.leads), faDigits(p.booked), faDigits(p.came), faDigits(p.surgery), p.cpl ? tomanNumber(p.cpl) : "—", p.cac ? tomanNumber(p.cac) : "—"]); }
   if (!rows.length) emptyRow(body, "کمپینی ثبت نشده است. ردیف‌های شیت تبلیغات را این‌جا ثبت کنید.", 11);
   for (const [tab, list] of Object.entries(ads.data.budget || {})) if (list.length) { const cols = Object.keys(list[0]).filter(k => k && !/کمکی/.test(k)); root.append(el("h3", tab), dataTable(cols, list.map(r => cols.map(c => r[c] || "")), "")); }
-  if (rows.length) root.append(barChart("هزینه به تفکیک منبع (ریال)", Object.entries(rows.reduce((m, a) => (m[a.source] = (m[a.source] || 0) + a.costRial, m), {})).sort((a, b) => b[1] - a[1])));
+  if (rows.length) root.append(barChart("هزینه به تفکیک منبع (تومان)", Object.entries(rows.reduce((m, a) => (m[a.source] = (m[a.source] || 0) + a.costRial / 10, m), {})).sort((a, b) => b[1] - a[1])));
 }
 // برچسب هفته با تاریخ: «هفتهٔ اول آذر (۱ تا ۷ آذر)» — از ستون‌های «از» و «تا» شیت محتوا (شمسی).
 const contentWeekLabel = w => { const f = String(w["از"] || "").split(/[-/]/), t = String(w["تا"] || "").split(/[-/]/); if (f.length < 3) return w["هفته"] ? `هفتهٔ ${faDigits(w["هفته"])}` : "—";
@@ -82,17 +103,27 @@ async function renderContentSheet() {
 }
 internalRenderers.adsmanual = renderAdsPage; internalRenderers.contentsheet = () => { renderContentSheet(); };
 
-// تبلیغات از شیت فاطمه (تب «تبلیغات»): هر ردیف یک کمپین در صفحهٔ «تبلیغات»؛ بعد از ورود قابل ویرایش دستی است.
+// تبلیغات از شیت فاطمه (تب «تبلیغات»): هر ردیف یک کمپین در صفحهٔ «تبلیغات»؛ ویرایش کمپین‌های دستی مستقل است.
 async function loadAdsSheet() {
   try {
     const r = await fetch("/api/ads-sheet", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return null; const d = await r.json(); let n = 0, skipped = 0;
-    for (const [i, x] of d.ads.entries()) {
-      const start = parseSheetDate(x["تاریخ شروع (شمسی)"] || ""), end = parseSheetDate(x["تاریخ پایان (شمسی)"] || "") || start, method = x["روش تبلیغ"], source = x["منبع لید متناظر در کال سنتر"] || "سایر";
+    const snapshot = createAds({}, () => todayISO), seen = new Set();
+    for (const x of d.ads) {
+      const start = parseSheetDate(x["تاریخ شروع (شمسی)"] || ""), end = parseSheetDate(x["تاریخ پایان (شمسی)"] || "") || start, method = x["روش تبلیغ"], campaign = x["کمپین یا موضوع"];
       if (!start) { skipped++; continue; }
-      if (!ads.methods.includes(method)) ads.methods.push(method);
-      if (!demo.sources.includes(source)) demo.sources.push(source);
-      try { ads.save({ id: `sheet-ad-${i}`, start, end, method, source, campaign: x["کمپین یا موضوع"], goal: x["هدف"], costToman: String(x["هزینه (تومان)"] || "0").replace(/[^\d.]/g, "") || "0", owner: x["مسئول"], note: x["توضیحات"] }, demo.sources); n++; } catch { skipped++; }
+      try {
+        const source = rememberAdSource(x["منبع لید متناظر در کال سنتر"] || "سایر");
+        if (!snapshot.methods.includes(method)) snapshot.methods.push(method);
+        if (!ads.methods.includes(method)) ads.methods.push(method);
+        const id = `sheet-ad:${JSON.stringify([start, end, method, source, campaign])}`;
+        if (seen.has(id)) continue;
+        snapshot.save({ id, start, end, method, source, campaign, goal: x["هدف"], costToman: normalizeDigits(String(x["هزینه (تومان)"] || "0")).replace(/[,٬\s]/g, ""), owner: x["مسئول"], note: x["توضیحات"] }, demo.sources);
+        seen.add(id); n++;
+      } catch { skipped++; }
     }
+    const manual = ads.data.list.filter(x => !/^sheet-ad[-:]/.test(x.id));
+    const manualIds = new Set(manual.map(x => `sheet-ad:${JSON.stringify([x.start, x.end, x.method, x.source, x.campaign])}`));
+    ads.data.list.splice(0, ads.data.list.length, ...manual, ...snapshot.data.list.filter(x => !manualIds.has(x.id)));
     ads.data.budget = d.budget; if (typeof syncAdCosts === "function") syncAdCosts(); return { n, skipped, file: d.file };
   } catch { return null; }
 }

@@ -11,7 +11,8 @@
     Object.defineProperty(sel, "readOnly", { set() {}, get() { return false; } });
     origin.addEventListener("change", () => fill(""));
     const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
-    Object.defineProperty(sel, "value", { get() { return setValue.get.call(this); }, set(v) { if (/آزمایشی$/.test(v || "") && !session?.demo) v = ""; if (v && ![...this.options].some(o => o.value === v)) fill(v); setValue.set.call(this, v || ""); } });
+    Object.defineProperty(sel, "value", { get() { return setValue.get.call(this); }, set(v) { if (typeof session !== "undefined" && session.user) v = session.user.name; else if (/آزمایشی$/.test(v || "") && !session?.demo) v = ""; if (v && ![...this.options].some(o => o.value === v)) fill(v); setValue.set.call(this, v || ""); } });
+    document.addEventListener("clinic:view", e => { if (e.detail === "appointments" && session.user) { sel.value = session.user.name; sel.disabled = true; } });
     fill("");
   }
 }

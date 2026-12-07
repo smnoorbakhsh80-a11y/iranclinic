@@ -3,6 +3,7 @@
 
 const rf = id => byId(`demo-reception-${id}`);
 const faNumber = n => Number(n).toLocaleString("fa-IR");
+const receptionPaymentMethods = ["ثبت نشده", "نقدی", "کارتخوان", "کارت‌به‌کارت", "ودیعه", "اقساط", "طرف حساب", "ترکیبی"];
 const insuranceStates = ["ثبت نشده", "دارد", "ندارد"];
 // بخش هر خدمت از فهرست فعلی پذیرش (بعد از CRM: «تزریق آمپول» به‌جای «آمپول»)، نه نام ثابت.
 const departmentByService = new Proxy({}, { get: (_, k) => { const re = { surgery: /جراحی/, ampoule: /آمپول/, beauty: /زیبایی/, nutrition: /تغذیه/ }[k]; return re ? (demo.receptionCatalog.departments.find(d => re.test(d.name))?.name || { surgery: "جراحی", ampoule: "آمپول", beauty: "زیبایی", nutrition: "تغذیه" }[k]) : undefined; } });
@@ -17,7 +18,7 @@ function initReceptionForm() {
   options(rf("gender"), catalog.genders);
   options(rf("discount"), catalog.discounts);
   options(rf("referrer"), ["ثبت نشده", "مراجع قبلی", "معرف سازمانی"]);
-  options(rf("reason"), ["مشاوره جراحی", "آمپول", "زیبایی", "پیگیری پس از عمل"]);
+  options(rf("reason"), ["مشاوره جراحی", "ویزیت تغذیه", "آمپول", "زیبایی", "پیگیری پس از عمل"]);
   options(rf("province"), ["ثبت نشده", "تهران", "سایر استان‌ها"]);
   options(rf("visit"), ["اولین مراجعه", "ویزیت پیگیری"]);
   options(rf("insurance"), insuranceStates);
@@ -26,11 +27,13 @@ function initReceptionForm() {
   options(rf("doctor"), catalog.doctors.map(d => d.name));
   options(rf("assistant"), catalog.assistants.map(d => d.name));
   options(rf("device"), catalog.devices.map(d => d.name));
+  options(rf("inv-method"), receptionPaymentMethods);
   options(rf("inv-desk"), catalog.cashDesks);
   options(rf("inv-terminal"), catalog.terminals);
   options(rf("inv-counterparty"), catalog.counterparties);
   for (const id of ["weight", "height"]) rf(id).addEventListener("input", syncReceptionDerived);
-  rf("department").addEventListener("change", () => { syncReceptionServices(); syncReceptionDerived(); });
+  rf("department").addEventListener("change", () => { syncReceptionServices(); rf("doctor").value = catalogDoctorFor(rf("department").value) || ""; syncReceptionDerived(); });
+  rf("service").addEventListener("change", syncAdditionalReceptionServices);
   for (const id of ["service", "doctor", "assistant", "device"]) rf(id).addEventListener("change", syncReceptionDerived);
   for (const input of document.querySelectorAll("#demo-reception-form [data-invoice]")) input.addEventListener("input", syncReceptionDerived);
   for (const [flag, area] of [["flag-surgery", "surgery-history"], ["flag-meds", "meds"]]) rf(flag).addEventListener("change", () => { rf(area).disabled = !rf(flag).checked; });
@@ -42,13 +45,28 @@ function initReceptionForm() {
     rf(select).addEventListener("change", () => { rf(box).checked = has(rf(select).value); });
   }
 }
-function syncReceptionServices(selected) {
-  const services = demo.receptionCatalog.services[rf("department").value] || [];
-  options(rf("service"), services.map(s => s.name), selected);
+function catalogDoctorFor(dept, preferred) {
+  const doctors = demo.receptionCatalog.doctors;
+  if (doctors.some(d => d.name === preferred)) return preferred;
+  const specialty = /زیبایی/.test(dept) ? /زیبایی|پوست/ : /تغذیه/.test(dept) ? /تغذیه/ : /جراح/;
+  return doctors.find(d => specialty.test(d.specialty || ""))?.name || (/زیبایی|تغذیه/.test(dept) ? undefined : doctors.find(d => d.name === "دکتر ایرانمنش")?.name) || doctors[0]?.name;
+}
+function syncReceptionServices(selected, additional = []) {
+  const names = (demo.receptionCatalog.services[rf("department").value] || []).map(s => s.name);
+  options(rf("service"), names, selected);
+  options(rf("services"), names);
+  for (const opt of rf("services").options) opt.selected = additional.includes(opt.value);
+  syncAdditionalReceptionServices();
+}
+function syncAdditionalReceptionServices() {
+  for (const opt of rf("services").options) {
+    opt.disabled = opt.hidden = opt.value === rf("service").value;
+    if (opt.disabled) opt.selected = false;
+  }
 }
 function collectInvoice() {
   return {
-    amount: rf("inv-amount").value, centerDiscount: rf("inv-center-discount").value, doctorDiscount: rf("inv-doctor-discount").value, festivalDiscount: rf("inv-festival-discount").value,
+    paymentMethod: rf("inv-method").value, amount: rf("inv-amount").value, centerDiscount: rf("inv-center-discount").value, doctorDiscount: rf("inv-doctor-discount").value, festivalDiscount: rf("inv-festival-discount").value,
     cash: rf("inv-cash").value, card: rf("inv-card").value, deposit: rf("inv-deposit").value, installment: rf("inv-installment").value,
     counterpartyPayment: rf("inv-counterparty-payment").value, referrerPoints: rf("inv-points").value, cashDesk: rf("inv-desk").value, terminal: rf("inv-terminal").value,
     counterparty: rf("inv-counterparty").value, cardRef: rf("inv-card-ref").value, note: rf("inv-note").value,
@@ -61,11 +79,16 @@ function syncReceptionDerived() {
   const doctor = catalog.doctors.find(d => d.name === rf("doctor").value);
   const assistant = catalog.assistants.find(d => d.name === rf("assistant").value);
   const device = catalog.devices.find(d => d.name === rf("device").value);
+  const isBeauty = /زیبایی/.test(department?.name || "");
+  for (const id of ["department-code", "service-code", "doctor-code", "doctor-specialty"]) rf(id).closest("label")?.setAttribute("hidden", "");
+  for (const id of ["assistant", "assistant-code", "assistant-specialty", "device", "device-serial", "device-max", "device-used"]) { const label = rf(id).closest("label"); if (label) label.hidden = !isBeauty; }
   rf("department-code").value = department?.code || "";
   rf("service-code").value = service?.code || "";
   rf("doctor-code").value = doctor?.code || "";
   rf("doctor-specialty").value = doctor?.specialty || "";
-  rf("per-case").value = faNumber(0);
+  const rate = isBeauty && typeof pyReceptionRate === "function" ? pyReceptionRate(doctor?.name) : 0;
+  rf("per-case").value = rate ? faNumber(rate) : "";
+  rf("per-case").closest("label").hidden = !rate;
   rf("assistant-code").value = assistant?.code || "";
   rf("assistant-specialty").value = assistant?.specialty || "";
   rf("device-serial").value = device?.serial || "";
@@ -99,7 +122,7 @@ function receptionDefaults(force = false) {
   rf("date").value = timestamp(demo.now());
   rf("gender").value = ident.gender || "ثبت نشده";
   rf("referrer").value = "ثبت نشده"; rf("discount").value = "بدون تخفیف";
-  rf("reason").value = a ? demo.services[a.service] : "مشاوره جراحی";
+  rf("reason").value = a ? appointmentServiceLabel(a) : "مشاوره جراحی";
   rf("province").value = "ثبت نشده";
   rf("city").value = ident.city || ""; rf("job").value = ident.job || ""; rf("region").value = ident.region || "";
   rf("visit").value = c && c.appointmentIds.length > 1 ? "ویزیت پیگیری" : "اولین مراجعه";
@@ -113,12 +136,13 @@ function receptionDefaults(force = false) {
   rf("special-disease").value = emr["شرح بیماری خاص"] || ""; rf("surgery-goal").value = med["هدف مراجعه"] || ""; rf("address").value = ident.address||identityPerson?.address||"";
   rf("insurance").value = a?.consultation?.insurance || "ثبت نشده"; rf("supplementary").value = a?.consultation?.supplementary || "ثبت نشده";
   rf("cover-social").checked = !["ثبت نشده", "ندارد", ""].includes(rf("insurance").value); rf("cover-supp").checked = !["ثبت نشده", "ندارد", ""].includes(rf("supplementary").value);
-  rf("department").value = departmentByService[a?.service] || "جراحی"; syncReceptionServices();
-  rf("doctor").value = a?.service === "beauty" ? "پزشک زیبایی" : "دکتر ایرانمنش";
+  rf("department").value = a && appointmentCategory(a) === "nutrition" ? departmentByService.nutrition : departmentByService[a?.service] || "جراحی"; syncReceptionServices();
+  const doctor = catalogDoctorFor(rf("department").value, a?.provider);
+  if (doctor) rf("doctor").value = doctor;
   rf("assistant").selectedIndex = 0; rf("device").selectedIndex = 0;
   for (const input of document.querySelectorAll("#demo-reception-form [data-invoice]")) input.value = "0";
-  rf("inv-desk").selectedIndex = 0; rf("inv-terminal").selectedIndex = 0; rf("inv-counterparty").selectedIndex = 0; rf("inv-card-ref").value = ""; rf("inv-note").value = "";
-  rf("person-context").textContent = a ? `${person(a.personId)}؛ منبع ${a.source}؛ مسئول فروش ${a.owner}. اطلاعات هویتی همراه همین پرونده نگهداری می‌شود.` : "مراجع حاضرشده انتخاب نشده است.";
+  rf("inv-method").selectedIndex = 0; rf("inv-desk").selectedIndex = 0; rf("inv-terminal").selectedIndex = 0; rf("inv-counterparty").selectedIndex = 0; rf("inv-card-ref").value = ""; rf("inv-note").value = "";
+  rf("person-context").textContent = a ? `${person(a.personId)} · ${a.source} · ${a.owner}${a.requestedServices?.length ? " · خدمت‌های درخواستی: " + a.requestedServices.join("، ") : ""}` : "مراجع حاضرشده انتخاب نشده است.";
   syncReceptionDerived();
 }
 function collectReceptionProfile() {
@@ -128,10 +152,12 @@ function collectReceptionProfile() {
     city: rf("city").value, job: rf("job").value, region: rf("region").value, tag: rf("tag").value, specialDisease: rf("special-disease").value, surgeryGoal: rf("surgery-goal").value,
     height: rf("height").value, weight: rf("weight").value,
     diabetes: rf("flag-diabetes").checked, bloodFat: rf("flag-bloodfat").checked, allergy: rf("flag-allergy").checked, heart: rf("flag-heart").checked, hasSurgery: rf("flag-surgery").checked,
+    services: [...rf("services").selectedOptions].map(opt => opt.value),
     invoice: collectInvoice(),
   };
   // A text box that is switched off is not sent, so it cannot blank what an earlier visit recorded.
   if (rf("flag-surgery").checked) profile.surgeryHistory = rf("surgery-history").value;
   if (rf("flag-meds").checked) profile.meds = rf("meds").value;
+  if (!/زیبایی/.test(profile.department)) { delete profile.assistant; delete profile.device; }
   return profile;
 }

@@ -53,9 +53,9 @@ try {
   assert.equal(await run(`${box}.querySelectorAll('.postop-tabs .bt-tab').length`), 6);
   assert.equal(await run(`${box}.querySelectorAll('.rx-table tbody tr').length`), 5);
   await run(`const b=${box};const hb=b.querySelector('.lab-sheet input');hb.value='11.2';hb.dispatchEvent(new Event('input'));b.querySelector('.rx-table tbody input:nth-child(1)');const row=b.querySelectorAll('.rx-table tbody tr')[1];const ins=row.querySelectorAll('input');ins[1].value='هفته‌ای یک';ins[1].dispatchEvent(new Event('input'));ins[2].value='۸';ins[2].dispatchEvent(new Event('input'));b.querySelector('textarea[maxlength="1000"]:not([aria-label])')`);
-  await run(`const b=${box};const ta=[...b.querySelectorAll('textarea')].find(t=>!t.getAttribute('aria-label'));ta.value='روند کاهش وزن خوب است';b.querySelector('form').requestSubmit()`); await wait(30);
+  await run(`const b=${box};const ta=[...b.querySelectorAll('textarea')].find(t=>!t.getAttribute('aria-label'));ta.value='روند کاهش وزن خوب است';b.querySelector('input[aria-label="نتیجهٔ CRP"]').value='Positive(1+)';b.querySelector('textarea[aria-label="مدارک مورد انتظار این مرحله"]').value='برگهٔ آزمایش';b.querySelector('form').requestSubmit()`); await wait(30);
   const st = await run(`JSON.stringify(demo.state.cases.find(c=>c.id===${JSON.stringify(cid)}).postopStages['2w'])`);
-  const s2 = JSON.parse(st); assert.equal(s2.labs.length, 1); assert.equal(s2.labResults['هموگلوبین (Hb)'], '11.2'); assert.equal(s2.rx[1].dose, 'هفته‌ای یک'); assert.equal(s2.opinion, 'روند کاهش وزن خوب است');
+  const s2 = JSON.parse(st); assert.equal(s2.labs.length, 2); assert.equal(s2.labResults.CRP, 'Positive(1+)'); assert.equal(s2.expectedDocuments, 'برگهٔ آزمایش'); assert.equal(s2.labResults['هموگلوبین (Hb)'], '11.2'); assert.equal(s2.rx[1].dose, 'هفته‌ای یک'); assert.equal(s2.opinion, 'روند کاهش وزن خوب است');
   assert.ok(await run(`demo.state.cases.find(c=>c.id===${JSON.stringify(cid)}).surgeonNotes.some(n=>n.stage==='۲ هفته بعد عمل')`));
   await run(`const b=${box};b.querySelector('.postop-mention select').value='nutrition';b.querySelector('.postop-mention input').value='جواب آزمایش آمد';[...b.querySelectorAll('.postop-mention button')].at(-1).click()`); await wait(30);
   assert.ok(await run(`deptReferrals().some(r=>r.to==='nutrition'&&r.note==='جواب آزمایش آمد'&&r.reason.includes('۲ هفته'))`));

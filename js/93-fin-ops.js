@@ -33,7 +33,7 @@ if (typeof collectInvoice === "function") {
   const receptionPerson = () => demo.state.appointments.find(a => a.id === byId("demo-reception-appointment")?.value)?.personId || "";
   collectInvoice = (orig => function () { const x = orig(), dis = (frNum(x.centerDiscount) || 0) + (frNum(x.doctorDiscount) || 0); x.discountApprovedBy = discountApprover(receptionPerson(), dis); return x; })(collectInvoice);
   const note = byId("demo-reception-inv-message");
-  if (note) { const btn = action("درخواست تأیید تخفیف از مدیر", () => guarded("demo-reception-inv-message", () => { const x = collectInvoice(); requestDiscount(receptionPerson(), (frNum(x.centerDiscount) || 0) + (frNum(x.doctorDiscount) || 0), frNum(x.amount) || 0, x.note); message("demo-reception-inv-message", "درخواست برای مدیر فرستاده شد؛ پس از تأیید، همین صورتحساب ثبت می‌شود."); }), "text-button disc-request"); btn.hidden = true; note.after(btn);
+  if (note) { const btn = action("درخواست تأیید تخفیف از مدیر", () => guarded("demo-reception-inv-message", () => { const x = collectInvoice(); requestDiscount(receptionPerson(), (frNum(x.centerDiscount) || 0) + (frNum(x.doctorDiscount) || 0) + (x.tariffReduction || 0), frNum(x.amount) || 0, x.note); message("demo-reception-inv-message", "درخواست برای مدیر فرستاده شد؛ پس از تأیید، همین صورتحساب ثبت می‌شود."); }), "text-button disc-request"); btn.hidden = true; note.after(btn);
     new MutationObserver(() => { btn.hidden = isFinManager() || !/تأیید مدیر/.test(note.textContent); }).observe(note, { childList: true, characterData: true, subtree: true }); }
 }
 // صندوق: فهرست درخواست‌ها بالای صفحه و درخواست از پیام خطای جمع صورتحساب.
@@ -48,13 +48,15 @@ finRenderers["inv-transfers"] = (orig => root => {
   const st = finS("inv-transfers", {});
   finPage(root, "inv-transfers", {
     filters: [dateRangeControl(st, rerenderFin, "تاریخ")], newLabel: "حوالهٔ مصرف جدید",
-    list: r => finTable(r, ["شماره", "تاریخ", "انبار", "مرکز هزینه", "اقلام", "بهای کل", "سند", "توضیح"], (fin.data.issues || []).filter(t => inRange(t.date, st)).slice().reverse().map(t => [faDigits(t.no), jalaliText(t.date), fin.warehouses.find(w => w.id === t.warehouseId)?.name, fin.costCenters.find(c => c.id === t.costCenter)?.name, t.lines.map(l => `${fin.products.find(p => p.id === l.productId)?.name}×${faDigits(l.qty)}`).join("، "), rial(t.total), t.voucherId ? voucherNo(t.voucherId) : "—", t.desc || "—"]), "حوالهٔ مصرفی در این بازه نیست."),
+    list: r => finTable(r, ["شماره", "تاریخ", "انبار", "مرکز هزینه", "اقلام", "بهای کل", "سند", "توضیح"], (fin.data.issues || []).filter(t => inRange(t.date, st)).slice().reverse().map(t => [faDigits(t.no), jalaliText(t.date), fin.warehouses.find(w => w.id === fin.warehouseKey(t.warehouseId))?.name, fin.costCenters.find(c => c.id === t.costCenter)?.name, t.lines.map(l => `${fin.products.find(p => p.id === l.productId)?.name}×${faDigits(l.qty)}`).join("، "), rial(t.total), t.voucherId ? voucherNo(t.voucherId) : "—", t.desc || "—"]), "حوالهٔ مصرفی در این بازه نیست."),
     form: () => { const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "حوالهٔ مصرف", "کالا از انبار کم و با بهای میانگین موزون به هزینهٔ همان مرکز برده می‌شود؛ سند هزینه خودکار است.");
       const date = field(g, "تاریخ", dateInput(todayISO)), wh = field(g, "از انبار", finSel(fin.warehouses.map(w => [w.id, w.name]), "wh-clinic")), cc = field(g, "مرکز هزینه", finSel(fin.costCenters.map(c => [c.id, c.name]), "", "انتخاب کنید")), desc = field(g, "شرح مصرف", textInput("", 200), true);
       const rows = el("div", undefined, "minutes-rows"); field(section(form, "اقلام"), "اقلام", rows, true);
-      const add = () => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel(fin.products.map(x => [x.id, `${x.name} (${x.unit})`]), fin.products[0].id), q = textInput("1", 6), stock = el("small", "", "muted"); q.className = "qty-input";
-        const show = () => { stock.textContent = `موجودی: ${faDigits(fin.stock(p.value, wh.value))} · میانگین ${rial(fin.avgCost(p.value, wh.value))}`; }; p.addEventListener("change", show); wh.addEventListener("change", show); show();
-        for (const [n, l] of [[p, "کالا"], [q, "تعداد"]]) n.setAttribute("aria-label", l); r.append(p, q, stock); r.read = () => ({ productId: p.value, qty: Number(normalizeDigits(q.value)) }); rows.append(r); };
+      const add = () => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel([], "", "انتخاب کالا"), q = textInput("1", 8), stock = el("small", "", "muted"); q.className = "qty-input";
+        const show = () => { stock.textContent = p.value ? `موجودی: ${faDigits(fin.stock(p.value, wh.value))} · میانگین ${rial(fin.avgCost(p.value, wh.value))}` : ""; };
+        const refill = () => { options(p, [{id:"",name:"انتخاب کالا"}, ...fin.productsAt(wh.value).map(x => ({ id:x.id,name:`${x.name} (${x.unit})` }))], p.value); show(); };
+        p.addEventListener("change", show); wh.addEventListener("change", refill); refill();
+        for (const [n, l] of [[p, "کالا"], [q, "تعداد"]]) n.setAttribute("aria-label", l); r.append(p, q, stock); r.read = () => ({ productId: p.value, qty: finQuantity(q.value) }); rows.append(r); };
       add(); rows.after(action("+ کالا", add, "text-button")); actionsBar(form, submitButton("ثبت حوالهٔ مصرف و سند"));
       form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("inv-transfers"), () => { finUser(); const t = fin.saveIssue({ date: readDate(date), warehouseId: wh.value, costCenter: cc.value, desc: desc.value, lines: Array.from(rows.children).map(r => r.read()).filter(x => x.qty) }); finDone("inv-transfers", `حوالهٔ مصرف ${faDigits(t.no)} ثبت شد؛ سند ${t.voucherId ? voucherNo(t.voucherId) : "بدون بها"}.`); }); });
       return form; },
@@ -141,23 +143,35 @@ costForm = (orig => function (key, opts) {
     group(["flag-bloodfat", "surgery-history", "meds", "special-disease", "surgery-goal"], "سابقهٔ پزشکی (اختیاری)");
     group(["assistant", "device"], "دستیار و دستگاه (اختیاری)");
     // اقلام مصرفی خدمت (اختیاری): با ثبت پذیرش، حوالهٔ مصرف به مرکز همان خدمت با بهای میانگین موزون و سند هزینه.
-    const dept = () => byId("demo-reception-department")?.value || "", target = () => /زیبایی/.test(dept()) ? ["wh-beauty", "beauty"] : /آمپول|تزریق/.test(dept()) ? ["wh-ampoule", "ampoule"] : ["wh-clinic", "clinic"];
+    const dept = () => byId("demo-reception-department")?.value || "", target = () => /زیبایی/.test(dept()) ? ["wh-beauty", "beauty"] : /آمپول|تزریق/.test(dept()) ? ["wh-central", "ampoule"] : ["wh-clinic", "clinic"];
     const box = el("fieldset", undefined, "bt-section rec-items"), rows = el("div", undefined, "minutes-rows"), total = el("output", "—");
     box.append(el("legend", "اقلام مصرفی خدمت (اختیاری)"), el("small", "از انبار همان بخش کم می‌شود و با بهای میانگین موزون به هزینهٔ همان مرکز می‌رود؛ سند خودکار است.", "muted"), rows);
     const calc = () => { const [wh] = target(); let t = 0; for (const r of rows.children) { const x = r.read(); if (x.productId && x.qty) t += fin.avgCost(x.productId, wh) * x.qty; } total.textContent = t ? rial(t) : "—"; };
-    const add = () => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel(fin.products.filter(x => !/کالای فروش/.test(x.group)).map(x => [x.id, `${x.name} (${x.unit})`]), "", "کالا"), q = textInput("", 6), info = el("small", "", "muted"); q.className = "qty-input"; q.setAttribute("aria-label", "تعداد"); p.setAttribute("aria-label", "کالای مصرفی");
-      const show = () => { const [wh] = target(); info.textContent = p.value ? `موجودی ${faDigits(fin.stock(p.value, wh))} · میانگین ${rial(fin.avgCost(p.value, wh))}` : ""; calc(); }; p.addEventListener("change", show); q.addEventListener("input", calc);
-      r.append(p, q, info, action("حذف", () => { r.remove(); calc(); }, "text-button")); r.read = () => ({ productId: p.value, qty: Number(normalizeDigits(q.value)) || 0 }); rows.append(r); };
+    const add = (selected = "", defaultQty = "", automatic = false) => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel(fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group)).map(x => [x.id, `${x.name} (${x.unit})`]), selected, "کالا"), q = textInput(defaultQty, 8), info = el("small", "", "muted"); q.className = "qty-input"; q.setAttribute("aria-label", "مقدار مصرف"); q.placeholder = "تعداد یا سی‌سی"; q.inputMode = "decimal"; p.setAttribute("aria-label", "کالای مصرفی"); if (automatic) r.dataset.auto = "ampoule";
+      const show = () => { const [wh] = target(); info.textContent = p.value ? `موجودی ${faDigits(fin.stock(p.value, wh))} · میانگین ${rial(fin.avgCost(p.value, wh))}` : ""; calc(); }; p.addEventListener("change", () => { delete r.dataset.auto; show(); }); q.addEventListener("input", calc); r.refill = () => { options(p, [{id:"",name:"کالا"}, ...fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group)).map(x => ({id:x.id,name:`${x.name} (${x.unit})`}))], p.value); show(); };
+      r.append(p, q, info, action("حذف", () => { r.remove(); calc(); }, "text-button")); r.read = () => ({ productId: p.value, qty: finQuantity(q.value) || 0 }); rows.append(r); show(); };
     const tot = el("label", undefined, "bt-field"); tot.append(el("span", "بهای اقلام (میانگین موزون)"), total);
-    box.append(action("+ کالای مصرفی", add, "text-button"), tot);
+    box.append(action("+ کالای مصرفی", () => add(), "text-button"), tot);
     (form.querySelector(".bt-actions") || byId("demo-reception-save"))?.before(box);
-    const pending = () => Array.from(rows.children).map(r => r.read()).filter(x => x.productId && x.qty);
+    const pending = () => Array.from(rows.children).map(r => r.read()).filter(x => x.productId || x.qty);
+    const preselect = () => {
+      const match = /آمپول|تزریق/.test(dept()) && rf("service")?.value;
+      const pid = match && (/اسپارتینا/.test(match) ? "p-spartina-cc" : /مونجارو/.test(match) ? "p-mounjaro-5" : "");
+      for (const r of rows.querySelectorAll('[data-auto="ampoule"]')) if (r.read().productId !== pid) r.remove();
+      for (const r of rows.children) r.refill();
+      if (pid && !pending().some(x => x.productId === pid)) add(pid, pid === "p-spartina-cc" ? "" : "1", true);
+      calc();
+    };
+    for (const key of ["department", "service"]) rf(key)?.addEventListener("change", preselect);
+    const originalDefaults = receptionDefaults;
+    receptionDefaults = function (force) { const before = receptionDefaultsFor; originalDefaults(force); if (force || before !== receptionDefaultsFor) { rows.replaceChildren(); preselect(); } };
     demo.admit = (orig => function (appointmentId, ...rest) {
-      const r = orig.call(this, appointmentId, ...rest), lines = pending(); if (!lines.length) return r;
+      const lines = pending(); if (!lines.length) return orig.call(this, appointmentId, ...rest);
+      if (lines.some(x => !x.productId || !(x.qty > 0))) throw Error("کالا و مقدار مصرف را کامل کنید؛ اگر تزریق انجام نشده، ردیف مصرف را حذف کنید.");
       const [warehouseId, costCenter] = target(), a = demo.state.appointments.find(x => x.id === appointmentId);
-      try { finUser(); const t = fin.saveIssue({ date: todayISO, warehouseId, costCenter, caseId: a?.caseId || "", desc: `مصرف پذیرش ${person(a?.personId)}`, lines }); r.issueId = t.id; rows.replaceChildren(); calc(); }
-      catch (e) { r.issueError = e.message; message("demo-reception-status", `پذیرش ثبت شد، ولی حوالهٔ اقلام ثبت نشد: ${e.message}`, true); }
-      return r;
+      finUser();
+      const r = fin.withReceptionIssue({ date: a?.date || todayISO, warehouseId, costCenter, caseId: a?.caseId || "", desc: `مصرف پذیرش ${person(a?.personId)}`, lines }, () => orig.call(this, appointmentId, ...rest));
+      rows.replaceChildren(); calc(); return r;
     })(demo.admit);
   }
 }

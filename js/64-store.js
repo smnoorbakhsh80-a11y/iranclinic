@@ -9,7 +9,7 @@ const STORE_SKIP = new Set(["demo.state.sourceRecords", "demo.state.surgeryFinan
 function storeRoots() {
   const roots = [["demo.state", demo.state], ["fin", fin.data], ["beauty", beauty.data], ["club", club.data], ["voip", voip.data], ["intake", intake.data], ["inbox", inbox.data], ["internal", internal]];
   if (typeof ads === "object") roots.push(["ads", ads.data]);
-  const out = [["demo.people", demo.people], ["tasks", typeof tasks !== "undefined" ? tasks : []], ["fin.banks", fin.banks], ["fin.parties", fin.parties], ["fin.exchanges", fin.exchanges]];
+  const out = [["demo.people", demo.people], ["tasks", typeof tasks !== "undefined" ? tasks : []], ["fin.banks", fin.banks], ["fin.parties", fin.parties], ["fin.products", fin.products], ["fin.exchanges", fin.exchanges]];
   // داده‌ی بخش‌ها (باشگاه، مدارک، پیام‌ها، مالی…) گاهی داخل demo.state هم نگه داشته می‌شود؛ همان شیء دوبار ثبت نشود.
   const moduleData = new Set(roots.slice(1).map(([, o]) => o).filter(Boolean));
   for (const [prefix, obj] of roots) for (const [k, v] of Object.entries(obj || {})) {

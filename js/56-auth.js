@@ -4,7 +4,7 @@
 // اجرای دمو: بدون رمز؛ «کاربر» بالای صفحه از روی همان چارت انتخاب می‌شود تا دسترسی هر نقش دیده شود.
 // پرداختی: این پنل حقوق را نمی‌خواند و نگه نمی‌دارد؛ صفحهٔ «پرداختی من» خود اپ نوربخش را با ورود جداگانه‌اش باز می‌کند.
 
-const session = { demo: true, user: null, roster: [], roles: {}, nbAppUrl: "" };
+const session = { authorized: false, demo: true, user: null, roster: [], roles: {}, nbAppUrl: "" };
 // دسترسی ← گروه منو یا صفحه
 const permGroups = { sales: "nav-sales-items", booking: "nav-booking-items", reception: "nav-reception-items", doctor: "nav-doctor-items", support: "nav-support-items", beauty: "nav-beauty-items", club: "nav-club-items", fin: "nav-fin-items", marketing: "nav-marketing-items", reports: "nav-reports-items", tools: "nav-tools-items" };
 // دسترسی هر صفحهٔ فضای بیمار (مستقل از گروه منو؛ چند دسترسی = هر کدام کافی است)
@@ -29,7 +29,7 @@ function viewPerm(view) {
   if (gid === "nav-mail-items") return "chat";
   return Object.entries(permGroups).find(([, g]) => g === gid)?.[0] || (item ? "desk" : "*");
 }
-function canView(view) { if (internal.me === "abdollahi" && ["ccampoule","ampoulepool","saleswork"].includes(view)) return true; if (view === "patientfiles") return can("patientfiles"); const pv = patientViewPerms[view]; if (Array.isArray(pv)) return pv.some(p => can(p)); if (view === "fin-pettycash" && typeof fin === "object" && fin.boxes.some(b => b.holder === internal.me)) return true; return can(viewPerm(view)); }
+function canView(view) { if (view === "overview" && session.authorized && !session.demo) return session.user?.role === "manager"; if (internal.me === "abdollahi" && ["ccampoule","ampoulepool","saleswork"].includes(view)) return true; if (view === "patientfiles") return can("patientfiles"); const pv = patientViewPerms[view]; if (Array.isArray(pv)) return pv.some(p => can(p)); if (view === "fin-pettycash" && typeof fin === "object" && fin.boxes.some(b => b.holder === internal.me)) return true; const perm = viewPerm(view); return Array.isArray(perm) ? perm.some(p => can(p)) : can(perm); }
 // منوها: گروه‌ها و آیتم‌های بالایی بر اساس دسترسی
 function applyPermNav() {
   // هر آیتم با دسترسی خودش؛ گروهی که هیچ آیتم مجاز ندارد پنهان می‌شود.
@@ -70,7 +70,7 @@ function loginScreen(mustChange = false) {
 }
 async function startSession() {
   try { const me = await api("/api/auth/me"); Object.assign(session, { demo: !!me.demo, user: me.user || null, roster: me.roster || [], roles: me.roles || {}, nbAppUrl: me.nbAppUrl || "" }); }
-  catch { session.demo = true; }
+  catch { document.body.classList.add("auth-locked"); loginScreen(false); return; }
   if (!session.demo) {
     if (!session.user) { document.body.classList.add("auth-locked"); loginScreen(false); return; }
     if (session.user.mustChange) { document.body.classList.add("auth-locked"); loginScreen(true); return; }
@@ -89,17 +89,23 @@ async function startSession() {
     if (["manager"].includes(session.user.role) || session.user.perms.includes("fin") || session.user.perms.includes("beauty")) session.finance = typeof loadFinanceSnapshot === "function" ? await loadFinanceSnapshot() : null;
     const sel = byId("internal-me"); internal.me = session.user.staffId; if (sel) { if (![...sel.options].some(o => o.value === internal.me)) sel.append(new Option(session.user.name, internal.me)); sel.value = internal.me; sel.disabled = session.user.role !== "manager"; sel.dispatchEvent(new Event("change")); }
     if (typeof loadFinanceUploads === "function" && (session.user.role === "manager" || session.user.perms.includes("fin"))) session.uploads = await loadFinanceUploads();
-    if (typeof loadAdsSheet === "function" && (session.user.role === "manager" || session.user.perms.includes("marketing"))) session.ads = await loadAdsSheet();
     if (typeof loadFinanceMonth === "function" && (session.user.role === "manager" || session.user.perms.includes("fin"))) session.month = await loadFinanceMonth();
     // ذخیرهٔ دائمی: بعد از ساخت همهٔ دادهٔ پایه، ثبت‌های ذخیره‌شده روی آن می‌نشیند و از این به بعد هر تغییر ذخیره می‌شود.
     if (typeof storeInit === "function") session.store = await storeInit();
+    if (typeof ads === "object") Object.values(ads.data.sources).forEach(rememberAdSource);
+    if (typeof loadAdsSheet === "function" && (session.user.role === "manager" || session.user.perms.includes("marketing"))) session.ads = await loadAdsSheet();
   } else {
     // دمو: فهرست «کاربر» همان چارت سازمانی است (بدون رمز)
     const sel = byId("internal-me"); if (sel) { for (const r of session.roster) if (!staff.some(s => s.id === r.staffId)) staff.push({ id: r.staffId, name: r.name, unit: r.unit }); options(sel, staff.map(x => { const r = rosterFor(x.id); return { id: x.id, name: r ? `${r.name} · ${r.roleName}` : `${x.name} · ${units[x.unit] || ""} (نمایشی)` }; }), internal.me); }
   }
   const btn = byId("manager-entry"); // دکمهٔ قدیمی «ورود مدیر» ← حساب من
   if (btn && /ورود مدیر/.test(btn.textContent)) { btn.textContent = session.demo ? "حساب من" : session.user.name; btn.onclick = ev => { ev.preventDefault(); ev.stopImmediatePropagation(); navigateToView("account"); }; }
-  applyPermNav(); if (!canView(location.hash.slice(1) || "overview")) navigateToView("mydesk");
+  session.authorized = true;
+  document.body.classList.remove("session-pending");
+  document.body.classList.toggle("overview-allowed", session.demo || session.user?.role === "manager");
+  const active = location.hash.slice(1).split("/")[0] || "overview";
+  applyPermNav(); if (!canView(active)) navigateToView("mydesk");
+  else if (active === "beautyfile" && typeof renderBeautyFile === "function") renderBeautyFile();
 }
 
 // ── صفحه‌ها ────────────────────────────────────────────────

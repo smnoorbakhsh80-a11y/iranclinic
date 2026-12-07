@@ -1338,6 +1338,8 @@ class PortalHandler(BaseHTTPRequestHandler):
 
     def _store_allowed(self, coll):
         """مجموعه‌های مالی فقط برای مدیر، دکتر، واحد مالی و (برای صندوق) پذیرش."""
+        if coll in {"fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns"}:
+            return self._is_manager() or self._can("fin")
         if not coll.startswith("fin."):
             return True
         return self._is_manager() or any(self._can(p) for p in ("fin", "finance-p", "fin-reception"))
@@ -1763,7 +1765,11 @@ class PortalHandler(BaseHTTPRequestHandler):
                 self._send(400, json.dumps({"error": "تغییرات معتبر نیست."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
             # نوشتن برای همهٔ کاربران واردشده (صندوق پذیرش و زیبایی سند مالی می‌سازند)؛ خواندن مالی فقط برای نقش‌های مالی.
-            ok = [c for c in changes if isinstance(c, dict)]
+            ok = [
+                c for c in changes if isinstance(c, dict)
+                and (c.get("c") not in ("fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns")
+                     or self._store_allowed(c["c"]))
+            ]
             try:
                 res = self.store.push_checked(u["username"], ok) if ok else {"version": self.store.version(), "applied": [], "conflicts": []}
             except portal_store.StoreError as exc:
@@ -1775,12 +1781,16 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/finance/upload":
+            kind = str(payload.get("kind") or "")
+            if not (self._is_manager() or self._can("fin") or (kind == "survey" and (self._can("support") or self._can("reports")))):
+                self._send(401, json.dumps({"error": "دسترسی بارگذاری این نوع فایل را ندارید."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
             try:
                 encoded = payload.get("contentBase64")
                 if not isinstance(encoded, str) or len(encoded) > 16 * 1024 * 1024:
                     raise finance_uploads.UploadError("فایل معتبر نیست.")
                 content = base64.b64decode(encoded, validate=True)
-                result = finance_uploads.store(_uploads_root(), str(payload.get("kind")), str(payload.get("fileName") or ""), content, payload.get("meta") if isinstance(payload.get("meta"), dict) else {})
+                result = finance_uploads.store(_uploads_root(), kind, str(payload.get("fileName") or ""), content, payload.get("meta") if isinstance(payload.get("meta"), dict) else {})
             except (finance_uploads.UploadError, ValueError, base64.binascii.Error) as exc:
                 self._send(400, json.dumps({"error": str(exc) or "فایل خوانده نشد."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return

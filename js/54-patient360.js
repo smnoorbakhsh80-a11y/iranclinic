@@ -48,6 +48,11 @@ function buildPanelFinance(pid) {
   root.append(el("h3", "ثبت‌های مالی پنل (ریال)"));
   repCards(root, [["ماندهٔ حساب بیمار", rial(fin.balance("010303", `party:${pid}`)), "مثبت = بدهکار"], ["ودیعهٔ آزاد", rial(fin.data.deposits.filter(x => x.patientId === pid).reduce((a, x) => a + fin.depositFree(x), 0))], ["اقساط باز", rial(fin.data.installments.filter(i => i.partyId === pid && i.status !== "paid").reduce((a, i) => a + i.amount - i.paid, 0))]]);
   root.append(dataTable(["تاریخ", "صورتحساب", "قابل پرداخت", "پرداخت", "مانده"], fin.data.bills.filter(b => b.patientId === pid).map(b => [jalaliText(b.date), b.rows.map(r => r.service.name).join("، "), rial(b.payable), rial(b.paid), rial(b.remaining)]), "صورتحساب صندوق ندارد."));
+  const caseIds = new Set(demo.state.cases.filter(c => c.personId === pid).map(c => c.id));
+  const billsByAp = new Map(fin.data.bills.filter(b => b.patientId === pid).map(b => [b.appointmentId,b]));
+  for (const r of demo.state.receptions.filter(r => caseIds.has(r.caseId) && (r.invoice?.paid || billsByAp.get(r.appointmentId)?.paid))) {
+    const det = el("details", undefined, "bt-section"); det.append(el("summary", `مقصد پرداخت · ${timestamp(r.at)}`), receptionPaymentDetails(r, billsByAp.get(r.appointmentId))); root.append(det);
+  }
   if(fin.data.bills.some(b=>b.patientId===pid&&b.externalLedger))root.append(el('p','صورتحساب‌های CRM با ماندهٔ اصلی نمایش داده شده‌اند؛ در ماندهٔ دفتر جدید دوباره سند نشده‌اند.','data-message'));
   for(const kind of ['factors','accounting-receipts','accounting-costs-payments','sanads']){
     const rows=(demo.state.externalSources?.crm[kind]||[]).filter(r=>r.personId===pid);

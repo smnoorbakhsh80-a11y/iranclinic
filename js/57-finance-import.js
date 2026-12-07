@@ -136,7 +136,7 @@ function importCrmAccounting(x, crm) {
   const F = r => r.fields || {}, num = v => Number(String(v || "").replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/[^\d.-]/g, "")) || 0;
   const clean = t => { const raw = String(t || "").replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)), digits = raw.replace(/\D/g, ""); const name = raw.replace(/[\d-]{5,}/g, " ").replace(/[-\s]+$/, "").replace(/\s+/g, " ").trim(); return { name: name.replace(/\s*-\s*/g, " - ").trim(), last4: digits.length >= 8 ? digits.slice(-4) : "" }; };
   const bankFor = text => { if (!String(text || "").trim()) return null; const { name, last4 } = clean(text), title = last4 ? `${name} (${last4})` : name; let b = fin.banks.find(b => b.name === title); if (!b) { try { fin.saveBank({ name: title, bank: name.split(" ")[0], holder: /کارتخوان/.test(name) ? "clinic" : "office", hasCheque: false, last4 }); rep.banks++; } catch { return null; } b = fin.banks.find(b => b.name === title); }
-    const list = /کارتخوان/.test(title) ? d.receptionCatalog.terminals : d.receptionCatalog.counterparties; if (b && !list.includes(title)) list.push(title); return b; };
+    const list = d.receptionCatalog.terminals; if (b && /کارتخوان/.test(title) && !list.includes(title)) list.push(title); return b; };
   const center = t => /زیبایی/.test(t) ? "beauty" : /آزمایش|سونو|آندوسک/.test(t) ? "partners" : "clinic";
   const acc = name => fin.accounts.find(a => a.name === name);
   for (const r of crm["accounting-costs-payments"] || []) {

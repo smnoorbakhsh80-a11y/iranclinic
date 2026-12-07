@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const as = who => run(`const s=document.querySelector('#internal-me');s.value='${who}';s.dispatchEvent(new Event('change'))`);
   const go = v => run(`navigateToView('${v}')`).then(() => wait(50));
-  const set = (root, label, value) => `(()=>{const l=Array.from(document.querySelectorAll('${root} label')).find(l=>l.querySelector(':scope>span')?.textContent===${JSON.stringify(label)});const c=l.querySelector('select,input,textarea');c.value=${JSON.stringify(value)};c.dispatchEvent(new Event('change'));})()`;
+  const set = (root, label, value) => `(()=>{const l=Array.from(document.querySelectorAll('${root} label')).find(l=>l.querySelector(':scope>span')?.textContent===${JSON.stringify(label)});const c=l.querySelector('select') || l.querySelector('input,textarea');c.value=${JSON.stringify(value)};c.dispatchEvent(new Event('change'));})()`;
   const pay = (root, i, method, amount, extra = '') => `(()=>{const r=document.querySelectorAll('${root} .pay-row')[${i}];const m=r.querySelector('select');m.value='${method}';m.dispatchEvent(new Event('change'));const a=r.querySelectorAll('input')[0];a.value='${amount}';a.dispatchEvent(new Event('blur'));${extra}})()`;
   const status = v => run(`document.querySelector('#${v}-status').textContent`);
   try {
@@ -37,7 +37,7 @@ const assert = require('node:assert/strict');
 
     // Guard: call-center staff cannot open finance pages; finance can.
     await as('salmani'); await go('fin-receipts');
-    assert.ok(await run(`document.querySelector('#fin-receipts-root').textContent.includes('فقط برای مدیر و مسئول مالی')`));
+    assert.ok(await run(`document.querySelector('#view-fin-receipts').hidden`));
     await as('finance'); await go('fin-receipts');
     await run(`finState['fin-receipts'].open='new';rerenderFin()`); await wait(20);
     await run(set('#fin-receipts-root', 'طرف حساب', 'demo-person-1') + ';' + pay('#fin-receipts-root', 0, 'pos', '۲ میلیون') + `;document.querySelector('#fin-receipts-root form').requestSubmit()`); await wait(40);
@@ -60,6 +60,7 @@ const assert = require('node:assert/strict');
     await go('fin-receipts'); await run(`finState['fin-receipts'].open='new';rerenderFin()`); await wait(20);
     await run(set('#fin-receipts-root', 'طرف حساب', 'demo-person-2') + ';' + pay('#fin-receipts-root', 0, 'cheque', '۳۰ میلیون', `const f=r.querySelectorAll('.pay-fields input');f[0].value='9001';f[1].value='بانک ج';f[3].value='1405/09/20';`) + `;document.querySelector('#fin-receipts-root form').requestSubmit()`); await wait(40);
     assert.ok((await status('fin-receipts')).includes('سند'), await status('fin-receipts'));
+    assert.ok(await run(`fin.data.cheques.some(c=>c.no==='9001')`), await status('fin-receipts'));
     await go('fin-cheques');
     await run(`const tr=Array.from(document.querySelectorAll('#fin-cheques-root tbody tr')).find(t=>t.textContent.includes('۹۰۰۱'));const s=tr.querySelector('select');s.value='collecting';Array.from(tr.querySelectorAll('button')).find(b=>b.textContent==='ثبت').click()`); await wait(30);
     await run(`const tr=Array.from(document.querySelectorAll('#fin-cheques-root tbody tr')).find(t=>t.textContent.includes('۹۰۰۱'));const s=tr.querySelector('select');s.value='cleared';Array.from(tr.querySelectorAll('button')).find(b=>b.textContent==='ثبت').click()`); await wait(30);
@@ -69,9 +70,22 @@ const assert = require('node:assert/strict');
     // Sale invoice from the warehouse; stock goes down; low stock shown on products.
     await go('inv-factors'); await run(`finState['inv-factors'].open='new';rerenderFin()`); await wait(20);
     const before = await run(`fin.stock('p-hernia-belt','wh-clinic')`);
-    await run(set('#inv-factors-root', 'طرف حساب', 'demo-person-3') + `;const r=document.querySelector('#inv-factors-root .minutes-row');r.querySelector('select').value='p-hernia-belt';r.querySelectorAll('select')[1].value='wh-clinic';document.querySelector('#inv-factors-root form').requestSubmit()`); await wait(40);
+    await run(set('#inv-factors-root', 'طرف حساب', 'demo-person-3') + `;const r=document.querySelector('#inv-factors-root .minutes-row');const wh=r.querySelector('select[aria-label=انبار]');wh.value='wh-clinic';wh.dispatchEvent(new Event('change'));r.querySelector('select[aria-label=کالا]').value='p-hernia-belt';document.querySelector('#inv-factors-root form').requestSubmit()`); await wait(40);
     assert.equal(await run(`fin.stock('p-hernia-belt','wh-clinic')`), before - 1);
     console.log('PASS sale invoice: product leaves the clinic warehouse with cost of goods and VAT vouchers.');
+
+    // Purchase: define a seller and stock item inline, then post a tax-free purchase.
+    await go('inv-factors'); await run(`finState['inv-factors'].open='new';rerenderFin()`);
+    await run(set('#inv-factors-root','نوع','purchase'));
+    const formRoot = '#inv-factors-root';
+    await run(set(formRoot,'نام فروشنده','فروشنده آزمایشی خرید') + `;Array.from(document.querySelectorAll('#inv-factors-root button')).find(b=>b.textContent==='ثبت طرف حساب خرید').click()`);
+    await run(set(formRoot,'نام کالا','سی‌سی آزمایشی') + ';' + set(formRoot,'گروه کالا','داروی آمپول') + ';' + set(formRoot,'واحد کالا','سی‌سی') + `;Array.from(document.querySelectorAll('#inv-factors-root button')).find(b=>b.textContent==='تعریف و افزودن کالا').click()`);
+    await run(`const r=document.querySelector('#inv-factors-root .minutes-row');r.querySelector('[aria-label="تعداد"]').value='۲٫۵';r.querySelector('[aria-label="قیمت واحد (ریال)"]').value='20000';document.querySelector('#inv-factors-root form').requestSubmit()`);
+    assert.equal(await run(`fin.data.factors.at(-1).tax`),0);
+    assert.equal(await run(`fin.data.factors.at(-1).total`),50000);
+    await go('fin-review');
+    assert.ok(await run(`document.querySelector('#fin-review-root').textContent.includes('مرور حساب‌ها (تراز)')`));
+    console.log('PASS purchase: inline seller and stock item, fractional quantity, zero VAT and ledger review.');
 
     // Deposit from the finance consultation (patient workspace).
     // (دکمهٔ ودیعه از مشاوره به درخواست مدیر حذف شد؛ حساب بیمار مستقیم باز می‌شود)

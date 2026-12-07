@@ -80,14 +80,15 @@ function svRecord(c) {
   if (typeof postopStagesBox === "function") { const sec = el("fieldset", undefined, "bt-section sv-stages"); sec.append(el("legend", "آزمایش، نسخهٔ مکمل و نظر پزشک")); sec.append(postopStagesBox(c)); rec.append(sec); }
   // ۳. ثبت تماس: نتیجه، و ادامهٔ مسیر (نوبت فردی، جلسهٔ گروهی، تعیین پشتیبان)
   const g = section(rec, "ثبت تماس", "نتیجه را انتخاب کنید؛ مسیر بعدی همان‌جا باز می‌شود."), res = el("select");
-  const outcomes = [["", "انتخاب کنید"], ["individual", "نوبت ویزیت فردی می‌گیرد"], ["group", "در جلسهٔ گروهی شرکت می‌کند"], ["inlist", "در فهرست جلسهٔ گروهی هست"], ["noanswer", "پاسخ نداد"], ["notcoming", "این مرحله نمی‌آید"], ["noowner", "پشتیبان نداشت (تعیین پشتیبان)"], ["other", "سایر"]];
+  const kind = field(g, "نوع تماس", finSel([["followup", "پیگیری ویزیت"], ["happy", "هپی‌کال (پیگیری رضایت)"]], "followup"));
+  const outcomes = [["", "انتخاب کنید"], ["satisfied", "راضی بود"], ["dissatisfied", "نارضایتی دارد"], ["individual", "نوبت ویزیت فردی می‌گیرد"], ["group", "در جلسهٔ گروهی شرکت می‌کند"], ["inlist", "در فهرست جلسهٔ گروهی هست"], ["noanswer", "پاسخ نداد"], ["notcoming", "این مرحله نمی‌آید"], ["noowner", "پشتیبان نداشت (تعیین پشتیبان)"], ["other", "سایر"]];
   options(res, outcomes.map(([id, name]) => ({ id, name })), ""); field(g, "نتیجهٔ تماس", res);
   const own = el("select"); options(own, demo.supportOwners, demo.supportOwners.includes(r.owner) ? r.owner : demo.supportOwners[0]); const ownF = field(g, "پشتیبان", own);
   const nd = dateInput(""); nd.dataset.date = "1"; nd.placeholder = "خالی = بدون تماس بعدی"; field(g, "تاریخ تماس بعدی", nd);
   const note = el("textarea"); note.maxLength = 300; note.rows = 2; field(g, "شرح تماس", note, true);
   const sync = () => { ownF.closest(".bt-field").classList.toggle("sv-hl", res.value === "noowner"); }; res.addEventListener("change", sync); sync();
   const save = action("ثبت تماس", () => { try { if (!res.value) throw new Error("نتیجهٔ تماس را انتخاب کنید."); const label = outcomes.find(o => o[0] === res.value)[1], next = readDate(nd) || "";
-    svContacts().push({ id: `svc-${svContacts().length + 1}-${Date.now().toString(36)}`, caseId: c.id, stage: r.next?.label || "", owner: own.value, result: label, note: note.value.trim(), nextDate: next, at: demo.now(), by: typeof staffName === "function" ? staffName(internal.me) : "" });
+    svContacts().push({ id: `svc-${svContacts().length + 1}-${Date.now().toString(36)}`, caseId: c.id, kind: kind.value, stage: r.next?.label || "", owner: own.value, result: label, note: note.value.trim(), nextDate: next, at: demo.now(), by: typeof staffName === "function" ? staffName(internal.me) : "" });
     c.history.push({ at: demo.now(), text: `تماس پشتیبانی (${r.next?.label || "—"}): ${label}${note.value.trim() ? ` · ${note.value.trim()}` : ""}` });
     if (res.value === "noowner" || own.value !== r.owner) { if (r.s) r.s.supportOwner = own.value; for (const f of r.fus) if (f.status !== "done") f.owner = own.value; }
     if (typeof storeSoon === "function") storeSoon();
@@ -98,7 +99,7 @@ function svRecord(c) {
     renderVisitBoard(); message("support-board-status", "تماس ثبت شد."); } catch (e) { message("support-board-status", e.message, true); } }, "refresh-button");
   const bar = el("div", undefined, "bt-actions"); bar.append(save); g.append(bar);
   // ۴. سوابق تماس
-  const h = section(rec, "سوابق تماس"), rows = [...svContacts().filter(x => x.caseId === c.id).map(x => [x.at, x.stage || "—", x.owner, x.result, x.note || "—", x.nextDate ? jalaliText(x.nextDate) : "—"]), ...demo.state.supportLogs.filter(l => l.caseId === c.id).map(l => [l.date, l.category || "—", l.owner, l.callType || "—", l.note || "—", l.nextAction || "—"])].sort((a, b) => String(b[0]).localeCompare(String(a[0])));
+  const h = section(rec, "سوابق تماس"), rows = [...svContacts().filter(x => x.caseId === c.id).map(x => [x.at, [x.kind === "happy" ? "هپی‌کال" : "", x.stage].filter(Boolean).join(" · ") || "—", x.owner, x.result, x.note || "—", x.nextDate ? jalaliText(x.nextDate) : "—"]), ...demo.state.supportLogs.filter(l => l.caseId === c.id).map(l => [l.date, l.category || "—", l.owner, l.callType || "—", l.note || "—", l.nextAction || "—"])].sort((a, b) => String(b[0]).localeCompare(String(a[0])));
   const hw = el("div", undefined, "bt-wide"); hw.append(dataTable(["تاریخ", "مرحله/موضوع", "پشتیبان", "نتیجه", "شرح", "بعدی"], rows.map(x => [jalaliText(String(x[0]).slice(0, 10)), ...x.slice(1)]), "تماسی ثبت نشده.")); h.append(hw);
   // ۵. خلاصهٔ بالینی (بسته، برای مراجعه)
   const sum = el("details", undefined, "auto-fields sv-summary"); sum.append(el("summary", "خلاصهٔ بالینی و نظر پزشکان")); sum.append(careSummary(c)); rec.append(sum);

@@ -50,12 +50,25 @@ function renderSiteForms() {
     siteState.report = reps; renderAll?.(); renderSiteForms(); if (typeof storeSoon === "function") storeSoon(); });
   if (siteState.report?.length) for (const r of siteState.report) up.append(el("p", `${r.kind}: ${faDigits(r.rows)} ردیف · ${faDigits(r.created)} لید تازه · ${faDigits(r.merged)} بیمار موجود · ${faDigits(r.skipped)} تکراری یا آزمایشی · ${faDigits(r.invalid)} بدون موبایل یا تاریخ معتبر`, "data-message"));
   root.append(up);
-  const leads = demo.state.leads.filter(l => ["فرم سایت", "فرم BMI", "تماس مستقیم ۰۹۲۱ (سایت)"].includes(l.source) && inRange(l.receivedDate || "", siteState) && (siteState.service === "all" || l.service === siteState.service) && (siteState.fit === "all" || (siteState.fit === "ok" ? /واجد شرایط/.test(l.screening?.result || "") : /واجد نیست/.test(l.screening?.result || ""))))
+  const manual = el("form", undefined, "panel bt-form"), g = section(manual, "ثبت لید دایرکتوری");
+  const source = field(g, "منبع", finSel(["ایزوویزیت", "دایرکتوری‌ها", ...Object.values(ads.data.sources)].filter((x, i, all) => all.indexOf(x) === i).map(x => [x, x]), "ایزوویزیت"));
+  const name = field(g, "نام و نام خانوادگی", textInput("", 100)), mobile = field(g, "شمارهٔ همراه", textInput("", 18)); mobile.inputMode = "tel";
+  const date = field(g, "تاریخ دریافت", dateInput(todayISO)), service = field(g, "خدمت", finSel([["surgery", "جراحی"], ["ampoule", "آمپول"]], "surgery")), note = field(g, "توضیحات", textInput("", 300), true);
+  actionsBar(manual, submitButton("ثبت لید دایرکتوری"));
+  manual.addEventListener("submit", e => { e.preventDefault(); guarded("websiteintake-status", () => {
+    const phone = sitePhone(mobile.value), receivedDate = readDate(date);
+    if (!phone || !receivedDate || !name.value.trim()) throw Error("نام، شمارهٔ همراه معتبر و تاریخ دریافت را وارد کنید.");
+    const p = demo.people.find(x => sitePhone(x.phone) === phone || sitePhone(x.phone2) === phone) || demo.registerPerson({ name: name.value.trim(), phone });
+    const label = rememberAdSource(source.value), result = demo.ingest(p.id, label, demo.owners[0], service.value, p.id, { receivedDate, note: note.value.trim() });
+    if (!result.duplicate) result.lead.intake = { ...(result.lead.intake || {}), "کانال ورود": "دایرکتوری" };
+    storeSoon(); renderAll(); renderSiteForms(); message("websiteintake-status", result.duplicate ? "این لید از قبل وجود دارد؛ رکورد تکراری ساخته نشد." : `لید ${label} ثبت شد.`);
+  }); }); root.append(manual);
+  const leads = demo.state.leads.filter(l => (["فرم سایت", "فرم BMI", "تماس مستقیم ۰۹۲۱ (سایت)"].includes(l.source) || l.intake?.["کانال ورود"] === "دایرکتوری") && inRange(l.receivedDate || "", siteState) && (siteState.service === "all" || l.service === siteState.service) && (siteState.fit === "all" || (siteState.fit === "ok" ? /واجد شرایط/.test(l.screening?.result || "") : /واجد نیست/.test(l.screening?.result || ""))))
     .sort((a, b) => String(b.receivedDate).localeCompare(String(a.receivedDate)));
   const body = listShell(root, [dateRangeControl(siteState, renderSiteForms, "تاریخ ورود"),
     selectFilter("خدمت", [["all", "همه"], ["surgery", "جراحی"], ["ampoule", "آمپول"]], siteState.service, v => { siteState.service = v; renderSiteForms(); }),
-    selectFilter("غربالگری آمپول", [["all", "همه"], ["ok", "واجد شرایط"], ["no", "واجد نیست"]], siteState.fit, v => { siteState.fit = v; renderSiteForms(); })], ["نام", "تاریخ", "خدمت", "غربالگری", "کال‌سنتر مسئول", "وضعیت"]);
-  for (const l of leads.slice(0, 400)) rowWith(body, person(l.personId), () => openOperatorLead(l, "websiteintake"), [jalaliText(l.receivedDate), `${demo.services[l.service] || ""}${l.requestedTherapeutic ? " (درمانی)" : ""}`, l.screening ? `${l.screening.result}${l.screening.bmi ? ` · BMI ${faDigits(l.screening.bmi)}` : ""}` : "—", opLabel(l.owner), ccStatusTag(ccState(l))]);
-  if (!leads.length) emptyRow(body, "لید سایتی در این بازه نیست. فایل فرم‌ها را بالا بارگذاری کنید.", 6);
+    selectFilter("غربالگری آمپول", [["all", "همه"], ["ok", "واجد شرایط"], ["no", "واجد نیست"]], siteState.fit, v => { siteState.fit = v; renderSiteForms(); })], ["نام", "تاریخ", "منبع", "خدمت", "غربالگری", "کال‌سنتر مسئول", "وضعیت"]);
+  for (const l of leads.slice(0, 400)) rowWith(body, person(l.personId), () => openOperatorLead(l, "websiteintake"), [jalaliText(l.receivedDate), l.source || "—", `${demo.services[l.service] || ""}${l.requestedTherapeutic ? " (درمانی)" : ""}`, l.screening ? `${l.screening.result}${l.screening.bmi ? ` · BMI ${faDigits(l.screening.bmi)}` : ""}` : "—", opLabel(l.owner), ccStatusTag(ccState(l))]);
+  if (!leads.length) emptyRow(body, "لید سایتی در این بازه نیست. فایل فرم‌ها را بالا بارگذاری کنید.", 7);
 }
 document.addEventListener("clinic:view", e => { if (e.detail === "websiteintake") renderSiteForms(); });

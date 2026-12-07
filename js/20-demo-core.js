@@ -66,6 +66,17 @@ const formatRial = digits => digits === "" ? "" : Number(digits).toLocaleString(
 // روی خروج از فیلد مبلغ را با جداکننده نشان می‌دهد؛ اگر نامعتبر بود فیلد را علامت می‌زند.
 function moneyField(input) {
   input.inputMode = "text"; input.placeholder ||= "ریال؛ مثلاً ۱۵۰٬۰۰۰٬۰۰۰ یا ۱۵۰ میلیون";
+  input.addEventListener("input", () => {
+    if (!/^[0-9۰-۹٠-٩,٬]+$/.test(input.value)) return;
+    const pos = input.selectionStart ?? input.value.length;
+    const count = input.value.slice(pos).replace(/[,٬]/g, "").length;
+    const digits = normalizeDigits(input.value).replace(/[,٬]/g, "");
+    if (digits.length > 13) return;
+    input.value = formatRial(digits);
+    let at = input.value.length, rest = count;
+    while (at && rest > 0) { if (!/[,٬]/.test(input.value[--at])) rest--; }
+    input.setSelectionRange?.(at, at);
+  });
   input.addEventListener("blur", () => { try { const d = parseRial(input.value); input.value = formatRial(d); input.removeAttribute("aria-invalid"); input.title = ""; } catch (e) { input.setAttribute("aria-invalid", "true"); input.title = e.message; } });
   return input;
 }

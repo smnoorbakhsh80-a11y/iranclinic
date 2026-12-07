@@ -133,7 +133,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     record.totals.paidToCounterparties=record.totals.equipment+record.totals.room;
     const c=caseRecord(s.caseId);if(s.finance)(s.financeHistory ||= []).push(s.finance);s.finance=record;c.responsible=s.status==='completed'?s.supportOwner:'پزشک';c.history.push({at:record.at,text:'اطلاعات مالی عمل ثبت شد؛ '+record.recordedBy});return record;
   }
-  function validate(input, exceptId) {
+  function validate(input, exceptId, walkIn = false) {
     const supportCase=input.supportCaseId&&state.cases.find(c=>c.id===input.supportCaseId);if(input.supportCaseId&&(!supportCase||supportCase.personId!==input.personId||supportCase.owner!==input.owner||supportCase.source!==input.source||supportCase.service!==input.service))throw Error("نوبت باید به همین پروندهٔ پشتیبانی وصل باشد.");
     requireValue(input.personId, people.map(p => p.id), "مراجع نمایشی را انتخاب کنید.");
     requireValue(input.source, sources, "منبع لید معتبر نیست.");
@@ -148,7 +148,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const parsed = new Date(`${input.date}T${input.time}:00Z`);
     if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 16) !== `${input.date}T${input.time}`) throw new Error("تاریخ یا ساعت معتبر نیست.");
     const active = state.appointments.filter(a => a.id !== exceptId && ["booked","arrived"].includes(a.status));
-    if (active.some(a => a.date === input.date && a.time === input.time && (a.personId === input.personId || ((a.provider?(a.provider===(input.provider||defaultProvider(input.service))):a.service===input.service) && !(input.groupId && input.appointmentMode==="group" && a.groupId===input.groupId && a.provider===(input.provider || "دکتر ایرانمنش")))))) {
+    if (active.some(a => a.date === input.date && a.time === input.time && (a.personId === input.personId || (!walkIn && !a.walkIn && (a.provider?(a.provider===(input.provider||defaultProvider(input.service))):a.service===input.service) && !(input.groupId && input.appointmentMode==="group" && a.groupId===input.groupId && a.provider===(input.provider || "دکتر ایرانمنش")))))) {
       throw new Error("این مراجع یا جایگاه خدمت در این ساعت نوبت دارد؛ ساعت دیگری انتخاب کنید.");
     }
   }
@@ -277,7 +277,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if(!pending.length)return addSalesFollowup(leadId,date);
     pending.forEach((f,i)=>{f.dueAt=new Date(target.getTime()+i*48*3600000).toISOString();f.scheduleType="dated";});l.followupDate=date;return pending[0];
   }
-  const appointmentCategories = { obesity: "جراحی چاقی", ampoule: "آمپول", therapeutic: "درمانی", postop: "بعد عمل", beauty: "زیبایی", supportvisit:"ویزیت پشتیبانی", online:"ویزیت آنلاین" };
+  const appointmentCategories = { nutrition: "ویزیت تغذیه", obesity: "جراحی چاقی", ampoule: "آمپول", therapeutic: "درمانی", postop: "بعد عمل", beauty: "زیبایی", supportvisit:"ویزیت پشتیبانی", online:"ویزیت آنلاین" };
   // جدول نوبت‌دهی: هر ردیف = روز هفته (۰ شنبه … ۶ جمعه)، پزشک، بخش، خدمات، ساعت شروع و پایان، طول نوبت (دقیقه) و ظرفیت هر نوبت.
   // اگر جدولی تعریف نشده باشد، همان ساعت‌های پیش‌فرض با ظرفیت یک استفاده می‌شود. روز تعطیل نوبت ندارد.
   const hhmm=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v));
@@ -306,7 +306,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
   function slots(date,service,personId,exceptId,criteria={}){
     const provider=criteria.provider||defaultProvider(service);
     const taken=time=>state.appointments.filter(a=>a.id!==exceptId&&['booked','arrived'].includes(a.status)&&a.date===date&&a.time===time);
-    return daySlots(date,{...criteria,provider:(state.bookingSchedule?.rows||[]).length?criteria.provider:undefined}).filter(x=>{const here=taken(x.time);return !here.some(a=>a.personId===personId)&&here.filter(a=>a.provider?a.provider===provider:a.service===service).length<x.capacity;}).map(x=>x.time);
+    return daySlots(date,{...criteria,provider:(state.bookingSchedule?.rows||[]).length?criteria.provider:undefined}).filter(x=>{const here=taken(x.time);return !here.some(a=>a.personId===personId)&&here.filter(a=>!a.walkIn && (a.provider?a.provider===provider:a.service===service)).length<x.capacity;}).map(x=>x.time);
   }
   function bookingMeta(input){
     const recordedBy=input.recordedBy===undefined?input.owner:input.recordedBy,createdFrom=input.createdFrom || (input.leadId?"callcenter":"reception"),mode=input.appointmentMode || "individual";
@@ -324,18 +324,27 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     for(const row of batch){validate(row);bookingMeta(row);bookingDepartment(row);if(!state.surgeries.some(s=>s.status==="completed"&&caseRecord(s.caseId).personId===row.personId))throw new Error("همهٔ اعضای گروه باید عمل تأییدشده داشته باشند.");}
     nextId("demo-group");return batch.map(row=>book(row));
   }
-  function book(input) {
-    validate(input);
+  function registerWalkIn({personId, service, provider, department, recordedBy, source = "تماس مستقیم کلینیک"}) {
+    const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Tehran", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).formatToParts(clock());
+    const get = k => parts.find(p => p.type === k).value;
+    const date = `${get("year")}-${get("month")}-${get("day")}`, time = `${get("hour")}:${get("minute")}`;
+    const existing = state.appointments.find(a => a.personId === personId && a.service === service && a.date === date && ["arrived", "booked"].includes(a.status) && !state.receptions.some(r => r.appointmentId === a.id));
+    if (existing) return existing.status === "arrived" ? existing : setStatus(existing.id, "arrived");
+    const a = book({personId, service, provider, department, date, time, source, owner:"پذیرش", createdFrom:"reception", recordedBy}, true);
+    return setStatus(a.id, "arrived");
+  }
+  function book(input, walkIn = false) {
+    validate(input, undefined, walkIn);
     const meta=bookingMeta(input);
     const department=bookingDepartment(input);
-    const provider=input.provider||defaultProvider(input.service);requireValue(provider,['دکتر ایرانمنش','پزشک زیبایی','متخصص تغذیه'],'ارائه‌دهنده معتبر نیست.');
-    const category = input.category || (input.service === "ampoule" ? "ampoule" : input.service === "beauty" ? "beauty" : "obesity");
+    const provider=input.provider||defaultProvider(input.service);requireValue(provider,providerNames(),"پزشک را از فهرست نوبت‌دهی انتخاب کنید.");
+    const category = /تغذیه/.test(department || "") || meta.createdFrom === "nutrition" ? "nutrition" : input.category || (input.service === "ampoule" ? "ampoule" : input.service === "beauty" ? "beauty" : "obesity");
     requireValue(category, Object.keys(appointmentCategories), "نوع نوبت معتبر نیست.");
     if(category==='supportvisit'&&(!input.supportCaseId||meta.createdFrom!=='support'||!state.supportLogs.some(l=>l.caseId===input.supportCaseId)&&!(state.supportBoardRecords||[]).some(r=>r.caseId===input.supportCaseId)))throw Error('ویزیت پشتیبانی باید به پروندهٔ دارای سابقهٔ پشتیبانی متصل باشد.');
     if ((category === "ampoule") !== (input.service === "ampoule")) throw new Error("نوع نوبت با خدمت هم‌خوان نیست.");
     if (category === "postop" && !state.surgeries.some(s => s.status === "completed" && state.cases.find(c => c.id === s.caseId)?.personId === input.personId)) throw new Error("نوبت بعد عمل فقط برای بیماری است که عملش تأیید شده.");
     const a = { id: nextId("demo-appointment"), personId: input.personId, source: input.source, owner: input.owner, service: input.service, ...meta, department, category, date: input.date, time: input.time, status: "booked", history: [{ at: stamp(), text: `رزرو نوبت ${appointmentCategories[category]} توسط ${meta.recordedBy}` }] };
-    a.provider=provider;if(input.supportCaseId)a.supportCaseId=input.supportCaseId;
+    a.provider=provider;if(walkIn)a.walkIn=true;if(input.supportCaseId)a.supportCaseId=input.supportCaseId;
     state.appointments.push(a);
     if (input.leadId) {
       const l = state.leads.find(l => l.id === input.leadId);
@@ -446,12 +455,20 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     }
     v.cashDesk = input.cashDesk === undefined ? receptionCatalog.cashDesks[0] : input.cashDesk;
     v.terminal = input.terminal === undefined ? receptionCatalog.terminals[0] : input.terminal;
-    v.counterparty = input.counterparty === undefined ? receptionCatalog.counterparties[0] : input.counterparty;
+    v.counterparty = input.counterparty ?? "";
     requireValue(v.cashDesk, receptionCatalog.cashDesks, "نام صندوق معتبر نیست.");
     requireValue(v.terminal, receptionCatalog.terminals, "شمارهٔ کارتخوان معتبر نیست.");
-    requireValue(v.counterparty, receptionCatalog.counterparties, "طرف حساب معتبر نیست.");
+    if (v.counterparty || v.counterpartyPayment) requireValue(v.counterparty, receptionCatalog.counterparties, "طرف حساب معتبر نیست؛ حساب را انتخاب کنید.");
+    if (input.paymentMethod && input.paymentMethod !== "ثبت نشده") {
+      requireValue(input.paymentMethod, ["نقدی", "کارتخوان", "کارت‌به‌کارت", "ودیعه", "اقساط", "طرف حساب", "ترکیبی"], "نوع پرداخت معتبر نیست.");
+      v.paymentMethod = input.paymentMethod;
+    }
     const discount = v.centerDiscount + v.doctorDiscount + v.festivalDiscount;
     if (discount > v.amount) throw new Error("جمع تخفیف‌ها از مبلغ صورتحساب بیشتر است.");
+    if (Number(input.tariffReduction) > 0) {
+      if (!String(input.discountApprovedBy || "").trim()) throw Error("کاهش تعرفهٔ پذیرش نیاز به تأیید مدیر دارد.");
+      v.tariffReduction = Math.round(Number(input.tariffReduction));
+    }
     // سقف تخفیف بدون تأیید مدیر: ۱۰٪ مبلغ (تصمیم مدیر ۱۴۰۵/۰۹/۱۴)؛ تخفیف جشنواره قاعدهٔ خودش را دارد.
     const approvedBy = typeof input.discountApprovedBy === "string" ? input.discountApprovedBy.trim().slice(0, 60) : "";
     if (v.centerDiscount + v.doctorDiscount > Math.floor(v.amount * INVOICE_DISCOUNT_CAP / 100) && !approvedBy) throw new Error(`تخفیف بیش از ${INVOICE_DISCOUNT_CAP}٪ مبلغ صورتحساب است؛ تأیید مدیر لازم است.`);
@@ -466,7 +483,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
   function normalizeProfile(profile = {}) {
     const allowed = {
       // فهرست‌های CRM (receptionCatalog.lists) به‌علاوهٔ مقدارهای قدیمی معتبرند.
-      reason: ["ثبت نشده", "مشاوره جراحی", "آمپول", "درمانی", "ویزیت بعد عمل", "زیبایی", "پیگیری پس از عمل", ...(receptionCatalog.lists?.reasons || [])], doctor: ["ثبت نشده", ...receptionCatalog.doctors.map(d => d.name)],
+      reason: ["ثبت نشده", "ویزیت تغذیه", "مشاوره جراحی", "آمپول", "درمانی", "ویزیت بعد عمل", "زیبایی", "پیگیری پس از عمل", ...(receptionCatalog.lists?.reasons || [])], doctor: ["ثبت نشده", ...receptionCatalog.doctors.map(d => d.name)],
       province: ["ثبت نشده", "تهران", "سایر استان‌ها", ...(receptionCatalog.lists?.provinces || [])], session: ["ثبت نشده", "ویزیت اولیه", "ویزیت پیگیری", ...(receptionCatalog.lists?.visits || [])],
       gender: receptionCatalog.genders, discount: receptionCatalog.discounts, department: receptionCatalog.departments.map(d => d.name),
       assistant: receptionCatalog.assistants.map(d => d.name), device: receptionCatalog.devices.map(d => d.name),
@@ -477,6 +494,11 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (profile.service !== undefined) {
       requireValue(profile.service, (receptionCatalog.services[profile.department] || []).map(s => s.name), "خدمت با بخش انتخاب‌شده سازگار نیست.");
       out.service = profile.service;
+    }
+    if (profile.services !== undefined) {
+      const available = (receptionCatalog.services[profile.department] || []).map(s => s.name);
+      if (!Array.isArray(profile.services) || profile.services.some(s => !available.includes(s))) throw new Error("خدمت‌های دیگر باید از فهرست همان بخش انتخاب شوند.");
+      out.services = [...new Set([out.service, ...profile.services].filter(Boolean))];
     }
     for (const [key, max] of Object.entries(profileTextLimits)) if (profile[key] !== undefined) {
       if (typeof profile[key] !== "string" || profile[key].length > max) throw new Error(`متن «${({ city: "شهر", job: "شغل", region: "منطقه", tag: "برچسب", surgeryHistory: "سابقه جراحی", meds: "داروهای مصرفی", specialDisease: "بیماری خاص", surgeryGoal: "هدف جراحی" })[key] || key}» حداکثر ${max} نویسه است.`);
@@ -534,6 +556,17 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     mirrorProfile(c, profileOnly);
     c.history.push({ at: r.at, text: `پذیرش ثبت شد: ${visit}` });
     if (c.service === "surgery") c.responsible = "قوتی";
+    return r;
+  }
+  function editBeautyReception(receptionId, updates) {
+    const r = state.receptions.find(x => x.id === receptionId);
+    if (!r || appointment(r.appointmentId).service !== "beauty") throw new Error("پذیرش زیبایی پیدا نشد.");
+    const { department } = r.profile || {};
+    const clean = normalizeProfile({ department, service: updates.service, services: updates.services, doctor: updates.doctor });
+    const c = caseRecord(r.caseId);
+    r.profile = { ...r.profile, ...clean };
+    r.editedAt = stamp();
+    c.history.push({ at: r.editedAt, text: "اطلاعات پذیرش زیبایی اصلاح شد." });
     return r;
   }
   // Referral to another unit (support or beauty). One open referral per person and destination; the origin is kept.
@@ -853,7 +886,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
         state.appointments.splice(state.appointments.indexOf(o), 1); ap++; } }
     return { followups: fu, appointments: ap };
   }
-  return { setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  return { setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 

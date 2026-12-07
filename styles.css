@@ -1609,6 +1609,7 @@ dialog.command input { width: 100%; min-height: 54px; padding: 0 18px; border: 0
 .patient-comms .list-filters, .patient-docs .list-filters { flex-wrap: wrap; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* ورود و پرداختی */
+body:not(.overview-allowed) #view-overview { display: none !important; }
 body.auth-locked .app-shell, body.auth-locked main, body.auth-locked aside { filter: blur(6px); pointer-events: none; user-select: none; }
 .login-screen { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(20, 42, 71, .55); }
 .login-card { width: min(420px, 100%); display: grid; gap: 12px; }
@@ -2431,3 +2432,7 @@ label:has(> #demo-reception-referrer-text), .bt-field:has(#demo-reception-referr
 .nv-receipt-list { margin: 6px 0; padding-inline-start: 18px; }
 .fd-phone .fd-phone-hint { grid-column: 2; color: var(--green-dark); }
 @media (max-width: 520px) { .fd-phone .fd-phone-hint { grid-column: 1 / -1; } }
+
+.fin-search-picker { display: grid; gap: .3rem; min-width: 0; }
+.fin-search-picker > * { min-width: 0; width: 100%; }
+.pay-rows .warning { display: block; }

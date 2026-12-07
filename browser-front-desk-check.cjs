@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),{connect}=require('./tools/cdp.cjs');
   console.log('PASS acquaintance method from site/Instagram is locked.');
   stage='reception';await run(`navigateToView('reception')`);await wait(80);
   await run(`demo.receptionCatalog.services[byId('demo-reception-department').value]=[{code:'1',name:'خدمت آزمایشی',price:15000000}];syncReceptionServices('خدمت آزمایشی');const s=byId('demo-reception-service');s.value='خدمت آزمایشی';s.dispatchEvent(new Event('change',{bubbles:true}))`);await wait(40);
-  assert.equal(await run(`byId('demo-reception-inv-amount').value`),'15000000','service price fills the amount');
+  assert.equal(await run(`parseRial(byId('demo-reception-inv-amount').value)`),'15000000','service price fills the amount');
   await run(`byId('demo-reception-inv-card2card').value='۲٬۰۰۰٬۰۰۰'`);assert.ok(await run(`(()=>{try{demo.computeInvoice(collectInvoice());return false}catch(e){return /حساب مقصد/.test(e.message)}})()`),'card-to-card needs an account');
   await run(`const a=byId('demo-reception-inv-card2card-account');a.selectedIndex=1`);assert.equal(await run(`demo.computeInvoice(collectInvoice()).paid`),2000000);
   assert.ok(await run(`!!byId('demo-reception-inv-counterparty').offsetParent&&!!byId('demo-reception-mobile2')`),'counterparty visible; second phone field');

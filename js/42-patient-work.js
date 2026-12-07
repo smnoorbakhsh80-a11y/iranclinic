@@ -335,6 +335,12 @@ function nutritionRecord(v) {
       action("ویزیت انجام شد", () => guarded("nutrition-status", () => { const dt = readDate(date) || todayISO; if (!v.scheduled || dt !== v.dueDate) pa.scheduleNutrition(v.id, dt, { past: true }); pa.setNutritionPayment(v.id, pay.value); pa.visitNutrition(v.id, note.value, { sixMonth: sixBox.checked }); nutritionState.open = null; renderNutrition(); message("nutrition-status", `ویزیت ${person(v.personId)} ثبت شد.`); }), "text-button"),
       reason, action("لغو", () => guarded("nutrition-status", () => { pa.cancelNutrition(v.id, reason.value); nutritionState.open = null; renderNutrition(); }), "text-button"));
   } else if (v.result) field(section(form, "نتیجه"), "خلاصهٔ ویزیت", el("output", v.result), true);
+  const labBox = el("details", undefined, "bt-section"); labBox.append(el("summary", "آزمایش‌ها"));
+  const readLabs = labResultFields(labBox, v.labResults);
+  labBox.append(action("ذخیرهٔ آزمایش‌ها", () => guarded("nutrition-status", () => {
+    v.labResults = Object.fromEntries(Object.entries(readLabs()).filter(([, value]) => value));
+    storeSoon(); message("nutrition-status", "نتایج آزمایش ذخیره شد.");
+  }))); form.append(labBox);
   const hist = el("details", undefined, "auto-fields"); hist.open = true; hist.append(el("summary", "سابقه"), renderHistory(v.history)); form.append(hist);
   return form;
 }

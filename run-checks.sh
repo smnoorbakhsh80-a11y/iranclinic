@@ -32,6 +32,7 @@ echo "$OUT" | grep -q '^ℹ fail 0' || { echo "$OUT" | grep -B2 -A12 '✖' | hea
 python3 -W ignore -m unittest -q test_auth 2>&1 | tail -1 | sed "s/$/ ← auth (python)/"; python3 -W ignore -m unittest -q test_auth >/dev/null 2>&1 || FAIL=1
 python3 -W ignore -m unittest -q test_store 2>&1 | tail -1 | sed "s/$/ ← store (python)/"; python3 -W ignore -m unittest -q test_store >/dev/null 2>&1 || FAIL=1
 python3 -W ignore -m unittest -q test_sms 2>&1 | tail -1 | sed "s/$/ ← sms (python)/"; python3 -W ignore -m unittest -q test_sms >/dev/null 2>&1 || FAIL=1
+python3 -B -m unittest -q test_finance_uploads || FAIL=1
 [[ "$1" == "model" ]] && exit $FAIL
 if [[ "$1" == "--browser" ]]; then
   TARGET_CHECK="$2"
