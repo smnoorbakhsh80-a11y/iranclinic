@@ -265,3 +265,23 @@ test("supplier invoice spends a posted patient cheque at its face value just onc
   assert.throws(()=>f.saveFactor(input),/چک دریافتی آزاد/);
   assert.equal(f.stock("p-protein","wh-central"),before); assert.ok(balanced(f));
 });
+
+test("Surgery automation never reposts a saved surgery revision or leaves vouchers after a failed cheque", () => {
+  const {d,f}=setup(), c={id:"case-qa-sync",personId:P(d),service:"surgery",history:[]};
+  const cheque={amount:500,number:"SYNC-QA",bank:"سامان",dueDate:DAY};
+  const record={at:"qa-original",equipmentPayments:[{amount:1000,account:"bank:bank-a"}],roomPayments:[],cheques:[cheque],receipts:[]};
+  const s={id:"surgery-qa-sync",caseId:c.id,date:DAY,location:d.surgeryLocations[0],status:"planned",finance:record};
+  d.state.cases.push(c);d.state.surgeries.push(s);f.sync();
+  const after=f.data.vouchers.length, cheques=f.data.cheques.length;
+  assert.equal(f.balance("010201","bank:bank-a"),1000);
+  f.sync();
+  assert.equal(f.data.vouchers.length,after);
+  s.financeHistory=[record];s.finance={...record,at:"qa-edit"};
+  f.sync();
+  assert.equal(f.data.vouchers.length,after);assert.equal(f.data.cheques.length,cheques);
+  assert.match(f.syncErrors().find(x=>x.key.endsWith(":qa-edit")).error,/قبلاً سند/);
+  d.state.surgeries.push({...s,id:"surgery-qa-invalid",financeHistory:[],finance:{...record,at:"qa-conflicting-cheque"}});
+  f.sync();
+  assert.equal(f.data.vouchers.length,after);assert.equal(f.data.cheques.length,cheques);
+  assert.ok(f.syncErrors().find(x=>x.key.includes("surgery-qa-invalid")));
+});

@@ -601,8 +601,22 @@ function createFinance(d, today) {
   // ── همگام‌سازی با بقیهٔ پرتال (یک‌بار برای هر رکورد) ─────────────────
   function sync() {
     let n = 0; const once = (key, fn) => { if (F.synced[key]) return; const auto = globalThis.clinicAuto || (k => f => f()); try { F.synced[key] = auto(key)(fn) || true; n++; } catch (e) { F.synced[key] = { error: e.message }; } };
-    for (const s of st.surgeries) if (s.finance) once(`surgery-finance:${s.id}:${s.finance.at}`, () => {
-      const c = st.cases.find(c => c.id === s.caseId), pid = c?.personId, fin = s.finance, lines = [], unmatched = [];
+    const cases = new Map(st.cases.map(c => [c.id, c]));
+    const appts = new Map(st.appointments.map(a => [a.id, a]));
+    const billed = new Set(F.bills.map(b => b.appointmentId).filter(Boolean));
+    const priorKeys = new Set(Object.keys(F.synced).filter(k => k.startsWith("surgery-finance:") && F.synced[k]?.hasPosting));
+    const posted = new Set(F.vouchers.filter(v => ["surgery-finance","surgery-receipt"].includes(v.source?.kind)).map(v => v.source.id));
+    const alreadyIssued = new Set(Object.values(F.synced).filter(v => typeof v === "string"));
+    for (const s of st.surgeries) if (s.finance) once(`surgery-finance:${s.id}:${s.finance.at}`, () => tx(() => {
+      const currentKey = `surgery-finance:${s.id}:${s.finance.at}`;
+      const oldVersions = s.financeHistory || [];
+      const oldKeys = oldVersions.map(x => `surgery-finance:${s.id}:${x.at}`).filter(k => k !== currentKey);
+      const c = cases.get(s.caseId), pid = c?.personId, fin = s.finance, lines = [], unmatched = [];
+      if (!pid) fail("پروندهٔ بیمار برای صدور سند عمل پیدا نشد.");
+      const postedChequeIds = new Set(F.vouchers.filter(v => v.source?.kind === "surgery-cheque").map(v => v.source.id));
+      const priorCheque = oldVersions.some(x => (x.cheques || []).some(ch => F.cheques.some(q => q.partyId === pid && q.bank === ch.bank && q.no === ch.number && postedChequeIds.has(q.id))));
+      if (posted.has(s.id) || priorCheque || oldKeys.some(k => priorKeys.has(k) || F.synced[k]?.voucher && F.synced[k].voucher !== "no-cost"))
+        fail("مالی این عمل قبلاً سند دارد؛ این نسخه دوباره سند نمی‌خورد. اصلاح را با حسابداری پیگیری کنید.");
       const hosp = parties.find(p => p.hospital === s.location)?.id || "hospital-1";
       // هر ردیف دو اثر دارد (مثل شیت «ثبت واریزی»): هزینه نزد طرف حساب، و واریزی بیمار به «حساب دریافت‌کننده».
       // تجهیزات: هزینه فقط از مصرف انبار اتاق عمل (کارتریج، لیگاشور…) ثبت می‌شود تا دوبار شمرده نشود؛ ردیف تجهیزات فقط واریزی بیمار است.
@@ -616,18 +630,18 @@ function createFinance(d, today) {
         // واریزی بیمار به حساب دریافت‌کننده، از بدهی بیمار کم می‌شود (درآمد = قیمت توافق، در تأیید انجام عمل).
         lines.push({ ...(r ? { moein: r.moein, tafsili: r.tafsili } : { moein: "010301", tafsili: `unmatched:${norm(accText)}` }), debit: amount, desc: `واریزی بیمار · ${label}` }, { ...partyAccount(pid), credit: amount });
       };
-      for (const r of fin.equipmentPayments || []) if (r.amount) row(r.amount, r.account, "هزینهٔ تجهیزات عمل", r.counterparty, "supplier-1", "تجهیزات", false);
-      for (const r of fin.roomPayments || []) if (r.amount) row(r.amount, r.counterparty, "هزینهٔ اتاق عمل", r.counterparty, "or-team", "اتاق عمل (اور)");
+      for (const r of fin.equipmentPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ تجهیزات عمل", r.counterparty, "supplier-1", "تجهیزات", false);
+      for (const r of fin.roomPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ اتاق عمل", r.counterparty, "or-team", "اتاق عمل (اور)");
       if (fin.hospitalDebt) lines.push({ moein: expenseCode("هزینهٔ بیمارستان"), debit: fin.hospitalDebt }, { ...partyAccount(hosp), credit: fin.hospitalDebt });
       const v = lines.length ? post({ date: s.date, desc: `مالی عمل ${party(pid).name} · هزینه‌ها و واریزی`, source: { kind: "surgery-finance", id: s.id }, costCenter: "surgery", lines }) : null;
       for (const ch of fin.cheques || []) { const cq = registerCheque({ direction: "in", no: ch.number, bank: ch.bank, amount: ch.amount, dueDate: ch.dueDate, partyId: pid }); post({ date: s.date, desc: `چک دریافتی عمل ${party(pid).name}`, source: { kind: "surgery-cheque", id: cq.id }, costCenter: "surgery", lines: [{ moein: "010401", tafsili: `cheque:${cq.id}`, debit: ch.amount }, { ...partyAccount(pid), credit: ch.amount }] }); }
       for (const r of fin.receipts || []) { const b = resolveAccount(r.bank); if (!b) unmatched.push(r.bank); post({ date: r.date || s.date, desc: `دریافت بانکی عمل ${party(pid).name}`, source: { kind: "surgery-receipt", id: s.id }, costCenter: "surgery", lines: [{ ...(b ? { moein: b.moein, tafsili: b.tafsili } : { moein: "010301", tafsili: `unmatched:${norm(r.bank)}` }), debit: r.amount }, { ...partyAccount(pid), credit: r.amount }] }); }
-      return { voucher: v?.id || "no-cost", unmatched };
-    });
+      return { voucher: v?.id || "no-cost", unmatched, hasPosting: !!(v || fin.cheques?.length || fin.receipts?.length) };
+    })());
     // درآمد عمل = قیمت توافق اتاق قوتی، یک بار در تأیید انجام عمل؛ بیمار به همین مبلغ بدهکار می‌شود.
     // صورتحساب فرم پذیرش (مثل بلوک مالی پذیرش CRM) بی‌واسطهٔ صندوق وارد دفتر می‌شود؛ پذیرش‌های تاریخی واردشده نه.
-    for (const r of st.receptions.filter(r => r.invoice && !r.importedHistorical && !F.bills.some(b => b.appointmentId && b.appointmentId === r.appointmentId))) once(`reception-invoice:${r.id}`, () => {
-      const inv = r.invoice, c = st.cases.find(x => x.id === r.caseId), pid = c?.personId; if (!pid || !inv.payable) return true; party(pid);
+    for (const r of st.receptions.filter(r => r.invoice && !r.importedHistorical && !billed.has(r.appointmentId))) once(`reception-invoice:${r.id}`, () => {
+      const inv = r.invoice, c = cases.get(r.caseId), pid = c?.personId; if (!pid || !inv.payable) return true; party(pid);
       const desk = /تنخواه/.test(inv.cashDesk) ? (/زیبایی|قاسمی/.test(inv.cashDesk) ? "petty-beauty" : "petty-clinic") : /ارزی/.test(inv.cashDesk) ? "box-fx" : "box-cash";
       const acct = (text, fallback) => { const a = resolveAccount(text); return a ? { moein: a.moein, tafsili: a.tafsili } : fallback; };
       const lines = [], add = (l, amt) => { if (amt > 0) lines.push({ ...l, debit: amt }); };
@@ -640,7 +654,7 @@ function createFinance(d, today) {
       add({ moein: "040102", tafsili: `party:${pid}`, desc: "مصرف ودیعه" }, inv.deposit);
       add({ moein: "010303", tafsili: `party:${pid}`, desc: inv.installment ? "بدهی / اقساط" : "مانده" }, inv.remaining - cp);
       lines.push({ moein: "070101", tafsili: `section:${c.service}`, credit: inv.payable, desc: "درآمد پذیرش (پس از تخفیف)" });
-      return post({ date: String(r.at || now()).slice(0, 10), desc: `پذیرش · ${inv.note || c.service}`, source: { kind: "reception", id: r.id }, costCenter: c.service === "beauty" ? "beauty" : c.service === "ampoule" ? "ampoule" : "clinic", lines }).id;
+      return post({ date: appts.get(r.appointmentId)?.date || String(r.at || now()).slice(0, 10), desc: `پذیرش · ${inv.note || c.service}`, source: { kind: "reception", id: r.id }, costCenter: c.service === "beauty" ? "beauty" : c.service === "ampoule" ? "ampoule" : "clinic", lines }).id;
     });
     for (const s of st.surgeries.filter(s => s.status === "completed" && !s.importedHistorical)) once(`surgery-revenue:${s.id}`, () => { const c = st.cases.find(x => x.id === s.caseId), price = Number(String(c?.room?.["قیمت"] || "").replace(/\D/g, "")); if (!price) return "no-price"; return post({ date: s.actualDate || s.date, desc: `درآمد عمل ${s.type || ""} · ${party(c.personId).name}`, source: { kind: "surgery-revenue", id: s.id }, costCenter: "surgery", lines: [{ ...partyAccount(c.personId), debit: price }, { moein: "070102", tafsili: `party:${c.personId}`, credit: price }] }).id; });
     for (const s of st.surgeries.filter(s => s.doctorRecord?.items && !s.importedHistorical)) for (const [i, it] of s.doctorRecord.items.entries()) once(`or-item:${s.id}:${i}`, () => { const p = products.find(p => p.name === it.name); if (!p) return "not-stocked"; return stockOut({ productId: p.id, warehouseId: "wh-or", qty: it.quantity || 1, date: s.actualDate || s.date, source: { kind: "or-use", id: s.id }, costCenter: "surgery", negativeOk: true }).id; });
@@ -648,10 +662,10 @@ function createFinance(d, today) {
       const p = /اسپارتینا/.test(dose.medicine) ? product(inCc ? "p-spartina-cc" : "p-spartina-25") : /مونجارو/.test(dose.medicine) ? product("p-mounjaro-5") : null;
       if (!p) fail("داروی تزریق به کالای انبار وصل نشده است.");
       if (inCc && p.unit !== "سی‌سی") fail("واحد ثبت تزریق با واحد انبار یکی نیست.");
-      const prior = F.issues.find(i => i.caseId === c.id && i.date === dose.date && i.costCenter === "ampoule" && i.lines.some(l => l.productId === p.id && (!inCc || l.qty === dose.dose)) && !Object.values(F.synced).includes(i.id));
-      if (prior) return prior.id;
+      const prior = F.issues.find(i => i.caseId === c.id && i.date === dose.date && i.costCenter === "ampoule" && i.lines.some(l => l.productId === p.id && (!inCc || l.qty === dose.dose)) && !alreadyIssued.has(i.id));
+      if (prior) { alreadyIssued.add(prior.id); return prior.id; }
       return api.stockOut({ productId: p.id, warehouseId: "wh-central", qty: inCc ? dose.dose : 1, date: dose.date, source: { kind: "ampoule-dose", id: dose.id }, costCenter: "ampoule", negativeOk: !inCc }).id; });
-    for (const pp of st.productPurchases || []) once(`purchase:${pp.id}`, () => { const c = st.cases.find(c => c.id === pp.caseId), p = products.find(x => x.name === pp.product) || products.find(x => x.id === "p-other"); return saveFactor({ type: "sale", date: pp.date, partyId: c.personId, costCenter: "clinic", lines: [{ productId: p.id, qty: pp.quantity, warehouseId: "wh-clinic" }], desc: `فروش در پشتیبانی · ${pp.owner}`, source: { kind: "support-purchase", id: pp.id } }).id; });
+    for (const pp of st.productPurchases || []) once(`purchase:${pp.id}`, () => { const c = cases.get(pp.caseId), p = products.find(x => x.name === pp.product) || products.find(x => x.id === "p-other"); return api.saveFactor({ type: "sale", date: pp.date, partyId: c.personId, costCenter: "clinic", lines: [{ productId: p.id, qty: pp.quantity, warehouseId: "wh-clinic" }], desc: `فروش در پشتیبانی · ${pp.owner}`, source: { kind: "support-purchase", id: pp.id } }).id; });
     return n;
   }
   // کسری انبار: مصرفی که ثبت شده ولی خریدش ثبت نشده (فاکتور خرید یا حواله لازم است).
