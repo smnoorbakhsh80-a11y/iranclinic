@@ -43,15 +43,21 @@ class Store:
     def push(self, user, changes):
         return self.push_checked(user, changes)["version"]
 
-    def push_checked(self, user, changes):
+    def push_checked(self, user, changes, *, atomic=False):
         """ثبت تغییرها. اگر تغییری «bv» (نسخهٔ پایه‌ای که کاربر دیده) داشته باشد و همکار دیگری بعد از آن همین رکورد را عوض کرده باشد،
         آن تغییر ثبت نمی‌شود و در «conflicts» با دادهٔ تازهٔ سرور برمی‌گردد تا مرورگر فیلدبه‌فیلد ادغام کند (هیچ ثبتی بی‌صدا پاک نمی‌شود)."""
         if not isinstance(changes, list) or len(changes) > MAX_BATCH:
             raise StoreError("تغییرات معتبر نیست.")
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         applied, conflicts = [], []
-        with self.lock:
+        with self.lock, self.db:
             v = self.version()
+            if atomic:
+                for ch in changes:
+                    coll, rid = ch["c"], ch["id"]
+                    row = self.db.execute("SELECT version FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
+                    if (row[0] if row else 0) != ch.get("bv"):
+                        return {"version": v, "applied": [], "conflicts": [], "stale": True}
             for ch in changes:
                 if not isinstance(ch, dict):
                     raise StoreError("تغییر معتبر نیست.")

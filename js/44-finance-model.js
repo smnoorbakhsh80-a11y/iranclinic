@@ -8,7 +8,7 @@
 function createFinance(d, today) {
   const st = d.state;
   if (st.finance) return st.finance.api;
-  const F = st.finance = { seq: 0, vouchers: [], receipts: [], costs: [], transfers: [], cheques: [], chequebooks: [], deposits: [], installments: [], bills: [], factors: [], moves: [], whTransfers: [], counts: [], companyInvoices: [], exOps: [], synced: {}, settings: { inventoryMethod: "average", allowNegative: false, doctorShareFrom: "net", referrerShareFrom: "net", taxPercent: 10, chequeAlertDays: 3, maxDiscountPercent: 10, standardUse: {} }, issues: [], payrollRuns: [], payrollConfig: {}, payrollInputs: {} };
+  const F = st.finance = { seq: 0, vouchers: [], receipts: [], costs: [], transfers: [], cheques: [], chequebooks: [], deposits: [], installments: [], bills: [], factors: [], fixedAssets: [], moves: [], whTransfers: [], counts: [], companyInvoices: [], exOps: [], synced: {}, settings: { inventoryMethod: "average", allowNegative: false, doctorShareFrom: "net", referrerShareFrom: "net", taxPercent: 10, chequeAlertDays: 3, maxDiscountPercent: 10, standardUse: {} }, issues: [], payrollRuns: [], payrollConfig: {}, payrollInputs: {} };
   const now = () => d.now();
   const id = p => `${p}-${globalThis.clinicId ? globalThis.clinicId(() => ++F.seq) : ++F.seq}`;
   const fail = m => { throw new Error(m); };
@@ -20,7 +20,7 @@ function createFinance(d, today) {
   // ── کدینگ: گروه ← کل ← معین؛ ماهیت درست (بدهی، حقوق صاحبان سهام، درآمد، فروش، برگشت از خرید = بستانکار).
   const groups = [["01", "دارایی‌های جاری", "debit", "balance"], ["02", "دارایی‌های ثابت", "debit", "balance"], ["03", "بدهی‌های غیرجاری", "credit", "balance"], ["04", "بدهی‌ها", "credit", "balance"], ["05", "حقوق صاحبان سهام", "credit", "balance"], ["06", "هزینه‌ها", "debit", "pl"], ["07", "درآمدها", "credit", "pl"], ["08", "خرید", "debit", "pl"], ["09", "فروش", "credit", "pl"], ["10", "حساب‌های انتظامی", "debit", "balance"], ["11", "برگشت از خرید", "credit", "pl"], ["12", "برگشت از فروش", "debit", "pl"], ["13", "قیمت تمام‌شده", "debit", "pl"], ["16", "امانی", "credit", "balance"], ["17", "ضایعات", "debit", "pl"], ["18", "اسناد انتظامی", "credit", "balance"]];
   const moeins = [
-    ["010101", "صندوق‌ها"], ["010102", "تنخواه‌گردان‌ها"], ["010201", "بانک‌های ریالی"], ["010301", "اشخاص"], ["010302", "پزشکان"], ["010303", "بیماران"], ["010304", "آزمایشگاه"], ["010305", "تکنسین"], ["010306", "معرف"], ["010307", "بیمه"],
+    ["020101", "دارایی ثابت"], ["010101", "صندوق‌ها"], ["010102", "تنخواه‌گردان‌ها"], ["010201", "بانک‌های ریالی"], ["010301", "اشخاص"], ["010302", "پزشکان"], ["010303", "بیماران"], ["010304", "آزمایشگاه"], ["010305", "تکنسین"], ["010306", "معرف"], ["010307", "بیمه"],
     ["010401", "اسناد دریافتنی نزد صندوق"], ["010402", "اسناد در جریان وصول نزد بانک"], ["010501", "موجودی کالا"], ["010701", "پیش‌پرداخت"],
     ["040101", "اسناد پرداختنی"], ["040102", "پیش‌دریافت (ودیعهٔ) بیماران"], ["040103", "مالیات بر ارزش افزودهٔ فروش"], ["040104", "حقوق و دستمزد پرداختنی"],
     ["070101", "درآمد خدمات پذیرش"], ["070102", "درآمد عمل جراحی"], ["070103", "سایر درآمدها"], ["070104", "تخفیفات دریافتی"],
@@ -82,7 +82,7 @@ function createFinance(d, today) {
     const p = { id: id("supplier"), name, type, supplier: true }; parties.push(p); return p;
   }
   const partyAccount = pid => ({ moein: partyTypes[party(pid).type][1], tafsili: `party:${pid}` });
-  const tafsiliName = t => { if (!t) return ""; const [k, v] = t.split(":"); return k === "party" ? (parties.find(p => p.id === v)?.name || d.people.find(p => p.id === v)?.name || v) : k === "box" ? boxes.find(b => b.id === v)?.name : k === "bank" ? banks.find(b => b.id === v)?.name : k === "exchange" ? exchanges.find(x => x.id === v)?.name : k === "section" ? (typeof sections !== "undefined" ? sections.find(x => x.id === v)?.name : v) : k === "product" ? products.find(p => p.id === v)?.name : k === "wh" ? warehouses.find(w => w.id === v)?.name : v; };
+  const tafsiliName = t => { if (!t) return ""; const [k, v] = t.split(":"); return k === "party" ? (parties.find(p => p.id === v)?.name || d.people.find(p => p.id === v)?.name || v) : k === "box" ? boxes.find(b => b.id === v)?.name : k === "bank" ? banks.find(b => b.id === v)?.name : k === "exchange" ? exchanges.find(x => x.id === v)?.name : k === "section" ? (typeof sections !== "undefined" ? sections.find(x => x.id === v)?.name : v) : k === "product" ? products.find(p => p.id === v)?.name : k === "asset" ? F.fixedAssets.find(x=>x.id===v)?.name || v : k === "wh" ? warehouses.find(w => w.id === v)?.name : v; };
 
   // ── سند و دفتر روزنامه ─────────────────────────────────────────
   function post({ date, desc, source, costCenter = "", lines, type = "final" }) {
@@ -97,11 +97,11 @@ function createFinance(d, today) {
     const v = { id: id("v"), fixedNo: F.vouchers.length + 1, refNo: ++fy.lastRefNo, fiscalYear: fy.id, date, type, costCenter, desc, source: source || { kind: "manual", id: "" }, lines: clean, total: dr, createdBy: F.user || "", at: now(), status: "active" };
     F.vouchers.push(v); return v;
   }
-  function voidVoucher(vid, reason) {
+  function voidVoucher(vid, reason, date = today()) {
     const v = F.vouchers.find(x => x.id === vid) || fail("سند پیدا نشد.");
     if (v.status !== "active") fail("این سند قبلاً ابطال شده است.");
     if (!String(reason || "").trim()) fail("علت ابطال را بنویسید.");
-    const r = post({ date: today(), desc: `ابطال سند ${v.fixedNo}: ${reason}`, source: { kind: "void", id: v.id }, costCenter: v.costCenter, lines: v.lines.map(l => ({ ...l, debit: l.credit, credit: l.debit })) });
+    const r = post({ date, desc: `ابطال سند ${v.fixedNo}: ${reason}`, source: { kind: "void", id: v.id }, costCenter: v.costCenter, lines: v.lines.map(l => ({ ...l, debit: l.credit, credit: l.debit })) });
     v.status = "void"; v.voidedBy = r.id; return r;
   }
   const manualVoucher = data => post({ ...data, source: { kind: "manual", id: "" }, type: data.type === "temp" ? "temp" : "final" });
@@ -281,6 +281,32 @@ function createFinance(d, today) {
     const items = packages.find(p => p.id === sv.packageId)?.items || (sv.productId ? [{ productId: sv.productId, qty: 1 }] : []);
     return items.map(x => ({ ...x, name: product(x.productId).name, cost: avgCost(x.productId, sv.warehouseId || warehouseId) }));
   }
+  function saveService(data) {
+    const name = String(data.name || "").trim(), section = sections.find(x => x.id === data.sectionId);
+    if (!name || name.length > 100 || !section) fail("نام و بخش خدمت را مشخص کنید.");
+    if (services.some(x => x.sectionId === section.id && norm(x.name) === norm(name))) fail("این خدمت در همین بخش وجود دارد.");
+    const price = pos(data.price, "تعرفه خدمت"), code = id("sv");
+    if (data.productId && data.packageId) fail("یکی از کالا یا پکیج را انتخاب کنید.");
+    if (data.productId) product(data.productId);
+    if (data.packageId && !packages.some(p => p.id === data.packageId)) fail("پکیج معتبر نیست.");
+    if (data.doctorId && party(data.doctorId).type !== "doctor") fail("پزشک را انتخاب کنید.");
+    const value = { id:code, code:code.toUpperCase(), custom:true, name, sectionId:section.id, priceFree:price, priceInsurance:price, doctorId:data.doctorId || "", warehouseId:wh(data.warehouseId).id, productId:data.productId || "", packageId:data.packageId || "", active:true };
+    services.push(value); return value;
+  }
+  function saveFixedAsset({ name, date, amount, partyId, invoiceNo, payments = [] }) {
+    name = String(name || "").trim(); invoiceNo = String(invoiceNo || "").trim();
+    if (!name || name.length > 120 || !invoiceNo) fail("نام دارایی و شمارهٔ فاکتور لازم است.");
+    if (!["company","person"].includes(party(partyId).type)) fail("فروشنده را انتخاب کنید.");
+    if (F.fixedAssets.some(x => x.partyId === partyId && x.invoiceNo === invoiceNo && x.name === name)) fail("این دارایی برای همین فروشنده و فاکتور قبلاً ثبت شده است.");
+    amount = pos(amount,"بهای دارایی");
+    if (sumRows(payments) > amount) fail("پرداخت بیشتر از بهای دارایی است.");
+    const code = id("asset");
+    const voucher = post({ date, desc:`خرید دارایی ثابت · ${name} · فاکتور ${invoiceNo}`, costCenter:"finance",source:{kind:"fixed-asset",id:code},
+      lines:[{moein:"020101",tafsili:`asset:${code}`,debit:amount},{...partyAccount(partyId),credit:amount}] });
+    const receipt = payments.length ? saveReceipt({ direction:"out",date,partyId,payments,desc:`تسویهٔ دارایی ${code}` }) : null;
+    const row = {id:code,code:code.toUpperCase(),name,date,amount,partyId,invoiceNo,voucherId:voucher.id,receiptId:receipt?.id || null};
+    F.fixedAssets.push(row); return row;
+  }
   function computeBill({ lines, discounts = {}, payments = [], festivalId = "", approvedBy = "" }) {
     if (!lines?.length) fail("دست‌کم یک خدمت انتخاب کنید.");
     const rows = lines.map((l, i) => { const sv = services.find(s => s.id === l.serviceId) || fail(`خدمت ردیف ${i + 1} معتبر نیست.`); const qty = pos(l.qty || 1, "تعداد"), unitPrice = l.unitPrice == null ? sv.priceFree : pos(l.unitPrice, "تعرفه"), price = unitPrice * qty, insurance = int(l.insuranceShare || 0, "سهم بیمه"); if (unitPrice < sv.priceFree && !approvedBy) fail("کاهش تعرفه فقط با تأیید مدیر مجاز است."); if (insurance > price) fail(`سهم بیمه ردیف ${i + 1} بیشتر از قیمت است.`); return { ...l, qty, service: sv, price, insurance, doctorId: l.doctorId || sv.doctorId, net: price - insurance }; });
@@ -302,7 +328,7 @@ function createFinance(d, today) {
     checkInstallments(installments, b.remaining);
     const consumption = b.rows.flatMap(r => {
       const pk = packages.find(p => p.id === r.service.packageId);
-      return (pk?.items || []).map(it => ({ productId: it.productId, warehouseId: r.service.warehouseId || warehouseId, qty: it.qty * r.qty, costCenter: sections.find(s => s.id === r.service.sectionId).costCenter }));
+      return (pk?.items || (r.service.custom && r.service.productId ? [{productId:r.service.productId,qty:1}] : [])).map(it => ({ productId: it.productId, warehouseId: r.service.warehouseId || warehouseId, qty: it.qty * r.qty, costCenter: sections.find(s => s.id === r.service.sectionId).costCenter }));
     });
     const visit = appointmentId && st.receptions.find(r => r.appointmentId === appointmentId);
     const used = visit?.issueId ? F.issues.find(i => i.id === visit.issueId) : null;
@@ -598,6 +624,43 @@ function createFinance(d, today) {
     return { surgeries: done.length, items: Object.values(out), team };
   }
 
+  function postReceptionInvoice(r, inv, c, date) {
+    const pid = c.personId; if (!inv.payable) return null; party(pid);
+      const desk = /تنخواه/.test(inv.cashDesk) ? (/زیبایی|قاسمی/.test(inv.cashDesk) ? "petty-beauty" : "petty-clinic") : /ارزی/.test(inv.cashDesk) ? "box-fx" : "box-cash";
+      const acct = (text, fallback) => { const a = resolveAccount(text); return a ? { moein: a.moein, tafsili: a.tafsili } : fallback; };
+      const lines = [], add = (l, amt) => { if (amt > 0) lines.push({ ...l, debit: amt }); };
+      add({ moein: desk.startsWith("petty") ? "010102" : "010101", tafsili: `box:${desk}`, desc: `نقدی · ${inv.cashDesk}` }, inv.cash);
+      const terminal = posList.find(x => x.name === inv.terminal || x.id === inv.terminal) || (/زیبایی/.test(inv.terminal) ? posList[1] : /پذیرش|عمومی/.test(inv.terminal) ? posList[0] : null);
+      const terminalAccount = terminal ? { moein: "010201", tafsili: `bank:${terminal.bankId}` } : acct(inv.terminal, { moein: "010301", tafsili: `unmatched:${inv.terminal || "کارتخوان نامشخص"}` });
+      add({ ...terminalAccount, desc: `کارتخوان ${inv.terminal}${inv.cardRef ? ` · ${inv.cardRef}` : ""}` }, inv.card);
+      add({ ...acct(inv.cardToCardAccount, { moein: "010301", tafsili: `unmatched:${inv.cardToCardAccount || "بانک نامشخص"}` }), desc: `کارت به کارت · ${inv.cardToCardAccount}${inv.cardToCardRef ? ` · ${inv.cardToCardRef}` : ""}` }, inv.cardToCard || 0);
+      const cp = Math.min(inv.counterpartyPayment || 0, inv.remaining); add({ ...acct(inv.counterparty, { moein: "010301", tafsili: `unmatched:${inv.counterparty}` }), desc: `واریز به طرف حساب · ${inv.counterparty}` }, cp);
+      add({ moein: "040102", tafsili: `party:${pid}`, desc: "مصرف ودیعه" }, inv.deposit);
+      add({ moein: "010303", tafsili: `party:${pid}`, desc: inv.installment ? "بدهی / اقساط" : "مانده" }, inv.remaining - cp);
+      lines.push({ moein: "070101", tafsili: `section:${c.service}`, credit: inv.payable, desc: "درآمد پذیرش (پس از تخفیف)" });
+      return post({ date, desc: `پذیرش · ${inv.note || c.service}`, source: { kind: "reception", id: r.id }, costCenter: c.service === "beauty" ? "beauty" : c.service === "ampoule" ? "ampoule" : "clinic", lines }).id;
+  }
+  function correctReceptionInvoice({ receptionId, invoice, reason, date = today(), actor, expectedVoucher }) {
+    const r = st.receptions.find(x => x.id === receptionId);
+    const c = r && st.cases.find(x => x.id === r.caseId);
+    if (!c || !["surgery","beauty","ampoule"].includes(c.service) || r.importedHistorical || !r.invoice) fail("این صورتحساب پذیرش در پنل قابل اصلاح نیست.");
+    if (F.bills.some(b => b.appointmentId === r.appointmentId)) fail("برای این نوبت سند صندوق جدا صادر شده است.");
+    if (!String(reason || "").trim() || !String(actor || "").trim()) fail("علت اصلاح و ثبت‌کننده لازم است.");
+    const active = F.vouchers.filter(v => v.source?.kind === "reception" && v.source.id === r.id && v.status === "active");
+    if (active.length > 1 || (active[0]?.id || "") !== expectedVoucher) fail("سند تغییر کرده یا چند سند فعال دارد؛ صفحه را تازه کنید یا به حسابداری ارجاع دهید.");
+    const next = d.computeInvoice(invoice);
+    if (!next.payable) fail("برای لغو کامل صورتحساب از مسیر ابطال حسابداری استفاده کنید.");
+    const previous = r.invoice;
+    if (JSON.stringify(next) === JSON.stringify(previous)) fail("مبلغ یا مقصد پرداخت را تغییر دهید.");
+    const previousId = active[0]?.id;
+    const reversalId = previousId ? voidVoucher(previousId, String(reason).trim(), date).id : null;
+    const voucherId = postReceptionInvoice(r, next, c, date);
+    (r.invoiceHistory ||= []).push({ invoice: previous, voucherId: previousId, reversalId, reason: String(reason).trim(), at: now(), by: actor });
+    r.invoice = next;
+    F.synced[`reception-invoice:${r.id}`] = voucherId;
+    return { voucherId, reversalId };
+  }
+
   // ── همگام‌سازی با بقیهٔ پرتال (یک‌بار برای هر رکورد) ─────────────────
   function sync() {
     let n = 0; const once = (key, fn) => { if (F.synced[key]) return; const auto = globalThis.clinicAuto || (k => f => f()); try { F.synced[key] = auto(key)(fn) || true; n++; } catch (e) { F.synced[key] = { error: e.message }; } };
@@ -641,20 +704,8 @@ function createFinance(d, today) {
     // درآمد عمل = قیمت توافق اتاق قوتی، یک بار در تأیید انجام عمل؛ بیمار به همین مبلغ بدهکار می‌شود.
     // صورتحساب فرم پذیرش (مثل بلوک مالی پذیرش CRM) بی‌واسطهٔ صندوق وارد دفتر می‌شود؛ پذیرش‌های تاریخی واردشده نه.
     for (const r of st.receptions.filter(r => r.invoice && !r.importedHistorical && !billed.has(r.appointmentId))) once(`reception-invoice:${r.id}`, () => {
-      const inv = r.invoice, c = cases.get(r.caseId), pid = c?.personId; if (!pid || !inv.payable) return true; party(pid);
-      const desk = /تنخواه/.test(inv.cashDesk) ? (/زیبایی|قاسمی/.test(inv.cashDesk) ? "petty-beauty" : "petty-clinic") : /ارزی/.test(inv.cashDesk) ? "box-fx" : "box-cash";
-      const acct = (text, fallback) => { const a = resolveAccount(text); return a ? { moein: a.moein, tafsili: a.tafsili } : fallback; };
-      const lines = [], add = (l, amt) => { if (amt > 0) lines.push({ ...l, debit: amt }); };
-      add({ moein: desk.startsWith("petty") ? "010102" : "010101", tafsili: `box:${desk}`, desc: `نقدی · ${inv.cashDesk}` }, inv.cash);
-      const terminal = posList.find(x => x.name === inv.terminal || x.id === inv.terminal) || (/زیبایی/.test(inv.terminal) ? posList[1] : /پذیرش|عمومی/.test(inv.terminal) ? posList[0] : null);
-      const terminalAccount = terminal ? { moein: "010201", tafsili: `bank:${terminal.bankId}` } : acct(inv.terminal, { moein: "010301", tafsili: `unmatched:${inv.terminal || "کارتخوان نامشخص"}` });
-      add({ ...terminalAccount, desc: `کارتخوان ${inv.terminal}${inv.cardRef ? ` · ${inv.cardRef}` : ""}` }, inv.card);
-      add({ ...acct(inv.cardToCardAccount, { moein: "010301", tafsili: `unmatched:${inv.cardToCardAccount || "بانک نامشخص"}` }), desc: `کارت به کارت · ${inv.cardToCardAccount}${inv.cardToCardRef ? ` · ${inv.cardToCardRef}` : ""}` }, inv.cardToCard || 0);
-      const cp = Math.min(inv.counterpartyPayment || 0, inv.remaining); add({ ...acct(inv.counterparty, { moein: "010301", tafsili: `unmatched:${inv.counterparty}` }), desc: `واریز به طرف حساب · ${inv.counterparty}` }, cp);
-      add({ moein: "040102", tafsili: `party:${pid}`, desc: "مصرف ودیعه" }, inv.deposit);
-      add({ moein: "010303", tafsili: `party:${pid}`, desc: inv.installment ? "بدهی / اقساط" : "مانده" }, inv.remaining - cp);
-      lines.push({ moein: "070101", tafsili: `section:${c.service}`, credit: inv.payable, desc: "درآمد پذیرش (پس از تخفیف)" });
-      return post({ date: appts.get(r.appointmentId)?.date || String(r.at || now()).slice(0, 10), desc: `پذیرش · ${inv.note || c.service}`, source: { kind: "reception", id: r.id }, costCenter: c.service === "beauty" ? "beauty" : c.service === "ampoule" ? "ampoule" : "clinic", lines }).id;
+      if (!cases.has(r.caseId)) return true;
+      return postReceptionInvoice(r, r.invoice, cases.get(r.caseId), appts.get(r.appointmentId)?.date || String(r.at || now()).slice(0, 10));
     });
     for (const s of st.surgeries.filter(s => s.status === "completed" && !s.importedHistorical)) once(`surgery-revenue:${s.id}`, () => { const c = st.cases.find(x => x.id === s.caseId), price = Number(String(c?.room?.["قیمت"] || "").replace(/\D/g, "")); if (!price) return "no-price"; return post({ date: s.actualDate || s.date, desc: `درآمد عمل ${s.type || ""} · ${party(c.personId).name}`, source: { kind: "surgery-revenue", id: s.id }, costCenter: "surgery", lines: [{ ...partyAccount(c.personId), debit: price }, { moein: "070102", tafsili: `party:${c.personId}`, credit: price }] }).id; });
     for (const s of st.surgeries.filter(s => s.doctorRecord?.items && !s.importedHistorical)) for (const [i, it] of s.doctorRecord.items.entries()) once(`or-item:${s.id}:${i}`, () => { const p = products.find(p => p.name === it.name); if (!p) return "not-stocked"; return stockOut({ productId: p.id, warehouseId: "wh-or", qty: it.quantity || 1, date: s.actualDate || s.date, source: { kind: "or-use", id: s.id }, costCenter: "surgery", negativeOk: true }).id; });
@@ -681,16 +732,44 @@ function createFinance(d, today) {
   })();
 
   // هر ثبت «همه یا هیچ»: اگر جایی خطا داد، همهٔ تغییرهای همان ثبت برمی‌گردد (چک، سند، قسط، حرکت انبار).
-  const KEYS = ["vouchers", "receipts", "costs", "transfers", "cheques", "chequebooks", "deposits", "installments", "bills", "factors", "moves", "whTransfers", "counts", "companyInvoices", "exOps", "issues", "payrollRuns"];
+  const KEYS = ["vouchers", "receipts", "costs", "transfers", "cheques", "chequebooks", "deposits", "installments", "bills", "factors", "fixedAssets", "moves", "whTransfers", "counts", "companyInvoices", "exOps", "issues", "payrollRuns"];
   const tx = fn => (...args) => {
     const snap = { seq: F.seq, years: fiscalYears.map(y => y.lastRefNo), fest: festivals.map(f => f.used), data: Object.fromEntries(KEYS.map(k => [k, JSON.parse(JSON.stringify(F[k]))])) };
     try { return fn(...args); } catch (e) { F.seq = snap.seq; fiscalYears.forEach((y, i) => { y.lastRefNo = snap.years[i]; }); festivals.forEach((f, i) => { f.used = snap.fest[i]; }); for (const k of KEYS) { const byId = new Map(F[k].map(o => [o.id, o])); F[k].length = 0; for (const saved of snap.data[k]) { const o = byId.get(saved.id); if (o) { for (const key of Object.keys(o)) delete o[key]; Object.assign(o, saved); F[k].push(o); } else F[k].push(saved); } } throw e; }
   };
   const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
     post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, addChequebook, registerCheque, chequeAction, dueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
-    serviceMaterials, computeBill, saveBill, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
-  const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
-  const api = { ...api0, get data() { return F; }, withReceptionIssue: tx((input, admit) => { const issue = saveIssue(input); const reception = admit(); reception.issueId = issue.id; return reception; }) }; for (const k of writes) api[k] = tx(api0[k]);
+    saveService, saveFixedAsset, serviceMaterials, computeBill, saveBill, correctReceptionInvoice, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
+  const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "correctReceptionInvoice", "saveFixedAsset", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
+  const api = { ...api0, get data() { return F; }, withReceptionIssue: tx((input, admit) => {
+    const issue = saveIssue(input);
+    const reception = admit();
+    issue.caseId = reception.caseId;
+    reception.issueId = issue.id;
+    return reception;
+  }) };
+  for (const k of writes) api[k] = tx(api0[k]);
+  api.prepareReceptionCorrection = input => {
+    const r = st.receptions.find(x => x.id === input.receptionId);
+    if (!r) fail("پذیرش پیدا نشد.");
+    const saved = {...r, invoiceHistory:r.invoiceHistory?.slice()}, key = `reception-invoice:${r.id}`, previous = F.synced[key];
+    const stop = {}; let changes;
+    try {
+      tx(() => {
+        const run = globalThis.clinicAuto || (_key => fn => fn());
+        const {voucherId,reversalId} = run(`reception-correction:${input.receptionId}:${input.expectedVoucher || "first"}`)(() => correctReceptionInvoice(input));
+        changes = [{c:"demo.state.receptions",id:r.id,d:JSON.parse(JSON.stringify(r))},{c:"fin.synced",id:key,d:voucherId},
+          ...[input.expectedVoucher,reversalId,voucherId].filter(Boolean).map(id=>({c:"fin.vouchers",id,d:{...F.vouchers.find(v=>v.id===id)}}))];
+        throw stop;
+      })();
+    } catch (e) { if (e !== stop) throw e; }
+    finally {
+      r.invoice=saved.invoice;
+      if (saved.invoiceHistory) r.invoiceHistory=saved.invoiceHistory; else delete r.invoiceHistory;
+      if (previous !== undefined) F.synced[key]=previous; else delete F.synced[key];
+    }
+    return changes;
+  };
   F.api = api; return api;
 }
 // END FINANCE MODEL

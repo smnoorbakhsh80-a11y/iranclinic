@@ -152,6 +152,7 @@ SCRIPT_FILES = (
     "js/94-payroll.js",
     "js/95-mgmt-report.js",
     "js/96-front-desk.js",
+    "js/97-support-asks.js",
     "js/64-store.js",
     "js/45-command.js",
     "js/90-polish.js",
@@ -1181,7 +1182,8 @@ def _ads_sheet():
         return []
     ads = [r for r in table(tabs.get("تبلیغات", []), "روش تبلیغ") if r.get("روش تبلیغ") and r.get("کمپین یا موضوع")]
     budget = {t: table(rows, "روش تبلیغ") for t, rows in tabs.items() if t.startswith("برنامه بودجه")}
-    return {"file": path.name, "ads": ads, "budget": budget}
+    modified = datetime.datetime.fromtimestamp(path.stat().st_mtime, datetime.timezone.utc).isoformat()
+    return {"file": path.name, "modifiedAt": modified, "ads": ads, "budget": budget}
 
 
 def _my_payroll(user):
@@ -1338,8 +1340,10 @@ class PortalHandler(BaseHTTPRequestHandler):
 
     def _store_allowed(self, coll):
         """مجموعه‌های مالی فقط برای مدیر، دکتر، واحد مالی و (برای صندوق) پذیرش."""
-        if coll in {"fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns"}:
+        if coll in {"fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns", "fin.fixedAssets"}:
             return self._is_manager() or self._can("fin")
+        if coll == "fin.services":
+            return self._is_manager() or any(self._can(p) for p in ("fin", "finance-p", "fin-reception", "reception"))
         if not coll.startswith("fin."):
             return True
         return self._is_manager() or any(self._can(p) for p in ("fin", "finance-p", "fin-reception"))
@@ -1767,13 +1771,25 @@ class PortalHandler(BaseHTTPRequestHandler):
             # نوشتن برای همهٔ کاربران واردشده (صندوق پذیرش و زیبایی سند مالی می‌سازند)؛ خواندن مالی فقط برای نقش‌های مالی.
             ok = [
                 c for c in changes if isinstance(c, dict)
-                and (c.get("c") not in ("fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns")
-                     or self._store_allowed(c["c"]))
+                and (c.get("c") not in ("fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns", "fin.fixedAssets", "fin.services", "fin.products")
+                     or self._is_manager() or self._can("fin"))
             ]
+            correction = payload.get("receptionCorrection") is True
+            if correction and (not (self._is_manager() or any(self._can(p) for p in ("fin", "fin-reception", "finance-p")))
+                    or len(ok) != len(changes) or not 3 <= len(ok) <= 5
+                    or any(ch.get("c") not in ("demo.state.receptions", "fin.vouchers", "fin.synced") or ch.get("del") or not isinstance(ch.get("id"), str) or type(ch.get("bv")) is not int for ch in ok)
+                    or sum(ch["c"] == "demo.state.receptions" for ch in ok) != 1
+                    or sum(ch["c"] == "fin.synced" for ch in ok) != 1
+                    or len({(ch["c"], ch["id"]) for ch in ok}) != len(ok)):
+                self._send(400, json.dumps({"error": "بستهٔ اصلاح مالی پذیرش معتبر نیست."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
             try:
-                res = self.store.push_checked(u["username"], ok) if ok else {"version": self.store.version(), "applied": [], "conflicts": []}
+                res = self.store.push_checked(u["username"], ok, atomic=correction) if ok else {"version": self.store.version(), "applied": [], "conflicts": []}
             except portal_store.StoreError as exc:
                 self._send(400, json.dumps({"error": str(exc)}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            if res.get("stale"):
+                self._send(409, json.dumps({"error": "این صورتحساب تغییر کرده است. آخرین نسخه را باز و دوباره بررسی کنید."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
             # رکوردهای مالیِ تعارضی فقط به نقش‌های مالی برگردانده می‌شود.
             res["conflicts"] = [c for c in res["conflicts"] if self._store_allowed(c["c"])] if callable(getattr(self, "_store_allowed", None)) else res["conflicts"]

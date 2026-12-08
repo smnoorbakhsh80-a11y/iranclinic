@@ -156,6 +156,21 @@ test("all-or-nothing: a failed entry leaves no cheque, voucher or instalment beh
   assert.equal(JSON.stringify([f.data.vouchers.length, f.data.cheques.length, f.data.installments.length]), before);
 });
 
+test("first ampoule admission links inventory to the case and dose entry does not consume stock twice", () => {
+  const { d, f } = setup();
+  const a = d.book({ personId: d.people[1].id, source: d.sources[0], owner: "مسئول آمپول", service: "ampoule", date: DAY, time: "10:00" });
+  d.setStatus(a.id, "arrived");
+  const stock = f.stock("p-mounjaro-5", "wh-central");
+  const reception = f.withReceptionIssue({
+    date: DAY, warehouseId: "wh-central", costCenter: "ampoule",
+    lines: [{ productId: "p-mounjaro-5", qty: 1 }],
+  }, () => d.admit(a.id, "اولین مراجعه", "ثبت نشده", "ثبت نشده"));
+  assert.equal(f.data.issues.find(i => i.id === reception.issueId).caseId, reception.caseId);
+  d.saveAmpouleDose(reception.caseId, { date: DAY, medicine: "مونجارو", dose: 5, unit: "میلی‌گرم", provider: "پرستار" });
+  f.sync();
+  assert.equal(f.stock("p-mounjaro-5", "wh-central"), stock - 1);
+});
+
 test("Sheets: banks keep the full account number (never card or Sheba); receiving accounts resolve; surgery finance posts deposit and cost per receiving account", () => {
   const { d, f } = setup();
   // از ۱۴۰۵/۰۹/۱۱ به درخواست مدیر شمارهٔ کامل حساب ثبت می‌شود؛ کارت و شبا نه.
@@ -284,4 +299,43 @@ test("Surgery automation never reposts a saved surgery revision or leaves vouche
   f.sync();
   assert.equal(f.data.vouchers.length,after);assert.equal(f.data.cheques.length,cheques);
   assert.ok(f.syncErrors().find(x=>x.key.includes("surgery-qa-invalid")));
+});
+
+test("reception can reverse and replace an invoice without duplicate cash, and rejects stale edits",()=>{
+  const {d,f}=setup();
+  const a=d.book({personId:P(d),source:d.sources[0],owner:d.owners[0],service:"surgery",date:DAY,time:"10:00"});
+  d.setStatus(a.id,"arrived");
+  const r=d.admit(a.id,"اولین مراجعه","ثبت نشده","ثبت نشده",{invoice:{amount:1000,cash:1000}});
+  f.sync();
+  const old=f.data.vouchers.find(x=>x.source.id===r.id), before=f.balance("010101","box:box-cash");
+  const edit={receptionId:r.id,invoice:{amount:1200,cash:1200},reason:"آزمایش",actor:"پذیرش",expectedVoucher:old.id};
+  const batch=f.prepareReceptionCorrection(edit);
+  assert.equal(batch.length,5);
+  assert.equal(r.invoice.paid,1000);
+  assert.equal(old.status,"active");
+  assert.equal(f.balance("010101","box:box-cash"),before);
+  const out=f.correctReceptionInvoice(edit);
+  assert.ok(out.reversalId);assert.equal(r.invoice.paid,1200);assert.equal(f.balance("010101","box:box-cash"),before+200);
+  assert.throws(()=>f.correctReceptionInvoice(edit),/تغییر کرده/);
+  f.sync();assert.equal(f.data.vouchers.filter(x=>x.source.id===r.id&&x.status==="active").length,1);
+  assert.ok(balanced(f));
+});
+
+test("asset invoice has a fixed asset code and does not alter consumable stock",()=>{
+  const {f}=setup(), n=f.data.moves.length;
+  const input={name:"تجهیز آزمایشی",partyId:"supplier-1",date:DAY,amount:50000,invoiceNo:"QA-001"};
+  const asset=f.saveFixedAsset(input);
+  assert.ok(asset.code.startsWith("ASSET-"));assert.equal(f.data.moves.length,n);
+  assert.equal(f.balance("020101",`asset:${asset.id}`),50000);
+  assert.throws(()=>f.saveFixedAsset(input),/قبلاً ثبت/);
+});
+
+test("custom service gets a code and links one warehouse item only once",()=>{
+  const {d,f}=setup();
+  const input={name:"خدمت آزمایشی",sectionId:"s-beauty",price:10000,warehouseId:"wh-beauty",productId:"p-tube"};
+  const service=f.saveService(input);
+  assert.ok(service.code);assert.throws(()=>f.saveService(input),/وجود دارد/);
+  const stock=f.stock("p-tube","wh-beauty");
+  f.saveBill({date:DAY,patientId:P(d),lines:[{serviceId:service.id}],acceptDebt:true});
+  assert.equal(f.stock("p-tube","wh-beauty"),stock-1);
 });

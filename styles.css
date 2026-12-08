@@ -2436,3 +2436,13 @@ label:has(> #demo-reception-referrer-text), .bt-field:has(#demo-reception-referr
 .fin-search-picker { display: grid; gap: .3rem; min-width: 0; }
 .fin-search-picker > * { min-width: 0; width: 100%; }
 .pay-rows .warning { display: block; }
+/* خواسته‌های پشتیبانی: گزارش‌های پرونده، هپی‌کال و مدارک هر مرحله */
+.sa-box { margin-block: 12px; grid-column: 1 / -1; }
+.sa-reports { list-style: none; margin: 12px 0 0; padding: 0; }
+.sa-reports li { border-top: 1px solid var(--line); padding: 8px 0; }
+.sa-reports p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sa-stage { border-top: 1px solid var(--line); padding: 8px 0; }
+.sa-stage > summary { cursor: pointer; }
+.sa-stage .list-filters input[type="file"] { max-width: 100%; min-width: 0; }
+.sa-files { margin: 6px 0; padding-inline-start: 18px; }
+.sa-happy[hidden] { display: none; }

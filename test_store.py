@@ -39,6 +39,19 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(store.StoreError):
             self.s.push("a", [{"c": "ok", "id": "1", "d": "x" * (store.MAX_RECORD + 10)}])
 
+    def test_reception_correction_is_atomic_even_for_same_user_in_two_tabs(self):
+        def row(coll, ident, version, data):
+            return {"c": coll, "id": ident, "bv": version, "d": data}
+        rec = "demo.state.receptions"
+        initial = self.s.push("desk", [row(rec, "r", 0, {"invoice": 100})])
+        first = [row("fin.vouchers", "first", 0, {"amount": 110}), row(rec, "r", initial, {"invoice": 110})]
+        second = [row("fin.vouchers", "second", 0, {"amount": 120}), row(rec, "r", initial, {"invoice": 120})]
+        self.assertEqual(len(self.s.push_checked("desk", first, atomic=True)["applied"]), 2)
+        self.assertTrue(self.s.push_checked("desk", second, atomic=True)["stale"])
+        rows = self.s.pull(0, lambda c: True)["changes"]
+        self.assertEqual({r["id"] for r in rows}, {"first", "r"})
+        self.assertEqual(next(r["d"]["invoice"] for r in rows if r["id"] == "r"), 110)
+
     def test_sms_sent_once(self):
         self.assertTrue(self.s.mark_sent("sms:1"))
         self.assertFalse(self.s.mark_sent("sms:1"))

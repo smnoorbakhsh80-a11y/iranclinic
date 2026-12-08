@@ -33,7 +33,11 @@ function initReceptionForm() {
   options(rf("inv-counterparty"), catalog.counterparties);
   for (const id of ["weight", "height"]) rf(id).addEventListener("input", syncReceptionDerived);
   rf("department").addEventListener("change", () => { syncReceptionServices(); rf("doctor").value = catalogDoctorFor(rf("department").value) || ""; syncReceptionDerived(); });
-  rf("service").addEventListener("change", syncAdditionalReceptionServices);
+  rf("service").addEventListener("change", () => {
+    syncAdditionalReceptionServices();
+    const item = (demo.receptionCatalog.services[rf("department").value] || []).find(s => s.name === rf("service").value);
+    if (item?.doctorName && [...rf("doctor").options].some(x => x.value === item.doctorName)) rf("doctor").value = item.doctorName;
+  });
   for (const id of ["service", "doctor", "assistant", "device"]) rf(id).addEventListener("change", syncReceptionDerived);
   for (const input of document.querySelectorAll("#demo-reception-form [data-invoice]")) input.addEventListener("input", syncReceptionDerived);
   for (const [flag, area] of [["flag-surgery", "surgery-history"], ["flag-meds", "meds"]]) rf(flag).addEventListener("change", () => { rf(area).disabled = !rf(flag).checked; });
@@ -51,8 +55,22 @@ function catalogDoctorFor(dept, preferred) {
   const specialty = /زیبایی/.test(dept) ? /زیبایی|پوست/ : /تغذیه/.test(dept) ? /تغذیه/ : /جراح/;
   return doctors.find(d => specialty.test(d.specialty || ""))?.name || (/زیبایی|تغذیه/.test(dept) ? undefined : doctors.find(d => d.name === "دکتر ایرانمنش")?.name) || doctors[0]?.name;
 }
+function mergeCustomReceptionServices(dept) {
+  if (!dept || typeof fin !== "object") return;
+  const serviceKey = text => String(text || "").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[\s‌]+/g," ").trim();
+  const rows = demo.receptionCatalog.services[dept] ||= [];
+  const section = fin.sections.find(x => serviceKey(x.name) === serviceKey(dept) || (x.id === "s-ampoule" && /آمپول/.test(dept)));
+  if (!section) return;
+  const names = new Set(rows.map(x => serviceKey(x.name)));
+  for (const sv of fin.services.filter(x => x.custom && x.sectionId === section.id && x.active)) if (!names.has(serviceKey(sv.name))) {
+    rows.push({name:sv.name,code:sv.code,price:sv.priceFree,financeServiceId:sv.id,doctorName:sv.doctorId ? partyName(sv.doctorId) : ""});
+    names.add(serviceKey(sv.name));
+  }
+}
 function syncReceptionServices(selected, additional = []) {
-  const names = (demo.receptionCatalog.services[rf("department").value] || []).map(s => s.name);
+  const dept = rf("department").value;
+  mergeCustomReceptionServices(dept);
+  const names = (demo.receptionCatalog.services[dept] || []).map(s => s.name);
   options(rf("service"), names, selected);
   options(rf("services"), names);
   for (const opt of rf("services").options) opt.selected = additional.includes(opt.value);

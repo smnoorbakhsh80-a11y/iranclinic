@@ -38,6 +38,14 @@ class FinanceUploadTests(unittest.TestCase):
         content = "تاریخ\tواریز\tبرداشت\n۱۴۰۵/۰۸/۰۳\t250\t0".encode()
         self.assertEqual(uploads.parse_bank(uploads._tables(content,"bank.csv","bank"))[0]["in"],250)
 
+    def test_petty_accepts_older_beauty_expense_headers(self):
+        data = uploads.parse_petty({"تنخواه زیبایی": [
+            ["تنخواه دار:", "تاریخ :1405/08"],
+            ["رديف", "تاريخ", "شرح", "", "نوع هزینه", "شماره فاکتور", "مبلغ", "مانده", "توضیحات"],
+            ["1", "1405/08/05", "پرداخت آزمایشی", "", "", "", "250", "750", ""],
+        ]})
+        self.assertEqual((data[0]["box"], data[0]["desc"], data[0]["amount"]), ("petty-beauty", "پرداخت آزمایشی", 250))
+
     def test_pdf_text_layout_distinguishes_blank_withdrawal(self):
         layout = ("date          deposit     withdrawal      مانده\n"
                   "1405/08/01      12000                      12000\n"
@@ -67,6 +75,16 @@ class FinanceUploadTests(unittest.TestCase):
         self.assertEqual((first["powderOwnRate"], first["powderOtherRate"]),(4800000,1440000))
         self.assertEqual(second["powderOwnRate"],3360000)
         self.assertEqual(first["values"]["مبلغ ساعت / تعداد"],1000000)
+
+    def test_payroll_selects_the_requested_month_in_a_multi_tab_workbook(self):
+        header = ["نام", "واحد", "حقوق پایه", "قابل واریز"]
+        rows = [header, ["آزمایشی", "پشتیبانی", "100", "120"]]
+        tabs = {"ماه مهر ۱۴۰۵": rows, "ماه آبان ۱۴۰۵": rows}
+        self.assertEqual(uploads.parse_payroll(tabs, "۱۴۰۵/۸")["tab"], "ماه آبان ۱۴۰۵")
+        with self.assertRaisesRegex(uploads.UploadError, "ماه انتخاب‌شده"):
+            uploads.parse_payroll(tabs, "۱۴۰۵/۰۹")
+        with self.assertRaisesRegex(uploads.UploadError, "چند ماه"):
+            uploads.parse_payroll(tabs)
 
     @unittest.skipUnless(os.environ.get("CLINIC_BANK_TEST_FILE"), "optional local bank sample")
     def test_local_bank_sample(self):

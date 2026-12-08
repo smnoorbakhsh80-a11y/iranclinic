@@ -143,12 +143,17 @@ costForm = (orig => function (key, opts) {
     group(["flag-bloodfat", "surgery-history", "meds", "special-disease", "surgery-goal"], "سابقهٔ پزشکی (اختیاری)");
     group(["assistant", "device"], "دستیار و دستگاه (اختیاری)");
     // اقلام مصرفی خدمت (اختیاری): با ثبت پذیرش، حوالهٔ مصرف به مرکز همان خدمت با بهای میانگین موزون و سند هزینه.
-    const dept = () => byId("demo-reception-department")?.value || "", target = () => /زیبایی/.test(dept()) ? ["wh-beauty", "beauty"] : /آمپول|تزریق/.test(dept()) ? ["wh-central", "ampoule"] : ["wh-clinic", "clinic"];
+    const dept = () => rf("department").value;
+    const selectedService = () => {
+      const row = demo.receptionCatalog.services[dept()]?.find(x => x.name === rf("service").value);
+      return row?.financeServiceId ? fin.services.find(x => x.id === row.financeServiceId) : null;
+    };
+    const target = () => [selectedService()?.warehouseId || (/زیبایی/.test(dept()) ? "wh-beauty" : /آمپول|تزریق/.test(dept()) ? "wh-central" : "wh-clinic"), /زیبایی/.test(dept()) ? "beauty" : /آمپول|تزریق/.test(dept()) ? "ampoule" : "clinic"];
     const box = el("fieldset", undefined, "bt-section rec-items"), rows = el("div", undefined, "minutes-rows"), total = el("output", "—");
     box.append(el("legend", "اقلام مصرفی خدمت (اختیاری)"), el("small", "از انبار همان بخش کم می‌شود و با بهای میانگین موزون به هزینهٔ همان مرکز می‌رود؛ سند خودکار است.", "muted"), rows);
     const calc = () => { const [wh] = target(); let t = 0; for (const r of rows.children) { const x = r.read(); if (x.productId && x.qty) t += fin.avgCost(x.productId, wh) * x.qty; } total.textContent = t ? rial(t) : "—"; };
-    const add = (selected = "", defaultQty = "", automatic = false) => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel(fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group)).map(x => [x.id, `${x.name} (${x.unit})`]), selected, "کالا"), q = textInput(defaultQty, 8), info = el("small", "", "muted"); q.className = "qty-input"; q.setAttribute("aria-label", "مقدار مصرف"); q.placeholder = "تعداد یا سی‌سی"; q.inputMode = "decimal"; p.setAttribute("aria-label", "کالای مصرفی"); if (automatic) r.dataset.auto = "ampoule";
-      const show = () => { const [wh] = target(); info.textContent = p.value ? `موجودی ${faDigits(fin.stock(p.value, wh))} · میانگین ${rial(fin.avgCost(p.value, wh))}` : ""; calc(); }; p.addEventListener("change", () => { delete r.dataset.auto; show(); }); q.addEventListener("input", calc); r.refill = () => { options(p, [{id:"",name:"کالا"}, ...fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group)).map(x => ({id:x.id,name:`${x.name} (${x.unit})`}))], p.value); show(); };
+    const add = (selected = "", defaultQty = "", automatic = false) => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel(fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group) || x.id === selectedService()?.productId).map(x => [x.id, `${x.name} (${x.unit})`]), selected, "کالا"), q = textInput(defaultQty, 8), info = el("small", "", "muted"); q.className = "qty-input"; q.setAttribute("aria-label", "مقدار مصرف"); q.placeholder = "تعداد یا سی‌سی"; q.inputMode = "decimal"; p.setAttribute("aria-label", "کالای مصرفی"); if (automatic) r.dataset.auto = "service";
+      const show = () => { const [wh] = target(); info.textContent = p.value ? `موجودی ${faDigits(fin.stock(p.value, wh))} · میانگین ${rial(fin.avgCost(p.value, wh))}` : ""; calc(); }; p.addEventListener("change", () => { delete r.dataset.auto; show(); }); q.addEventListener("input", calc); r.refill = () => { options(p, [{id:"",name:"کالا"}, ...fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group) || x.id === selectedService()?.productId).map(x => ({id:x.id,name:`${x.name} (${x.unit})`}))], p.value); show(); };
       r.append(p, q, info, action("حذف", () => { r.remove(); calc(); }, "text-button")); r.read = () => ({ productId: p.value, qty: finQuantity(q.value) || 0 }); rows.append(r); show(); };
     const tot = el("label", undefined, "bt-field"); tot.append(el("span", "بهای اقلام (میانگین موزون)"), total);
     box.append(action("+ کالای مصرفی", () => add(), "text-button"), tot);
@@ -157,15 +162,22 @@ costForm = (orig => function (key, opts) {
     const preselect = () => {
       const match = /آمپول|تزریق/.test(dept()) && rf("service")?.value;
       const pid = match && (/اسپارتینا/.test(match) ? "p-spartina-cc" : /مونجارو/.test(match) ? "p-mounjaro-5" : "");
-      for (const r of rows.querySelectorAll('[data-auto="ampoule"]')) if (r.read().productId !== pid) r.remove();
+      const linked = selectedService();
+      const wanted = pid ? [{productId:pid,qty:pid === "p-spartina-cc" ? "" : 1}] : linked ? fin.serviceMaterials(linked.id,target()[0]) : [];
+      const ids = new Set(wanted.map(x=>x.productId));
+      for (const r of rows.querySelectorAll('[data-auto="service"]')) if (!ids.has(r.read().productId) || r.dataset.warehouse !== target()[0]) r.remove();
       for (const r of rows.children) r.refill();
-      if (pid && !pending().some(x => x.productId === pid)) add(pid, pid === "p-spartina-cc" ? "" : "1", true);
+      const selected = new Set(pending().map(x=>x.productId));
+      for (const x of wanted) if (!selected.has(x.productId)) { add(x.productId,String(x.qty),true); rows.lastElementChild.dataset.warehouse=target()[0]; }
       calc();
     };
     for (const key of ["department", "service"]) rf(key)?.addEventListener("change", preselect);
     const originalDefaults = receptionDefaults;
     receptionDefaults = function (force) { const before = receptionDefaultsFor; originalDefaults(force); if (force || before !== receptionDefaultsFor) { rows.replaceChildren(); preselect(); } };
     demo.admit = (orig => function (appointmentId, ...rest) {
+      if (appointmentId !== rf("appointment").value || !form.closest(".view")?.classList.contains("active")) {
+        return orig.call(this, appointmentId, ...rest);
+      }
       const lines = pending(); if (!lines.length) return orig.call(this, appointmentId, ...rest);
       if (lines.some(x => !x.productId || !(x.qty > 0))) throw Error("کالا و مقدار مصرف را کامل کنید؛ اگر تزریق انجام نشده، ردیف مصرف را حذف کنید.");
       const [warehouseId, costCenter] = target(), a = demo.state.appointments.find(x => x.id === appointmentId);

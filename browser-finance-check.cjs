@@ -35,6 +35,14 @@ const assert = require('node:assert/strict');
     assert.ok(await run(`fin.data.bills.length===1 && fin.data.bills[0].shares.some(s=>s.kind==='doctor')`));
     console.log('PASS cash desk: reception bill from the tariff; unpaid remainder needs instalments or explicit debt; doctor share posted automatically.');
 
+    const recId = await run(`(()=>{const a=demo.registerWalkIn({personId:demo.people[5].id,service:'beauty',department:'زیبایی',recordedBy:'آزمایشی'});return demo.admit(a.id,'اولین مراجعه','ثبت نشده','ثبت نشده',{invoice:{amount:10000,cash:10000}}).id})()`);
+    await as('reception'); await go('reception');
+    await run(`if (!can("fin-reception")) session.roster.unshift({staffId:internal.me,perms:["reception","fin-reception","booking"]})`);
+    await run(`fin.sync();const box=receptionCorrectionForm(demo.state.receptions.find(r=>r.id===${JSON.stringify(recId)}));document.querySelector('#view-reception').append(box);box.id='qa-reception-correction';box.open=true`);
+    await run(set('#qa-reception-correction','مبلغ صورتحساب','12000') + ';' + set('#qa-reception-correction','نقدی','12000') + ';' + set('#qa-reception-correction','علت اصلاح','اصلاح آزمایشی') + `;document.querySelector('#qa-reception-correction button').click()`); await wait(50);
+    assert.ok(await run(`document.querySelector('#qa-reception-correction').textContent.includes('اصلاح مالی ثبت شد')`),await run(`document.querySelector('#qa-reception-correction .data-message')?.textContent`));
+    console.log('PASS reception role: a beauty intake invoice is reversed and replaced.');
+
     // Guard: call-center staff cannot open finance pages; finance can.
     await as('salmani'); await go('fin-receipts');
     assert.ok(await run(`document.querySelector('#view-fin-receipts').hidden`));
@@ -86,6 +94,21 @@ const assert = require('node:assert/strict');
     await go('fin-review');
     assert.ok(await run(`document.querySelector('#fin-review-root').textContent.includes('مرور حساب‌ها (تراز)')`));
     console.log('PASS purchase: inline seller and stock item, fractional quantity, zero VAT and ledger review.');
+
+    await go('inv-products');
+    const catalog = '#inv-products-root';
+    await run(`document.querySelector('${catalog} details').open=true`);
+    await run([
+      set(catalog, 'انبار', 'wh-beauty'),
+      set(catalog, 'نام کالا', 'کالای آزمایشی مستقل'),
+      set(catalog, 'گروه کالا', 'کالای زیبایی'),
+      set(catalog, 'واحد کالا', 'عدد'),
+      `document.querySelector('${catalog} form').requestSubmit()`,
+    ].join(';'));
+    assert.match(await status('inv-products'), /کالا ثبت شد/);
+    assert.ok(await run(`fin.productsAt('wh-beauty').some(p=>p.name==='کالای آزمایشی مستقل'&&p.code)`));
+    assert.ok(await run(`!fin.productsAt('wh-central').some(p=>p.name==='کالای آزمایشی مستقل')`));
+    console.log('PASS inventory catalog: new item receives a code and belongs to the selected warehouse.');
 
     // Deposit from the finance consultation (patient workspace).
     // (دکمهٔ ودیعه از مشاوره به درخواست مدیر حذف شد؛ حساب بیمار مستقیم باز می‌شود)

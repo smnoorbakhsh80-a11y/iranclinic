@@ -40,9 +40,9 @@ function createAds(store, today) {
 
 const ads = createAds(internal, () => todayISO);
 const syncAdCosts = () => { const m = ads.monthlyCosts(); for (const k of Object.keys(reports.costs)) delete reports.costs[k]; Object.assign(reports.costs, m); };
-const adsState = { open: null, refreshing: false };
+const adsState = { open: null, refreshing: false, sheetModifiedAt: "" };
 const tomanNumber = value => (value / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
-const adSourceKey = value => String(value || "").normalize("NFKC").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s\u200c]+/g, " ").trim().toLowerCase();
+const adSourceKey = value => String(value || "").normalize("NFKC").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s‌]+/g, " ").trim().toLowerCase();
 const adSources = () => [...new Map([...demo.sources, ...Object.values(ads.data.sources)].map(x => [adSourceKey(x), x])).values()];
 function rememberAdSource(value) {
   const name = String(value || "").trim().slice(0, 60), key = adSourceKey(name);
@@ -64,13 +64,15 @@ function renderAdsPage() {
     f.addEventListener("submit", e => { e.preventDefault(); guarded("adsmanual-status", () => { ads.save({ id: a.id, start: readDate(st), end: readDate(en) || readDate(st), method: me.value, source: newSource.value.trim() ? rememberAdSource(newSource.value) : so.value, campaign: ca.value, goal: go.value, costToman: normalizeDigits(co.value).replace(/[,٬]/g, ""), owner: ow.value, note: no.value }, demo.sources); syncAdCosts(); storeSoon(); adsState.open = null; renderAdsPage(); message("adsmanual-status", "کمپین ذخیره شد؛ هزینه در گزارش فروش (هر لید و هر عمل) اعمال شد."); }); });
     root.append(action("بازگشت", () => { adsState.open = null; renderAdsPage(); }, "text-button cc-back"), f); return;
   }
-  const bar = el("div", undefined, "panel list-filters"); bar.append(action("کمپین تازه", () => { adsState.open = "new"; renderAdsPage(); })); const refresh = action(adsState.refreshing ? "در حال خواندن…" : "به‌روزرسانی از شیت", async () => {
+  const bar = el("div", undefined, "panel list-filters"); bar.append(action("کمپین تازه", () => { adsState.open = "new"; renderAdsPage(); })); const refresh = action(adsState.refreshing ? "در حال خواندن…" : "خواندن آخرین خروجی شیت", async () => {
     if (adsState.refreshing) return;
     adsState.refreshing = true; refresh.disabled = true;
     const result = await loadAdsSheet(); adsState.refreshing = false; renderAdsPage();
     if (!result) { message("adsmanual-status", "خواندن آخرین خروجی شیت ممکن نشد.", true); return; }
     message("adsmanual-status", `${faDigits(result.n)} کمپین از ${result.file} خوانده شد${result.skipped ? `؛ ${faDigits(result.skipped)} ردیف نامعتبر` : ""}. اگر شیت آنلاین تازه‌تر است، خروجی اکسل همگام‌شدهٔ سرور باید به‌روز شود.`);
-  }, "text-button"); refresh.disabled = adsState.refreshing; bar.append(refresh); root.append(bar);
+  }, "text-button"); refresh.disabled = adsState.refreshing; bar.append(refresh);
+  if (adsState.sheetModifiedAt) bar.append(el("small", `زمان خروجی سرور: ${timestamp(adsState.sheetModifiedAt)}`, "muted"));
+  root.append(bar);
   const rows = ads.data.list.slice().sort((a, b) => b.start.localeCompare(a.start)), total = rows.reduce((s, a) => s + a.costRial, 0);
   repCards(root, [["کمپین", rows.length], ["هزینهٔ کل", `${tomanNumber(total)} تومان`]]);
   const body = finTable(root, ["کمپین", "بازه", "روش", "منبع", "هزینه (تومان)", "لید", "نوبت", "حضور", "عمل", "هر لید (تومان)", "هر عمل (تومان)"], [], ""); body.replaceChildren();
@@ -107,23 +109,33 @@ internalRenderers.adsmanual = renderAdsPage; internalRenderers.contentsheet = ()
 async function loadAdsSheet() {
   try {
     const r = await fetch("/api/ads-sheet", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return null; const d = await r.json(); let n = 0, skipped = 0;
-    const snapshot = createAds({}, () => todayISO), seen = new Set();
+    const snapshot = createAds({}, () => todayISO), seen = new Set(), dates = new Map();
+    const readDateOnce = value => {
+      if (!dates.has(value)) dates.set(value, parseSheetDate(value || ""));
+      return dates.get(value);
+    };
     for (const x of d.ads) {
-      const start = parseSheetDate(x["تاریخ شروع (شمسی)"] || ""), end = parseSheetDate(x["تاریخ پایان (شمسی)"] || "") || start, method = x["روش تبلیغ"], campaign = x["کمپین یا موضوع"];
-      if (!start) { skipped++; continue; }
       try {
+        const start = readDateOnce(x["تاریخ شروع (شمسی)"]);
+        const end = readDateOnce(x["تاریخ پایان (شمسی)"]) || start;
+        const method = x["روش تبلیغ"], campaign = x["کمپین یا موضوع"];
+        if (!start) { skipped++; continue; }
         const source = rememberAdSource(x["منبع لید متناظر در کال سنتر"] || "سایر");
         if (!snapshot.methods.includes(method)) snapshot.methods.push(method);
         if (!ads.methods.includes(method)) ads.methods.push(method);
         const id = `sheet-ad:${JSON.stringify([start, end, method, source, campaign])}`;
         if (seen.has(id)) continue;
-        snapshot.save({ id, start, end, method, source, campaign, goal: x["هدف"], costToman: normalizeDigits(String(x["هزینه (تومان)"] || "0")).replace(/[,٬\s]/g, ""), owner: x["مسئول"], note: x["توضیحات"] }, demo.sources);
+        const row = snapshot.save({ id, start, end, method, source, campaign, goal: x["هدف"], costToman: normalizeDigits(String(x["هزینه (تومان)"] || "0")).replace(/[,٬\s]/g, ""), owner: x["مسئول"], note: x["توضیحات"] }, demo.sources);
+        row.at = d.modifiedAt || "";
         seen.add(id); n++;
       } catch { skipped++; }
     }
     const manual = ads.data.list.filter(x => !/^sheet-ad[-:]/.test(x.id));
     const manualIds = new Set(manual.map(x => `sheet-ad:${JSON.stringify([x.start, x.end, x.method, x.source, x.campaign])}`));
     ads.data.list.splice(0, ads.data.list.length, ...manual, ...snapshot.data.list.filter(x => !manualIds.has(x.id)));
-    ads.data.budget = d.budget; if (typeof syncAdCosts === "function") syncAdCosts(); return { n, skipped, file: d.file };
+    ads.data.budget = d.budget;
+    adsState.sheetModifiedAt = d.modifiedAt || "";
+    syncAdCosts();
+    return { n, skipped, file: d.file };
   } catch { return null; }
 }

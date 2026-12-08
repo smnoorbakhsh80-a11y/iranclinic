@@ -20,7 +20,7 @@ function renderOperations() {
     const details = el("details", undefined, "bt-section");
     details.append(el("summary", person(a.personId)), el("p", `${appointmentServiceLabel(a)} · ${r.visit} · ${dateLabel(a.date, a.time)}`), el("p", `منبع: ${a.source} · مسئول فروش: ${a.owner}`), el("p", `بیمهٔ پایه: ${r.insurance} · تکمیلی: ${r.supplementary}`), el("p", `علت مراجعه: ${r.profile.reason || demo.services[a.service]} · پزشک: ${r.profile.doctor || "ثبت نشده"} · برنامه: ${r.profile.session || "ثبت نشده"}`), el("p", `بخش: ${r.profile.department || "ثبت نشده"} · خدمت: ${r.profile.service || "ثبت نشده"}${r.invoice ? ` · مانده صورتحساب نمونه: ${faNumber(r.invoice.remaining)} ریال` : ""}`), action("پروندهٔ الکترونیک", () => openCase(r.caseId), "text-button"));
     details.addEventListener("toggle", () => { if (!details.open || details.dataset.payment || typeof can !== "function" || !(can("fin") || can("fin-reception") || can("finance-p"))) return;
-      details.dataset.payment = "1"; const b = fin.data.bills.find(b => b.appointmentId === a.id); if (r.invoice || b) details.append(receptionPaymentDetails(r,b)); });
+      details.dataset.payment = "1"; const b = fin.data.bills.find(b => b.appointmentId === a.id); if (r.invoice || b) details.append(receptionPaymentDetails(r,b),receptionCorrectionForm(r)); });
     card.append(details); receptions.append(card);
   }
   const surgicalCases = demo.state.cases.filter(c => c.service === "surgery");

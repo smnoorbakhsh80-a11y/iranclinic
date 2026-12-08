@@ -65,6 +65,13 @@ function beautyRecord(pid) {
       f.append(g, submitButton("ذخیرهٔ اطلاعات پذیرش")); area.append(el("summary", "ویرایش خدمت‌ها و پزشک پذیرش"), f); rec.append(area);
     }
   }
+  if (can("fin") || can("fin-reception") || can("finance-p")) {
+    const visits = new Set(demo.state.appointments.filter(a => a.personId === pid && a.service === "beauty").map(a=>a.id));
+    for (const r of demo.state.receptions.filter(r => visits.has(r.appointmentId) && r.invoice && !r.importedHistorical)) {
+      const group = el("details", undefined, "bt-section");
+      group.append(el("summary", `مالی پذیرش · ${timestamp(r.at)}`), receptionPaymentDetails(r), receptionCorrectionForm(r)); rec.append(group);
+    }
+  }
   const sales = beauty.data.sales.filter(s => s.personId === pid && !s.void).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const g1 = section(rec, "خدمات انجام‌شده", ""); g1.append(dataTable(["تاریخ", "خدمت", "مبلغ", "وضعیت پرداخت", "فروشنده"], sales.map(s => [jalaliText(s.date), (s.lines || []).map(l => l.name).join("، ") || s.service || "—", toman(s.total), s.payStatus || "—", s.seller || "—"]), "هنوز خدمتی ثبت نشده."));
   const familiar = beauty.data.calls.filter(x => x.personId === pid).at(-1)?.source || demo.state.cases.find(x => x.personId === pid && x.service === "beauty")?.source;

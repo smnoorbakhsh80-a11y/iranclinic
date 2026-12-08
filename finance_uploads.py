@@ -192,9 +192,27 @@ def parse_bank(tables):
 PAYROLL_FIELDS = ["حقوق پایه", "مبلغ ساعت / تعداد", "پورسانت کال سنتر", "مبلغ پودر", "مبلغ ارجاع جراحی", "ارجاع زیبایی (مبلغ دستی)", "پرکیس", "پورسانت زیبایی", "۱۲٪ واریزی شرکا", "سایر / پاداش (دستی)", "جمع حقوق و مزایا", "کسری (دستی)", "قسط وام", "کسر بدهی خدمات زیبایی (خودکار)", "علی‌الحساب (دستی)", "علی‌الحساب خودکار (از واریزی‌ها)", "قابل واریز"]
 
 
-def parse_payroll(tables):
+def parse_payroll(tables, month=""):
     """ساختار تب «ماه <ماه> ۱۴۰۵» شیت حقوق و دستمزد: جدول افراد تا «جمع کل»، بخش «سایر پرداخت‌های ثابت» و جدول «پرکیس کادر اتاق عمل».
     ستون بی‌عنوانِ بعد از کسورات = «خالص پس از کسورات». مبالغ شیت تومان است و ریال ذخیره می‌شود (×۱۰)."""
+    headings = "فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند".split()
+    month_tabs = {}
+    for tab in tables:
+        match = re.fullmatch(r"ماه\s+(\S+)\s+(1[34]\d{2})", _norm(tab).translate(DIGITS))
+        if match and match[1] in headings:
+            month_tabs[f"{match[2]}/{headings.index(match[1]) + 1:02d}"] = tab
+    requested = re.fullmatch(r"(1[34]\d{2})[/.-](0?[1-9]|1[0-2])", _norm(month).translate(DIGITS))
+    if month_tabs and requested:
+        period = f"{requested[1]}/{int(requested[2]):02d}"
+        if period not in month_tabs:
+            raise UploadError("تب ماه انتخاب‌شده در فایل حقوق پیدا نشد.")
+        tab = month_tabs[period]
+        tables = {tab: tables[tab]}
+    elif len(month_tabs) > 1:
+        raise UploadError("این فایل چند ماه حقوق دارد. ماه را به شکل ۱۴۰۵/۰۸ وارد کنید.")
+    elif month_tabs:
+        tab = next(iter(month_tabs.values()))
+        tables = {tab: tables[tab]}
     for tab, rows in tables.items():
         i, cells = _find_header(rows, ["نام", "قابل واریز"])
         if i is None:
@@ -259,6 +277,7 @@ def parse_payroll(tables):
 
 def parse_petty(tables):
     out = []
+    has_header = False
     for tab, rows in tables.items():
         i, cells = _find_header(rows, ["نوع ردیف", "مبلغ هزینه"])
         split_expense, split_topup = False, False
@@ -269,7 +288,11 @@ def parse_petty(tables):
             i, cells = _find_header(rows, ["تاریخ", "تنخواه", "منبع واریز", "مبلغ"])
             split_topup = i is not None
         if i is None:
+            i, cells = _find_header(rows, ["تاریخ", "شرح", "نوع هزینه", "مبلغ", "مانده"])
+            split_expense = i is not None
+        if i is None:
             continue
+        has_header = True
         c = lambda *n: _col(cells, *n)
         cd, ck, cdesc, ctype, ccenter, cparty, cinv, camt, ccharge, cnote, cstatus = c("تاریخ"), c("نوع ردیف"), c("شرح پرداخت", "شرح / منبع واریز", "شرح"), c("نوع هزینه"), c("مرکز هزینه"), c("طرف حساب"), c("شماره فاکتور / رسید", "شماره فاکتور", "شماره سند / پیگیری"), c("مبلغ هزینه"), c("مبلغ شارژ"), c("توضیحات تنخواه‌دار", "توضیحات"), c("وضعیت بررسی")
         holder = ""
@@ -296,8 +319,10 @@ def parse_petty(tables):
                 continue
             box = "petty-beauty" if "زیبایی" in target else "petty-clinic"
             out.append({"box": box, "tab": tab, "holder": holder, "date": date, "rowKind": kind, "desc": _norm(g(cdesc))[:200], "costType": _norm(g(ctype)), "center": _norm(g(ccenter)), "party": _norm(g(cparty))[:80], "invoice": _norm(g(cinv))[:40], "amount": amount, "charge": charge, "note": _norm(g(cnote))[:200], "status": _norm(g(cstatus))})
-    if not out:
+    if not has_header:
         raise UploadError("ستون‌های «نوع ردیف» و «مبلغ هزینه / برگشت» پیدا نشد؛ تب تنخواه را خروجی بگیرید.")
+    if not out:
+        raise UploadError("جدول تنخواه خوانده شد، اما ردیفی با تاریخ و مبلغ معتبر پیدا نشد.")
     return out
 
 
@@ -329,7 +354,10 @@ def store(root, kind, filename, content, meta):
     if kind not in KINDS:
         raise UploadError("نوع فایل معتبر نیست.")
     tables = _tables(content, filename, kind)
-    parsed = {"bank": parse_bank, "payroll": parse_payroll, "petty": parse_petty, "survey": parse_survey}[kind](tables)
+    if kind == "payroll":
+        parsed = parse_payroll(tables, meta.get("month", ""))
+    else:
+        parsed = {"bank": parse_bank, "petty": parse_petty, "survey": parse_survey}[kind](tables)
     folder = Path(root) / "finance-uploads"
     folder.mkdir(parents=True, exist_ok=True)
     os.chmod(folder, 0o700)

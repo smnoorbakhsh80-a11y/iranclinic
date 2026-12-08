@@ -200,6 +200,13 @@ function beautyPersonPicker(g, value = "") { return field(g, "بیمار", finSe
 function beautyHistory(root, pid) {
   const b = beauty.data, sur = beauty.surgeryOf(pid);
   root.append(recordHead(person(pid), sur ? `عمل ${sur.type || ""} · ${jalaliText(sur.actualDate || sur.date)} · مرحله ${beauty.stageFor(pid, todayISO) || "—"}` : "بدون عمل در پنل", typeof club === "object" ? el("span", `${club.tiers.find(t => t.id === club.member(pid).tier)?.name || "بدون سطح"} · ${pts(club.balance(pid))}`, "tag success") : null));
+  const links = el("div", undefined, "list-filters");
+  if (canView("beautyfile")) links.append(action("باز کردن پروندهٔ زیبایی",()=>{bfState.open=pid;navigateToView("beautyfile");},"text-button"));
+  if (canView("reception")) links.append(action("ارجاع به پذیرش امروز",()=>guarded("beautycalls-status",()=>{
+    const call=b.calls.filter(x=>x.personId===pid).at(-1); prepareWalkIn(pid,"beauty",call?.offeredServices || (call?.offered ? [call.offered] : [])); navigateToView("reception");
+  }),"text-button"));
+  if (canView("beautysales")) links.append(action("ثبت خدمات همین بیمار",()=>{beautyState.salePid=pid;beautyState.saleOpen=true;navigateToView("beautysales");renderBeautySales();},"text-button"));
+  root.append(links);
   finTable(root, ["تاریخ", "فروشنده", "مرحله", "نیاز", "پیشنهاد", "پیگیری تماس", "نتیجه", "رزرو", "انجام خدمت"], b.calls.filter(c => c.personId === pid && c.callDate).map(c => [jalaliText(c.callDate), c.seller, c.stage || "—", c.need || "—", c.offered || "—", `${c.callStatus} (${faDigits(c.attempts)})`, c.result || "—", c.bookedService ? `${c.bookedService} · ${jalaliText(c.bookedDate)}` : "—", c.serviceStatus ? (c.serviceStatus === "رزرو شد" ? (() => { const s = finSel(beauty.lists.serviceStatus.map(x => [x, x]), "رزرو شد"); s.setAttribute("aria-label", "پیگیری انجام خدمات"); s.addEventListener("change", () => guarded("beautycalls-status", () => { beauty.setServiceStatus(c.id, s.value); renderBeautyCalls(); })); return s; })() : c.serviceStatus) : "—"]), "تماسی ثبت نشده است.");
   finTable(root, ["تاریخ خدمت", "خدمات", "فروشنده", "مبلغ", "سود", "وضعیت پرداخت"], b.sales.filter(s => s.personId === pid).map(s => [jalaliText(s.date), s.lines.map(l => l.name).join("، "), s.seller, rial(s.total), rial(s.profit), s.payStatus]), "خریدی ندارد.");
 }
@@ -218,7 +225,9 @@ function callForm(pid) {
   };
   who.addEventListener("change", syncPatient); syncPatient();
   const toggle = () => { const book = res.value === "نوبت رزرو شد"; bs.parentElement.hidden = bd.parentElement.hidden = !book; next.parentElement.hidden = book || ["در حال درمان جای دیگر", "شماره اشتباه", "شهرستان/خارج از تهران", "عدم نیاز/عدم تمایل"].includes(res.value); if (next.parentElement.hidden) next.value = ""; }; res.addEventListener("change", toggle); toggle();
-  actionsBar(f, submitButton("ثبت تماس"), ...(pid ? [action("پروندهٔ زیبایی", () => { bfState.open = pid; navigateToView("beautyfile"); }, "text-button")] : []));
+  const openFile = action("پروندهٔ زیبایی", () => { if (who.value) { bfState.open=who.value; navigateToView("beautyfile"); } }, "text-button");
+  const syncLink = () => { openFile.hidden = !who.value || !canView("beautyfile"); };
+  who.addEventListener("change",syncLink); syncLink(); actionsBar(f,submitButton("ثبت تماس"),openFile);
   f.addEventListener("submit", e => { e.preventDefault(); guarded("beautycalls-status", () => { let pid = who.value;
     if (!pid) { const phone = fdPhone(newPhone.value); if (!fdValid(phone) || !newName.value.trim()) throw Error("نام و شمارهٔ همراه معتبر را وارد کنید."); pid = (fdFind(phone) || demo.registerPerson({ name: newName.value.trim(), phone })).id; }
     const c = beauty.saveCall({ personId: pid, seller: seller.value, callDate: readDate(date), source: src.value, range: range.value, need: need.value, offeredServices: [...offered.selectedOptions].map(x => x.value), callType: type.value, callStatus: cs.value, result: res.value, nextDate: readDate(next), bookedService: bs.value, bookedDate: readDate(bd), note: note.value }); beautyState.callOpen = ""; beautyState.open = c.personId; renderBeautyCalls(); message("beautycalls-status", `تماس ثبت شد · مرحله ${c.stage || "—"} · تلاش ${faDigits(c.attempts)}.`); storeSoon(); }); });

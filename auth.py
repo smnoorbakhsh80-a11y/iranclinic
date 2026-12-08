@@ -37,6 +37,7 @@ ROLES = {
     "support": {"name": "پشتیبان بیماران", "unit": "support", "perms": ["support", "reception", "club"]},
     "nutrition": {"name": "کارشناس تغذیه", "unit": "nutrition", "perms": ["support", "reception"]},
     "reception": {"name": "پذیرش", "unit": "reception", "perms": ["booking", "reception", "fin-reception"]},
+    "beauty_reception": {"name": "پذیرش و زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception", "fin-reception"]},
     "beauty_lead": {"name": "مدیر کلینیک زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception", "reports"]},
     "beauty": {"name": "فروش و پذیرش زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception"]},
     "marketing_lead": {"name": "مدیر/سرپرست مارکتینگ", "unit": "marketing", "perms": ["sales", "club", "marketing", "reports"]},
@@ -57,7 +58,7 @@ ROSTER = [
     ("zakeri", "ذاکری", "zakeri", "support", "پشتیبان بیماران"),
     ("dabbagh", "دباغ", "dabbagh", "support_lead", "مدیر واحد پشتیبانی و مربی کسب‌وکار"),
     ("mohammadi", "محمدی (تغذیه)", "nutrition", "nutrition", "کارشناس تغذیه"),
-    ("dorsa", "درسا", "dorsa", "beauty", "پذیرش و زیبایی"),
+    ("dorsa", "درسا", "dorsa", "beauty_reception", "پذیرش و زیبایی"),
     ("ghasemi", "قاسمی", "ghasemi", "beauty", "مسئول فروش و تماس زیبایی"),
     ("ahmadi", "احمدی", "ahmadi", "beauty_lead", "مدیر کلینیک زیبایی؛ پیامک و بروشور"),
     ("chabok", "چابک", "chabok", "marketing_lead", "مدیر دیجیتال مارکتینگ و تبلیغات"),
@@ -82,6 +83,13 @@ class AuthError(Exception):
 def perms_of(role):
     r = ROLES.get(role) or ROLES["services"]
     return ["*"] if "*" in r["perms"] else sorted(set(BASE + r["perms"]))
+
+def user_role(user):
+    role = user["role"]
+    # Existing accounts keep their stored role; the original reception/beauty assignment predates the dedicated role.
+    if role == "beauty" and user.get("staffId") == "dorsa" and user.get("title") == "پذیرش و زیبایی":
+        return "beauty_reception"
+    return role
 
 
 def _hash(password, salt):
@@ -152,10 +160,11 @@ class UserStore:
 
     # ── کاربران ──
     def public(self, u):
-        role = ROLES.get(u["role"], ROLES["services"])
-        return {"username": u["username"], "name": u["name"], "staffId": u["staffId"], "role": u["role"], "roleName": role["name"],
+        role_id = user_role(u)
+        role = ROLES.get(role_id, ROLES["services"])
+        return {"username": u["username"], "name": u["name"], "staffId": u["staffId"], "role": role_id, "roleName": role["name"],
                 "unit": role["unit"], "title": u.get("title", ""), "active": u.get("active", True), "mustChange": u.get("mustChange", False),
-                "perms": perms_of(u["role"]), "lastLogin": u.get("lastLogin", ""), "locked": u.get("lockedUntil", 0) > time.time(),
+                "perms": perms_of(role_id), "lastLogin": u.get("lastLogin", ""), "locked": u.get("lockedUntil", 0) > time.time(),
                 "nbUsername": u.get("nbUsername", "")}
 
     def create(self, username, name, staff_id, role, title=""):
@@ -286,5 +295,5 @@ class UserStore:
 
 
 def allowed(user, perm):
-    p = perms_of(user["role"])
+    p = perms_of(user_role(user))
     return "*" in p or perm in p

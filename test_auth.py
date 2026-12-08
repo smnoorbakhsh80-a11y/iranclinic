@@ -44,6 +44,12 @@ class Model(unittest.TestCase):
             if "fin" in perms or "finance-p" in perms: self.assertIn(r, {"manager", "owner", "finance_lead", "accountant"})
         self.assertIn("fin-reception", p["reception"]); self.assertIn("preop", p["callcenter"])
         for r in auth.ROLES: self.assertIn("payroll", p[r] if r != "manager" else auth.BASE)
+        self.assertIn("fin-reception", p["beauty_reception"])
+        self.assertNotIn("fin", p["beauty_reception"])
+        self.assertNotIn("fin-reception", p["beauty"])
+        legacy = {"role": "beauty", "staffId": "dorsa", "title": "پذیرش و زیبایی"}
+        self.assertTrue(auth.allowed(legacy, "fin-reception"))
+        self.assertFalse(auth.allowed({**legacy, "staffId": "ghasemi"}, "fin-reception"))
 
 
 class Server(unittest.TestCase):
@@ -86,6 +92,22 @@ class Server(unittest.TestCase):
         st, r = m("/api/auth/users/reset", {"username": "salmani"}); self.assertEqual(st, 200); self.assertEqual(len(r["tempPassword"]), 16)
         self.assertEqual(c("/api/auth/me")[1]["authenticated"], False, "reset ends the old session")
         self.assertEqual(m("/api/auth/users/update", {"username": "noorbakhsh", "active": False})[0], 400, "manager cannot disable himself")
+
+    def test_reception_save_checks_role_and_versions_without_overwriting(self):
+        reception = self.client()
+        self.assertEqual(reception("/api/auth/login", {"username": "dorsa", "password": self.pw["dorsa"]})[0], 200)
+        self.assertEqual(reception("/api/auth/password", {"old": self.pw["dorsa"], "new": "Paziresh-Kalinik-1405"})[0], 200)
+        self.assertIn("fin-reception", reception("/api/auth/me")[1]["user"]["perms"])
+        choices = [
+            {"c": "demo.state.receptions", "id": "test-reception", "d": {"id": "test-reception"}, "bv": 0},
+            {"c": "fin.synced", "id": "reception-invoice:test-reception", "d": "test-voucher", "bv": 0},
+            {"c": "fin.vouchers", "id": "test-voucher", "d": {"id": "test-voucher"}, "bv": 0},
+        ]
+        payload = {"receptionCorrection": True, "changes": choices}
+        self.assertEqual(reception("/api/store/push", payload)[1]["saved"], 3)
+        self.assertEqual(reception("/api/store/push", payload)[0], 409)
+        restricted = {"c": "fin.payrollConfig", "id": "test", "d": {"base": 100}, "bv": 0}
+        self.assertEqual(reception("/api/store/push", {"changes": [restricted]})[1]["saved"], 0)
 
 
 if __name__ == "__main__":

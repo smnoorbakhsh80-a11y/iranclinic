@@ -9,7 +9,7 @@ const STORE_SKIP = new Set(["demo.state.sourceRecords", "demo.state.surgeryFinan
 function storeRoots() {
   const roots = [["demo.state", demo.state], ["fin", fin.data], ["beauty", beauty.data], ["club", club.data], ["voip", voip.data], ["intake", intake.data], ["inbox", inbox.data], ["internal", internal]];
   if (typeof ads === "object") roots.push(["ads", ads.data]);
-  const out = [["demo.people", demo.people], ["tasks", typeof tasks !== "undefined" ? tasks : []], ["fin.banks", fin.banks], ["fin.parties", fin.parties], ["fin.products", fin.products], ["fin.exchanges", fin.exchanges]];
+  const out = [["demo.people", demo.people], ["tasks", typeof tasks !== "undefined" ? tasks : []], ["fin.banks", fin.banks], ["fin.parties", fin.parties], ["fin.products", fin.products], ["fin.services", fin.services], ["fin.exchanges", fin.exchanges]];
   // داده‌ی بخش‌ها (باشگاه، مدارک، پیام‌ها، مالی…) گاهی داخل demo.state هم نگه داشته می‌شود؛ همان شیء دوبار ثبت نشود.
   const moduleData = new Set(roots.slice(1).map(([, o]) => o).filter(Boolean));
   for (const [prefix, obj] of roots) for (const [k, v] of Object.entries(obj || {})) {
@@ -91,6 +91,24 @@ async function storePush() {
       const m = local === undefined ? cf.d : storeMerge(base, local, cf.d); storeApply({ c: cf.c, id: cf.id, d: m }); next.set(k, JSON.stringify(cf.d)); }
   }
   storeState.hashes = next; storeClearPending(); if (merged) { storeState.conflicts += merged; storeSoon(); storeRerender(false); } return changes.length;
+}
+// A financial correction is saved as one version-checked batch, never through the conflict merger.
+async function storeReceptionCorrection(input) {
+  if (session.demo) return fin.correctReceptionInvoice(input);
+  if (!storeState.ready || storeState.busy) throw Error("ذخیرهٔ قبلی هنوز تمام نشده است؛ دوباره تلاش کنید.");
+  storeState.busy = true;
+  try {
+    await storePush(); await storePull();
+    const changes = fin.prepareReceptionCorrection(input).map(ch=>({...ch,bv:storeState.versions.get(storeKey(ch.c,ch.id)) || 0}));
+    const response = await fetch("/api/store/push",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({changes,receptionCorrection:true})});
+    const result = await response.json();
+    if (!response.ok) { if (response.status === 409) await storePull(); throw Error(result.error || "اصلاح ارسال نشد."); }
+    if (result.applied.length !== changes.length) throw Error("ثبت کامل اصلاح تأیید نشد؛ صفحه را دوباره باز کنید.");
+    for (const [i,ch] of changes.entries()) {
+      const k=storeKey(ch.c,ch.id);storeApply(ch);storeState.versions.set(k,result.applied[i].v);storeState.hashes.set(k,JSON.stringify(ch.d));
+    }
+    storeState.lastSaved=Date.now(); return {voucherId:changes[1].d};
+  } finally { storeState.busy=false;storeIndicator(); }
 }
 function storeIndicator() {
   let b = byId("store-status"); if (!b) { b = el("div", "", "store-status"); b.id = "store-status"; b.setAttribute("role", "status"); document.body.append(b); }
