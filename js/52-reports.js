@@ -69,7 +69,7 @@ function createReports(src, today) {
     if (due.length && res.rate < 80) res.insights.push(["warn", `پایبندی پیگیری‌ها ${res.rate}٪ است (هدف ۸۰٪).`]);
     const weak = owners.filter(o => o.due >= 3).sort((a, b) => a.rate - b.rate)[0]; if (weak && weak.rate < 70) res.insights.push(["warn", `پیگیری‌های ${weak.key}: ${weak.rate}٪ انجام‌شده.`]);
     const st2 = stages.filter(x => x.due >= 3).sort((a, b) => a.rate - b.rate)[0]; if (st2) res.insights.push(["info", `کم‌حضورترین مرحله: ${st2.key} (${st2.rate}٪).`]);
-    if (npsScore !== null) res.insights.push([npsScore >= 50 ? "good" : "warn", `NPS: ${npsScore}.`]);
+    if (npsScore !== null) res.insights.push([npsScore >= 50 ? "good" : "warn", `شاخص توصیهٔ کلینیک (NPS): ${npsScore} از ۱۰۰ (درصد مروج‌ها منهای درصد منتقدها؛ بالای ۵۰ خوب است).`]);
     return res;
   }
   // ۵. آمپول و تغذیه

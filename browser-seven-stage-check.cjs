@@ -9,7 +9,7 @@ const {connect}=require('./tools/cdp.cjs');
  try{
   await c.send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await c.send('Page.navigate',{url:(process.env.CLINIC_BASE_URL||'http://localhost:8000')+'/#reception'});
-  for(let i=0;i<100;i++){if(await run(`typeof demo!=='undefined' && demo.state.appointments.length===3`))break;await c.sleep(80);}
+  for(let i=0;i<100;i++){if(await run(`document.readyState==='complete' && typeof demo!=='undefined' && demo.state.appointments.length===3`))break;await c.sleep(80);}
   assert.deepEqual(await run(`Array.from(document.querySelectorAll('#more-menu > .nav-group')).slice(0,8).map(g=>g.querySelector('.nav-group-items').id)`),['nav-sales-items','nav-booking-items','nav-reception-items','nav-room-items','nav-doctor-items','nav-support-items','nav-beauty-items','nav-club-items']);
   assert.equal(await run(`demo.timeline(demo.state.journeys[0].id).steps.length`),7);
   await run(`document.querySelector('#demo-reception-form').requestSubmit()`);assert.equal(await view(),'view-clinicday');await run(`navigateToView('admitted')`);

@@ -295,12 +295,17 @@ def parse_petty(tables):
         has_header = True
         c = lambda *n: _col(cells, *n)
         cd, ck, cdesc, ctype, ccenter, cparty, cinv, camt, ccharge, cnote, cstatus = c("تاریخ"), c("نوع ردیف"), c("شرح پرداخت", "شرح / منبع واریز", "شرح"), c("نوع هزینه"), c("مرکز هزینه"), c("طرف حساب"), c("شماره فاکتور / رسید", "شماره فاکتور", "شماره سند / پیگیری"), c("مبلغ هزینه"), c("مبلغ شارژ"), c("توضیحات تنخواه‌دار", "توضیحات"), c("وضعیت بررسی")
-        holder = ""
+        # سربرگ تب: «تنخواه‌گردان: | نام» و «واحد پول: | تومان» در خانهٔ کناری (یا همان خانه بعد از دونقطه).
+        holder, toman = "", False
         for r in rows[:i]:
-            for cell in r:
-                m = re.search(r"تنخواه\s?دار\s*:\s*(.+)", _norm(cell))
-                if m:
-                    holder = m.group(1).strip()
+            cells_ = [_norm(x) for x in r]
+            for j, cell in enumerate(cells_):
+                label = re.match(r"(تنخواه\s?(?:دار|گردان))\s*:\s*(.*)", cell)
+                if label:
+                    holder = label.group(2).strip() or (cells_[j + 1] if j + 1 < len(cells_) else "")
+                if re.match(r"واحد\s?پول\s*:", cell):
+                    unit = cell.split(":", 1)[1].strip() or (cells_[j + 1] if j + 1 < len(cells_) else "")
+                    toman = "تومان" in unit
         for r in rows[i + 1:]:
             g = lambda x: r[x] if x is not None and x < len(r) else ""
             date = _date(g(cd))
@@ -318,6 +323,9 @@ def parse_petty(tables):
             if not date or (not amount and not charge):
                 continue
             box = "petty-beauty" if "زیبایی" in target else "petty-clinic"
+            # تب ورودی تنخواه: طبق راهنمای خود شیت، ورودی زیبایی تومان و کلینیک ریال است. پنل همه‌چیز را ریال نگه می‌دارد.
+            if toman or (split_topup and box == "petty-beauty"):
+                amount, charge = round(amount * 10), round(charge * 10)
             out.append({"box": box, "tab": tab, "holder": holder, "date": date, "rowKind": kind, "desc": _norm(g(cdesc))[:200], "costType": _norm(g(ctype)), "center": _norm(g(ccenter)), "party": _norm(g(cparty))[:80], "invoice": _norm(g(cinv))[:40], "amount": amount, "charge": charge, "note": _norm(g(cnote))[:200], "status": _norm(g(cstatus))})
     if not has_header:
         raise UploadError("ستون‌های «نوع ردیف» و «مبلغ هزینه / برگشت» پیدا نشد؛ تب تنخواه را خروجی بگیرید.")

@@ -7,6 +7,8 @@ const emrTabRows = [
   [["surgeon", "جراح", false], ["heart", "قلب", false], ["nutrition", "تغذیه", false], ["surgeries", "نوبت عمل", true], ["groupforms", "فرم‌های گروهی", true]],
 ];
 const emrInactive = new Set(["documents", "pen", "printform", "printfile", "laser", "groupforms"]);
+// به ردیف‌های جدول، شناسهٔ پرونده می‌دهد (به ترتیب ردیف‌ها) تا کلیک روی ردیف کارت جزئیات بیمار را باز کند.
+function tagCaseRows(caseIds, wrap) { const rows = wrap.querySelectorAll("tbody tr"); caseIds.forEach((id, i) => { if (rows[i] && id && !rows[i].querySelector(".bt-empty")) rows[i].dataset.caseId = id; }); return wrap; }
 function dataTable(headers, rows, emptyText) {
   const wrap = el("div", undefined, "bt-table-scroll"), table = el("table", undefined, "bt-table"), head = el("tr"), thead = el("thead"), body = el("tbody");
   for (const h of headers) { const th = el("th", h); th.scope = "col"; head.append(th); }

@@ -44,7 +44,7 @@ renderMgmtReports = function (root) {
     const draw = list => { const ans = list.flatMap(u => u.data.answers).filter(a => !a.date || inR(/^\d{4}\//.test(a.date) ? (() => { try { return parseSheetDate(a.date); } catch { return ""; } })() : a.date)); const first = ans.map(a => a.scores[0]).filter(v => v >= 0);
       if (!first.length) { box.append(el("p", "پاسخی در این بازه نیست.", "data-message")); return; }
       const pro = first.filter(v => v >= 9).length, det = first.filter(v => v <= 6).length, nps = Math.round(100 * (pro - det) / first.length), avg = first.reduce((a, b) => a + b, 0) / first.length;
-      repCards(box, [["پاسخ", first.length], ["شاخص توصیهٔ کلینیک (NPS)", nps], ["میانگین امتیاز", avg.toFixed(1)], ["مروج / منتقد", `${faDigits(pro)} / ${faDigits(det)}`]]); };
+      repCards(box, [["پاسخ", first.length], ["شاخص توصیهٔ کلینیک (NPS)", nps, "مروج‌ها (۹–۱۰) منهای منتقدها (۰–۶)، از ۱۰۰- تا ۱۰۰+"], ["میانگین امتیاز", avg.toFixed(1)], ["مروج / منتقد", `${faDigits(pro)} / ${faDigits(det)}`]]); };
     if (surveyState.list) draw(surveyState.list); else fetch("/api/finance/uploads?kind=survey", { credentials: "same-origin" }).then(x => x.ok ? x.json() : []).then(l => { surveyState.list = l; draw(l); }).catch(() => {});
     root.append(box);
   }

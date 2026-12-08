@@ -38,6 +38,7 @@ function caseReportsBox(c) {
 }
 
 // ── ۳. هپی‌کال: نتیجه، امتیاز ۰ تا ۱۰ (همان NPS)، ارجاع و نتیجهٔ ارجاع ─────────────
+const NPS_HELP = "NPS (شاخص توصیهٔ کلینیک): از بیمار می‌پرسیم «از ۰ تا ۱۰ چقدر کلینیک را به دوستانتان پیشنهاد می‌کنید؟». ۹ و ۱۰ = مروج (راضی که معرفی می‌کند)، ۷ و ۸ = خنثی، ۰ تا ۶ = منتقد (ناراضی). NPS = درصد مروج‌ها منهای درصد منتقدها؛ از ۱۰۰- تا ۱۰۰+. بالای ۵۰ خوب است و منفی یعنی ناراضی‌ها بیشترند.";
 const HC_RESULTS = ["راضی بود", "پیشنهاد یا انتقاد داشت", "نارضایتی دارد", "پاسخ نداد", "تماس دوباره لازم است"];
 const HC_REFERRALS = [["", "ارجاع ندارد"], ["beauty", "ارجاع به زیبایی"]]; // مقصدهای مجاز ارجاع در مدل: زیبایی و پشتیبانی
 const hcScore = v => { const t = normalizeDigits(String(v || "")).trim(); if (!t) return null; const n = Number(t); if (!Number.isInteger(n) || n < 0 || n > 10) throw Error("امتیاز رضایت عددی از ۰ تا ۱۰ است."); return n; };
@@ -49,7 +50,8 @@ function hcAfterSave(contact, personId, score, to) {
 const hcScoreInput = () => { const i = el("input"); i.inputMode = "numeric"; i.maxLength = 2; i.placeholder = "اختیاری"; return i; };
 const hcReferralSelect = () => { const s = el("select"); options(s, HC_REFERRALS.map(([id, name]) => ({ id, name })), ""); return s; };
 function happyCallBox(c) {
-  const box = saSection("هپی‌کال", "تماس پیگیری رضایت. امتیاز: «از ۰ تا ۱۰ چقدر ما را به دوستانتان پیشنهاد می‌کنید؟»");
+  const box = saSection("هپی‌کال", "تماس پیگیری رضایت. امتیاز ۰ تا ۱۰ همان سؤال NPS است و در گزارش پشتیبانی جمع می‌شود.");
+  box.append(el("details", undefined, "nps-help")); box.lastChild.append(el("summary", "NPS چیست؟"), el("p", NPS_HELP));
   const res = el("select"), score = hcScoreInput(), ref = hcReferralSelect(), note = el("textarea"), status = saStatus(), table = el("div", undefined, "bt-table-scroll");
   options(res, [{ id: "", name: "انتخاب کنید" }, ...HC_RESULTS], ""); note.maxLength = 300; note.rows = 2;
   const draw = () => {

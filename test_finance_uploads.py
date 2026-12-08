@@ -32,11 +32,23 @@ class FinanceUploadTests(unittest.TestCase):
             ],
         })
         self.assertEqual([(r["box"], r["rowKind"], r["amount"], r["charge"]) for r in data],
-                         [("petty-clinic", "هزینه", 1000, 0), ("petty-clinic", "برگشت", -200, 0), ("petty-beauty", "شارژ", 0, 20000)])
+                         [("petty-clinic", "هزینه", 1000, 0), ("petty-clinic", "برگشت", -200, 0), ("petty-beauty", "شارژ", 0, 200000)])  # ورودی زیبایی طبق راهنمای شیت تومان است
 
     def test_accepts_tab_separated_bank_export(self):
         content = "تاریخ\tواریز\tبرداشت\n۱۴۰۵/۰۸/۰۳\t250\t0".encode()
         self.assertEqual(uploads.parse_bank(uploads._tables(content,"bank.csv","bank"))[0]["in"],250)
+
+    def test_petty_live_sheet_layout_reads_holder_and_toman_unit(self):
+        # قالب شیت «تنخواه روزانه» (۱۴۰۵/۰۹/۱۷): سربرگ با برچسب و مقدار در خانهٔ کناری؛ تب زیبایی تومان است.
+        head = ["ردیف", "تاریخ", "شرح پرداخت", "نوع هزینه", "شماره فاکتور / رسید", "مبلغ", "مانده", "لینک عکس فاکتور", "توضیحات", "وضعیت بررسی", "نظر حسابدار", "تاریخ بررسی"]
+        sheet = lambda unit: [["عنوان"], ["راهنما"], ["تنخواه‌گردان:", "گردان آزمایشی", "", "شماره تنخواه:", "1", "", "ماه گزارش:", "1405/08", "", "واحد پول:", unit],
+                              ["موجودی ابتدای دوره:", "-"], ["جمع هزینه‌ها:", "2,000,000"], head, ["1", "1405/08/02", "پیک", "حمل‌ونقل و پیک", "", "2,000,000", "-2,000,000"]]
+        data = uploads.parse_petty({"تنخواه کلینیک": sheet("ریال"), "تنخواه زیبایی": sheet("تومان"),
+                                    "ورودی تنخواه": [["عنوان"], ["راهنما"], ["جمع:"], ["ردیف", "تاریخ", "تنخواه", "شرح / منبع واریز", "مبلغ", "شماره سند / پیگیری", "توضیحات", "وضعیت بررسی", "نظر حسابدار"], ["1", "1405/08/01", "زیبایی", "شارژ", "5,000,000"]]})
+        clinic = [r for r in data if r["tab"] == "تنخواه کلینیک"][0]; beauty = [r for r in data if r["tab"] == "تنخواه زیبایی"][0]; topup = [r for r in data if r["rowKind"] == "شارژ"][0]
+        self.assertEqual((clinic["amount"], clinic["holder"]), (2000000, "گردان آزمایشی"))
+        self.assertEqual((beauty["amount"], beauty["box"]), (20000000, "petty-beauty"))
+        self.assertEqual((topup["charge"], topup["box"]), (50000000, "petty-beauty"))
 
     def test_petty_accepts_older_beauty_expense_headers(self):
         data = uploads.parse_petty({"تنخواه زیبایی": [

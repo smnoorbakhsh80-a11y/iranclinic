@@ -55,10 +55,10 @@ renderSurgeryCalendar = (orig => function () {
   const list = demo.state.surgeries.filter(s => s.date === day || s.actualDate === day).filter(s => s.status !== "cancelled"), box = el("section", undefined, "panel surg-day-list");
   box.append(el("h3", `عمل‌های ${dayLabel(day)}`));
   if (!list.length) box.append(el("p", "در این روز عملی ثبت نشده است.", "muted"));
-  else box.append(dataTable(["بیمار", "نوع عمل", "بیمارستان", "وضعیت", ""], list.map(s => { const c = demo.state.cases.find(x => x.id === s.caseId), act = el("span", undefined, "row-actions");
+  else box.append(tagCaseRows(list.map(s => s.caseId), dataTable(["بیمار", "نوع عمل", "بیمارستان", "وضعیت", ""], list.map(s => { const c = demo.state.cases.find(x => x.id === s.caseId), act = el("span", undefined, "row-actions");
     if (s.status === "planned") act.append(action("ثبت کادر و اقلام", () => { const sel = byId("demo-doctor-surgery"); byId("demo-doctor-scope").value = "day"; renderDoctor(); if ([...sel.options].some(o => o.value === s.id)) { sel.value = s.id; doctorSelection(); byId("demo-doctor-form")?.scrollIntoView({ block: "start" }); } else message("demo-doctor-status", "برای این عمل هنوز مالی عمل ثبت نشده است؛ اول در «مالی عمل» ثبت کنید.", true); }, "text-button"));
     if (c) act.append(action("پرونده", () => openCase(c.id), "text-button"));
-    return [c ? person(c.personId) : "—", s.type || "—", s.location || "—", s.status === "completed" ? `انجام‌شده${s.actualDate ? ` · ${jalaliText(s.actualDate)}` : ""}` : s.finance || !demo.state.financeWorkflow ? "رزرو" : "رزرو · مالی ثبت نشده", act]; }), ""));
+    return [c ? person(c.personId) : "—", s.type || "—", s.location || "—", s.status === "completed" ? `انجام‌شده${s.actualDate ? ` · ${jalaliText(s.actualDate)}` : ""}` : s.finance || !demo.state.financeWorkflow ? "رزرو" : "رزرو · مالی ثبت نشده", act]; }), "")));
   root.append(box);
 })(renderSurgeryCalendar);
 document.addEventListener("input", e => { if (e.target?.getAttribute?.("aria-invalid") === "true") e.target.removeAttribute("aria-invalid"); });
