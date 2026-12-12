@@ -42,9 +42,10 @@ function applyCrmReceptionSpec(spec) {
   const merge = (list, col) => [...new Set([...list, ...used(col)])];
   cat.lists.sources = merge(cat.lists.sources, "روش آشنایی"); cat.lists.provinces = merge(cat.lists.provinces, "استان"); cat.lists.cities = merge(cat.lists.cities, "شهر"); cat.lists.regions = merge(cat.lists.regions, "محل زندگی");
   cat.lists.insurance = merge(cat.lists.insurance, "بیمه پایه / اصلی"); cat.lists.supplementary = merge(cat.lists.supplementary, "بیمه تکمیلی");
-  set("insurance", cat.lists.insurance); set("supplementary", cat.lists.supplementary);
+  // بیمه‌ها از فهرست مصوب کلینیک (۲۸-reception)، نه CRM.
   set("source", cat.lists.sources); set("referrer", cat.lists.referrers); set("reason", cat.lists.reasons); set("province", cat.lists.provinces);
   set("city", cat.lists.cities); set("region", cat.lists.regions); set("visit", cat.lists.visits);
+  if (typeof applyClinicServiceCatalog === "function") applyClinicServiceCatalog(true);
   options(rf("department"), cat.departments.map(d => d.name)); options(rf("doctor"), cat.doctors.map(d => d.name));
   options(rf("assistant"), cat.assistants.map(d => d.name)); options(rf("device"), cat.devices.map(d => d.name));
   options(rf("inv-desk"), cat.cashDesks); options(rf("inv-terminal"), cat.terminals); options(rf("inv-counterparty"), ["", ...cat.counterparties]);

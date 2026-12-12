@@ -4,7 +4,7 @@
 function refreshReceptionChoices() {
   const available = demo.state.appointments.filter(a => a.status === "arrived" && !demo.state.receptions.some(r => r.appointmentId === a.id));
   const selectedAppointment = byId("demo-reception-appointment").value;
-  options(byId("demo-reception-appointment"), available.map(a => ({ id: a.id, name: `${person(a.personId)} · ${appointmentServiceLabel(a)} · ${dateLabel(a.date, a.time)}` })), selectedAppointment);
+  options(byId("demo-reception-appointment"), available.map(a => ({ id: a.id, name: `${person(a.personId)} · ${appointmentServiceLabel(a)} · ${appointmentWhen(a)}` })), selectedAppointment);
   if (!available.length) options(byId("demo-reception-appointment"), [{ id: "", name: "ابتدا حضور یک نوبت را ثبت کنید" }]);
   byId("demo-reception-save").disabled = !available.length;
   receptionDefaults();
@@ -21,6 +21,7 @@ function renderOperations() {
     details.append(el("summary", person(a.personId)), el("p", `${appointmentServiceLabel(a)} · ${r.visit} · ${dateLabel(a.date, a.time)}`), el("p", `منبع: ${a.source} · مسئول فروش: ${a.owner}`), el("p", `بیمهٔ پایه: ${r.insurance} · تکمیلی: ${r.supplementary}`), el("p", `علت مراجعه: ${r.profile.reason || demo.services[a.service]} · پزشک: ${r.profile.doctor || "ثبت نشده"} · برنامه: ${r.profile.session || "ثبت نشده"}`), el("p", `بخش: ${r.profile.department || "ثبت نشده"} · خدمت: ${r.profile.service || "ثبت نشده"}${r.invoice ? ` · مانده صورتحساب نمونه: ${faNumber(r.invoice.remaining)} ریال` : ""}`), action("پروندهٔ الکترونیک", () => openCase(r.caseId), "text-button"));
     details.addEventListener("toggle", () => { if (!details.open || details.dataset.payment || typeof can !== "function" || !(can("fin") || can("fin-reception") || can("finance-p"))) return;
       details.dataset.payment = "1"; const b = fin.data.bills.find(b => b.appointmentId === a.id); if (r.invoice || b) details.append(receptionPaymentDetails(r,b),receptionCorrectionForm(r)); });
+    if (a.service === "surgery" && typeof canView === "function" && canView("reception")) { const edit = receptionServiceForm([r], `rsf-${r.id}`); if (edit) details.append(edit); }
     card.append(details); receptions.append(card);
   }
   const surgicalCases = demo.state.cases.filter(c => c.service === "surgery");

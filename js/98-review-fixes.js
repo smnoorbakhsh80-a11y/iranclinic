@@ -41,7 +41,7 @@ function renderPartyLedger(root, s, bar) {
   type.addEventListener("change", () => { s.ptype2 = type.value; s.party = ""; rerenderFin(); }); party.addEventListener("change", () => { s.party = party.value; rerenderFin(); }); q.addEventListener("change", () => { s.q = q.value.trim(); rerenderFin(); });
   bar.append(labelled("نوع طرف حساب", type), labelled("طرف حساب", picker.box), labelled("جست‌وجو در شرح", q));
   if (!s.party) { root.append(el("p", "نوع و نام طرف حساب را انتخاب کنید؛ با تایپ چند حرف فهرست کوتاه می‌شود.", "data-message")); return; }
-  const t = `party:${s.party}`, all = fin.journal().filter(j => j.tafsili === t && j.voucher.status !== "void").sort((a, b) => a.voucher.date.localeCompare(b.voucher.date) || a.voucher.fixedNo - b.voucher.fixedNo);
+  const t = `party:${s.party}`, all = fin.journal().filter(j => j.tafsili === t && j.voucher.status !== "void" && vtypeOk(j.voucher, s)).sort((a, b) => a.voucher.date.localeCompare(b.voucher.date) || a.voucher.fixedNo - b.voucher.fixedNo);
   const opening = all.filter(j => s.from && j.voucher.date < s.from).reduce((n, j) => n + (j.debit || 0) - (j.credit || 0), 0), key = finSearchKey(s.q || "");
   const lines = all.filter(j => inRange(j.voucher.date, s) && (!key || finSearchKey(`${j.desc || ""} ${j.voucher.desc || ""}`).includes(key)));
   let run = opening; const rows = lines.map(j => { run += (j.debit || 0) - (j.credit || 0); return { j, run }; });

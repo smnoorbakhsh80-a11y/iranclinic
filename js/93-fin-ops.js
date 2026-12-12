@@ -84,6 +84,10 @@ function standardSuggestion(type) {
 }
 finRenderers["inv-products"] = (orig => root => {
   orig(root);
+  // مصرف انبار هر خدمت (مالی ۹): کدام کالا، چه مقدار، از کدام انبار؛ خدمت بدون مصرف صریح نوشته می‌شود.
+  { const rows = fin.services.filter(sv => sv.active !== false).map(sv => { const wh = fin.warehouses.find(w => w.id === fin.warehouseKey(sv.warehouseId || "wh-clinic"))?.name || "—", items = fin.serviceMaterials(sv.id, sv.warehouseId || "wh-clinic");
+      return [fin.sections.find(x => x.id === sv.sectionId)?.name || "—", sv.name, items.length ? wh : "—", items.length ? items.map(i => `${i.name} × ${faDigits(i.qty)}`).join("، ") : "بدون مصرف انبار", items.length ? rial(items.reduce((n, i) => n + (i.cost || 0) * i.qty, 0)) : "—"]; });
+    root.append(el("h3", "مصرف انبار هر خدمت"), el("p", "با ثبت هر خدمت در صندوق یا پذیرش، همین مقدار از همین انبار کم می‌شود. «بدون مصرف انبار» یعنی آن خدمت کالایی مصرف نمی‌کند؛ برای تغییر، در «تعاریف پایه ← بخش و خدمت» کالا یا پکیج خدمت را تعیین کنید.", "muted"), dataTable(["بخش", "خدمت", "انبار", "کالا و مقدار", "بهای میانگین"], rows, "خدمتی تعریف نشده است.")); }
   const types = [...new Set([...(demo.surgeryTypes || []), ...Object.keys(fin.settings.standardUse || {})])].filter(Boolean), s = finS("inv-products", {});
   const box = el("section", undefined, "panel std-use"); box.append(el("h3", "مصرف استاندارد عمل"), el("p", "تعداد استاندارد هر کالا برای یک عمل؛ مبنای گزارش «مصرف در برابر استاندارد». پیشنهاد از میانگین مصرف واقعی عمل‌های همان نوع است و تا ثبت نکنید اعمال نمی‌شود.", "muted"));
   const type = finSel(types.map(t => [t, t]), s.stdType || types[0] || ""); type.addEventListener("change", () => { s.stdType = type.value; rerenderFin(); });
@@ -133,6 +137,8 @@ costForm = (orig => function (key, opts) {
 {
   const form = byId("demo-reception-form");
   if (form) {
+    // تعرفهٔ پذیرش از تعریف حسابداری، همین که حسابداری آماده است.
+    applyClinicServiceCatalog(true); syncReceptionServices(rf("service").value);
     // فقط فیلدی که کاربر پر می‌کند قاب را باز نگه می‌دارد؛ کد و خروجی فقط‌خواندنی حساب نمی‌شود.
     const filled = n => [...n.querySelectorAll("input,select,textarea")].some(c => !c.readOnly && !c.disabled && (c.type === "checkbox" ? c.checked : c.tagName === "SELECT" ? c.selectedIndex > 0 && !/^بدون|ثبت نشده/.test(c.value) : c.value && !["ثبت نشده", "۰", "0", "خیر", "ندارد"].includes(String(c.value).trim())));
     // واحد جابه‌جایی: کل ردیف (.bt-row) یا کل گروه تیک‌ها (.bt-checks) یا خود برچسب؛ تکراری حذف می‌شود.
@@ -140,7 +146,16 @@ costForm = (orig => function (key, opts) {
     const group = (ids, title) => { const nodes = [...new Set(ids.map(unit).filter(Boolean))]; if (!nodes.length) return;
       const d = el("details", undefined, "rec-more bt-wide"), body = el("div", undefined, nodes[0].classList.contains("bt-row") ? "bt-rows" : "bt-grid"); d.append(el("summary", title), body); nodes[0].before(d); body.append(...nodes);
       const sync = () => { if (nodes.some(filled)) d.open = true; }; sync(); form.addEventListener("change", sync); };
-    group(["flag-bloodfat", "surgery-history", "meds", "special-disease", "surgery-goal"], "سابقهٔ پزشکی (اختیاری)");
+    // سابقهٔ پزشکی الزامی است (۱۴۰۵/۰۹/۲۱): باز می‌ماند و یا یکی از موارد ثبت می‌شود یا «سابقهٔ پزشکی ندارد».
+    const noHistory = el("input"); noHistory.type = "checkbox"; noHistory.id = "demo-reception-no-history";
+    const noHistoryLabel = el("label", undefined, "bt-check"); noHistoryLabel.append(noHistory, el("span", "سابقهٔ پزشکی ندارد"));
+    rf("flag-bloodfat")?.closest(".bt-checks")?.append(noHistoryLabel);
+    const historyIds = ["flag-bloodfat", "flag-allergy", "flag-diabetes", "flag-heart", "flag-surgery", "flag-meds"], historyText = ["surgery-history", "meds", "special-disease"];
+    const hasHistory = () => historyIds.some(id => rf(id)?.checked) || historyText.some(id => String(rf(id)?.value || "").trim());
+    noHistory.addEventListener("change", () => { if (noHistory.checked) for (const id of historyIds) if (rf(id)) { rf(id).checked = false; rf(id).dispatchEvent(new Event("change")); } });
+    for (const id of historyIds) rf(id)?.addEventListener("change", () => { if (rf(id).checked) noHistory.checked = false; });
+    form.addEventListener("reset", () => { noHistory.checked = false; });
+    globalThis.receptionHistoryCheck = () => { if (!hasHistory() && !noHistory.checked) throw Error("سابقهٔ پزشکی را ثبت کنید یا «سابقهٔ پزشکی ندارد» را بزنید."); };
     group(["assistant", "device"], "دستیار و دستگاه (اختیاری)");
     // اقلام مصرفی خدمت (اختیاری): با ثبت پذیرش، حوالهٔ مصرف به مرکز همان خدمت با بهای میانگین موزون و سند هزینه.
     const dept = () => rf("department").value;
@@ -150,20 +165,24 @@ costForm = (orig => function (key, opts) {
     };
     const target = () => [selectedService()?.warehouseId || (/زیبایی/.test(dept()) ? "wh-beauty" : /آمپول|تزریق/.test(dept()) ? "wh-central" : "wh-clinic"), /زیبایی/.test(dept()) ? "beauty" : /آمپول|تزریق/.test(dept()) ? "ampoule" : "clinic"];
     const box = el("fieldset", undefined, "bt-section rec-items"), rows = el("div", undefined, "minutes-rows"), total = el("output", "—");
-    box.append(el("legend", "اقلام مصرفی خدمت (اختیاری)"), el("small", "از انبار همان بخش کم می‌شود و با بهای میانگین موزون به هزینهٔ همان مرکز می‌رود؛ سند خودکار است.", "muted"), rows);
+    // اجباری (۱۴۰۵/۰۹/۲۱): یا کالا و مقدار، یا تیک صریح «بدون مصرف انبار».
+    const none = el("input"); none.type = "checkbox"; none.id = "demo-reception-no-items"; const noneLabel = el("label", undefined, "bt-check"); noneLabel.append(none, el("span", "این خدمت مصرف انبار ندارد"));
+    none.addEventListener("change", () => { if (none.checked) rows.replaceChildren(); calc(); });
+    box.append(el("legend", "اقلام مصرفی خدمت (الزامی)"), el("small", "کالا و مقدار را ثبت کنید یا «مصرف انبار ندارد» را بزنید. از انبار همان بخش با بهای میانگین موزون کم می‌شود؛ سند خودکار است.", "muted"), rows);
     const calc = () => { const [wh] = target(); let t = 0; for (const r of rows.children) { const x = r.read(); if (x.productId && x.qty) t += fin.avgCost(x.productId, wh) * x.qty; } total.textContent = t ? rial(t) : "—"; };
     const add = (selected = "", defaultQty = "", automatic = false) => { const r = el("div", undefined, "checklist-add minutes-row"), p = finSel(fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group) || x.id === selectedService()?.productId).map(x => [x.id, `${x.name} (${x.unit})`]), selected, "کالا"), q = textInput(defaultQty, 8), info = el("small", "", "muted"); q.className = "qty-input"; q.setAttribute("aria-label", "مقدار مصرف"); q.placeholder = "تعداد یا سی‌سی"; q.inputMode = "decimal"; p.setAttribute("aria-label", "کالای مصرفی"); if (automatic) r.dataset.auto = "service";
       const show = () => { const [wh] = target(); info.textContent = p.value ? `موجودی ${faDigits(fin.stock(p.value, wh))} · میانگین ${rial(fin.avgCost(p.value, wh))}` : ""; calc(); }; p.addEventListener("change", () => { delete r.dataset.auto; show(); }); q.addEventListener("input", calc); r.refill = () => { options(p, [{id:"",name:"کالا"}, ...fin.productsAt(target()[0]).filter(x => !/کالای فروش/.test(x.group) || x.id === selectedService()?.productId).map(x => ({id:x.id,name:`${x.name} (${x.unit})`}))], p.value); show(); };
-      r.append(p, q, info, action("حذف", () => { r.remove(); calc(); }, "text-button")); r.read = () => ({ productId: p.value, qty: finQuantity(q.value) || 0 }); rows.append(r); show(); };
+      none.checked = false; r.append(p, q, info, action("حذف", () => { r.remove(); calc(); }, "text-button")); r.read = () => ({ productId: p.value, qty: finQuantity(q.value) || 0 }); rows.append(r); show(); };
     const tot = el("label", undefined, "bt-field"); tot.append(el("span", "بهای اقلام (میانگین موزون)"), total);
-    box.append(action("+ کالای مصرفی", () => add(), "text-button"), tot);
-    (form.querySelector(".bt-actions") || byId("demo-reception-save"))?.before(box);
+    box.append(action("+ کالای مصرفی", () => add(), "text-button"), noneLabel, tot);
+    // داخل همان بخش «بخش، خدمت، پزشک و دستگاه».
+    const svcSection = rf("service")?.closest("fieldset");
+    if (svcSection) svcSection.append(box); else (form.querySelector(".bt-actions") || byId("demo-reception-save"))?.before(box);
     const pending = () => Array.from(rows.children).map(r => r.read()).filter(x => x.productId || x.qty);
     const preselect = () => {
-      const match = /آمپول|تزریق/.test(dept()) && rf("service")?.value;
-      const pid = match && (/اسپارتینا/.test(match) ? "p-spartina-cc" : /مونجارو/.test(match) ? "p-mounjaro-5" : "");
-      const linked = selectedService();
-      const wanted = pid ? [{productId:pid,qty:pid === "p-spartina-cc" ? "" : 1}] : linked ? fin.serviceMaterials(linked.id,target()[0]) : [];
+      // مصرف تعریف‌شدهٔ خدمت (اسپارتینا = میلی‌گرم دوز)؛ تیک «ندارد» با هر تغییر خدمت پاک می‌شود تا دوباره تصمیم گرفته شود.
+      const linked = selectedService(), wanted = linked ? fin.serviceMaterials(linked.id, target()[0]) : [];
+      none.checked = false;
       const ids = new Set(wanted.map(x=>x.productId));
       for (const r of rows.querySelectorAll('[data-auto="service"]')) if (!ids.has(r.read().productId) || r.dataset.warehouse !== target()[0]) r.remove();
       for (const r of rows.children) r.refill();
@@ -173,12 +192,14 @@ costForm = (orig => function (key, opts) {
     };
     for (const key of ["department", "service"]) rf(key)?.addEventListener("change", preselect);
     const originalDefaults = receptionDefaults;
-    receptionDefaults = function (force) { const before = receptionDefaultsFor; originalDefaults(force); if (force || before !== receptionDefaultsFor) { rows.replaceChildren(); preselect(); } };
+    receptionDefaults = function (force) { const before = receptionDefaultsFor; originalDefaults(force); if (force || before !== receptionDefaultsFor) { rows.replaceChildren(); preselect(); noHistory.checked = false; } };
     demo.admit = (orig => function (appointmentId, ...rest) {
       if (appointmentId !== rf("appointment").value || !form.closest(".view")?.classList.contains("active")) {
         return orig.call(this, appointmentId, ...rest);
       }
-      const lines = pending(); if (!lines.length) return orig.call(this, appointmentId, ...rest);
+      receptionHistoryCheck();
+      const lines = pending();
+      if (!lines.length) { if (!none.checked) throw Error("اقلام مصرفی خدمت را ثبت کنید یا «این خدمت مصرف انبار ندارد» را بزنید."); const out = orig.call(this, appointmentId, ...rest); none.checked = false; return out; }
       if (lines.some(x => !x.productId || !(x.qty > 0))) throw Error("کالا و مقدار مصرف را کامل کنید؛ اگر تزریق انجام نشده، ردیف مصرف را حذف کنید.");
       const [warehouseId, costCenter] = target(), a = demo.state.appointments.find(x => x.id === appointmentId);
       finUser();

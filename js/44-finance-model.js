@@ -104,7 +104,18 @@ function createFinance(d, today) {
     const r = post({ date, desc: `ابطال سند ${v.fixedNo}: ${reason}`, source: { kind: "void", id: v.id }, costCenter: v.costCenter, lines: v.lines.map(l => ({ ...l, debit: l.credit, credit: l.debit })) });
     v.status = "void"; v.voidedBy = r.id; return r;
   }
-  const manualVoucher = data => post({ ...data, source: { kind: "manual", id: "" }, type: data.type === "temp" ? "temp" : "final" });
+  // سند دستی (درخواست مالی ۱۴۰۵/۰۹/۲۱): هر حساب ریزدار باید تفصیلی مشخص داشته باشد؛ موجودی کالا و چک فقط از سند انبار و دفتر چک.
+  const TAFSILI_RULE = { "010101": "box", "010102": "box", "010201": "bank", "010103": "exchange", "010303": "patient", "010301": "party", "010302": "party", "010305": "party", "010306": "party", "010307": "party", "010308": "party", "040104": "party", "040102": "patient" };
+  function checkManualLine(l, i) {
+    const n = `ردیف ${i + 1}`;
+    if (l.moein === "010501") fail(`${n}: موجودی کالا با سند دستی تغییر نمی‌کند؛ از فاکتور، حواله یا انبارگردانی ثبت کنید تا گردش انبار هم بماند.`);
+    if (["010401", "010402", "040101"].includes(l.moein)) fail(`${n}: چک را از صفحهٔ «چک‌ها» ثبت کنید تا شماره، سررسید و وضعیتش بماند.`);
+    const kind = TAFSILI_RULE[l.moein], [k, v] = String(l.tafsili || "").split(":"); if (!kind) return;
+    const ok = kind === "box" ? k === "box" && boxes.some(b => b.id === v && (b.kind === "petty") === (l.moein === "010102")) : kind === "bank" ? k === "bank" && banks.some(b => b.id === v) : kind === "exchange" ? k === "exchange" && exchanges.some(e => e.id === v)
+      : kind === "patient" ? k === "party" && d.people.some(p => p.id === v) : k === "party" && parties.some(p => p.id === v && p.type !== "patient");
+    if (!ok) fail(`${n}: برای «${acc(l.moein).name}» ${({ box: "صندوق یا تنخواه", bank: "حساب بانکی", exchange: "صرافی", patient: "بیمار", party: "طرف حساب" })[kind]} را مشخص کنید.`);
+  }
+  const manualVoucher = data => { (data.lines || []).filter(l => (l.debit || 0) || (l.credit || 0)).forEach(checkManualLine); return post({ ...data, source: { kind: "manual", id: "" }, type: data.type === "temp" ? "temp" : "final" }); };
   function balance(moein, tafsili) { let n = 0; for (const v of F.vouchers) for (const l of v.lines) if (l.moein === moein && (tafsili === undefined || l.tafsili === tafsili)) n += l.debit - l.credit; return acc(moein).nature === "debit" || n === 0 ? n : -n; }
   const journal = () => F.vouchers.flatMap(v => v.lines.map((l, i) => ({ voucher: v, line: i + 1, ...l })));
 
@@ -225,7 +236,10 @@ function createFinance(d, today) {
     if (to === "bounced" && Number(fee) > 0) post({ date, desc: `کارمزد برگشت چک ${c.no}`, source: { kind: "cheque-fee", id: c.id }, lines: [{ moein: expenseCode("کارمزد برگشت چک"), debit: pos(fee, "کارمزد") }, { moein: "010201", tafsili: `bank:${c.bankId || "bank-a"}`, credit: Number(fee) }] });
     c.history.push({ from: c.status, to, at: now(), voucherId: v?.id, note }); c.status = to; return c;
   }
-  const dueCheques = (days = F.settings.chequeAlertDays) => F.cheques.filter(c => ["received", "collecting", "issued"].includes(c.status) && c.dueDate && c.dueDate <= addDaysIso(today(), days));
+  // چک باز: سررسیدگذشته (معوق) جدا از امروز و آینده؛ معوق در هشدار «چند روز آینده» و جریان نقد آینده شمرده نمی‌شود.
+  const openCheque = c => ["received", "collecting", "issued"].includes(c.status) && c.dueDate;
+  const dueCheques = (days = F.settings.chequeAlertDays) => F.cheques.filter(c => openCheque(c) && c.dueDate >= today() && c.dueDate <= addDaysIso(today(), days));
+  const overdueCheques = () => F.cheques.filter(c => openCheque(c) && c.dueDate < today());
   const addDaysIso = (iso, n) => new Date(new Date(`${iso}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
 
   // ── ودیعه (FN-06) و اقساط ─────────────────────────────────────
@@ -255,18 +269,25 @@ function createFinance(d, today) {
   }
 
   // ── تعاریف پذیرش: بخش، خدمت (تعرفه به ریال)، پزشک و سهم، معرف، بیمه، جشنواره ─────
-  const sections = [["s-surgery", "۱۰۱", "جراحی", "surgery"], ["s-nutrition", "۱۰۲", "تغذیه", "clinic"], ["s-heart", "۱۰۳", "قلب", "partners"], ["s-beauty", "۱۰۴", "زیبایی", "beauty"], ["s-products", "۱۰۵", "محصولات", "clinic"], ["s-ampoule", "۱۰۶", "تزریق آمپول", "ampoule"]].map(([id, code, name, costCenter]) => ({ id, code, name, costCenter }));
-  // دوزهای آمپول فقط زیر «تزریق آمپول» (رفع تکرار سی‌آر‌ام). قیمت‌ها ساختگی‌اند.
+  // بخش‌ها و خدمت‌های پذیرش طبق تعرفهٔ کلینیک (۱۴۰۵/۰۹/۲۱؛ تومان×۱۰ = ریال). «قلب» و «زیبایی» بخش‌های جدای حسابداری‌اند.
+  const sections = [["s-surgery", "۱۰۱", "جراحی قبل از عمل", "surgery"], ["s-therapy", "۱۰۷", "درمانی", "clinic"], ["s-ampoule", "۱۰۶", "تزریق آمپول", "ampoule"], ["s-nutrition", "۱۰۲", "تغذیه", "clinic"], ["s-surgery-post", "۱۰۸", "جراحی بعد از عمل", "surgery"], ["s-products", "۱۰۵", "محصولات", "clinic"], ["s-heart", "۱۰۳", "قلب", "partners"], ["s-beauty", "۱۰۴", "زیبایی", "beauty"]].map(([id, code, name, costCenter]) => ({ id, code, name, costCenter }));
+  const T = toman => toman * 10, fa = x => String(x).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
+  // اسپارتینا: یک کالا با واحد میلی‌گرم؛ هر خدمت به اندازهٔ دوز خودش از انبار کم می‌کند.
+  const spartina = [[2.5, 2_950_000], [3.75, 3_950_000], [5, 4_950_000], [6.25, 5_950_000], [7.5, 6_950_000], [8.75, 7_950_000], [10, 8_950_000], [11.25, 9_950_000], [12.5, 10_950_000], [13.75, 11_950_000], [15, 12_950_000]]
+    .map(([mg, toman]) => [`sv-spartina-${String(mg).replace(".", "")}`, "s-ampoule", `اسپارتینا ${fa(mg)} میلی‌گرم`, T(toman), "doc-3", "", "p-spartina-cc", mg]);
+  const groupVisits = [["2w", "۲ هفته"], ["6w", "۱.۵ ماهه"], ["3m", "۳ ماهه"], ["12m", "۹ ماهه یا ۱ ساله"]].flatMap(([k, t]) => [[`sv-group-${k}-in`, "s-surgery-post", `ویزیت گروهی ${t} حضوری`, 0, "doc-1"], [`sv-group-${k}-online`, "s-surgery-post", `ویزیت گروهی ${t} آنلاین`, 0, "doc-1"]]);
   const services = [
-    ["sv-visit", "s-surgery", "ویزیت جراحی", 15_000_000, "doc-1"], ["sv-body", "s-surgery", "بادی‌آنالیز", 5_000_000, "doc-1"], ["sv-visit-body", "s-surgery", "ویزیت + بادی", 18_000_000, "doc-1"],
-    ["sv-nut", "s-nutrition", "ویزیت تغذیه", 10_000_000, "doc-3"], ["sv-nut-online", "s-nutrition", "ویزیت آنلاین تغذیه", 8_000_000, "doc-3"],
+    ["sv-visit", "s-surgery", "ویزیت جراحی", T(800_000), "doc-1"], ["sv-visit-body", "s-surgery", "ویزیت + بادی", T(1_500_000), "doc-1"], ["sv-body", "s-surgery", "بادی آنالیز", T(700_000), "doc-1"], ["sv-nut-pre", "s-surgery", "تغذیه", T(800_000), "doc-3"],
+    ["sv-therapy", "s-therapy", "ویزیت درمانی", T(800_000), "doc-1"], ["sv-hernia", "s-therapy", "ویزیت فتق", T(800_000), "doc-1"], ["sv-gallbladder", "s-therapy", "ویزیت کیسه صفرا", T(800_000), "doc-1"],
+    ...spartina,
+    ["sv-nut-body", "s-nutrition", "ویزیت + بادی", T(1_500_000), "doc-3"], ["sv-nut", "s-nutrition", "ویزیت تغذیه", T(800_000), "doc-3"], ["sv-nut-online", "s-nutrition", "ویزیت آنلاین تغذیه", T(800_000), "doc-3"], ["sv-amp-online", "s-nutrition", "ویزیت آنلاین آمپول", T(1_500_000), "doc-3"], ["sv-pack-basic", "s-nutrition", "پکیج پایه", T(2_500_000), "doc-3"], ["sv-pack-vip", "s-nutrition", "پکیج VIP", T(6_500_000), "doc-3"],
+    ["sv-post-2w", "s-surgery-post", "ویزیت ۲ هفته اختصاصی", T(800_000), "doc-1"], ["sv-post-6w", "s-surgery-post", "ویزیت ۱.۵ ماهه اختصاصی", T(800_000), "doc-1"], ["sv-post-3m", "s-surgery-post", "ویزیت ۳ ماهه اختصاصی", T(1_800_000), "doc-1"], ["sv-post-6m", "s-surgery-post", "ویزیت ۶ ماهه اختصاصی", T(800_000), "doc-1"], ["sv-post-12m", "s-surgery-post", "ویزیت ۹ ماهه یا ۱ ساله اختصاصی", T(1_800_000), "doc-1"], ...groupVisits,
+    ["sv-hernia-belt", "s-products", "فتق‌بند", T(1_000_000), "", "", "p-hernia-belt"], ["sv-protein", "s-products", "پودر پروتئین", T(2_600_000), "", "", "p-protein"],
     ["sv-echo", "s-heart", "اکو قلب", 25_000_000, "doc-4"], ["sv-ecg", "s-heart", "نوار قلب", 4_000_000, "doc-4"],
     ["sv-botox", "s-beauty", "بوتاکس", 60_000_000, "doc-2", "pk-botox"], ["sv-prp", "s-beauty", "PRP", 35_000_000, "doc-2", "pk-prp"],
     // خدمات زیبایی باشگاه (قیمت سند باشگاه، تومان×۱۰): کلاس A تا ۱۰۰٪، B تا ۵۰٪، C تا ۳۰٪ با امتیاز.
     ["sv-laser-full", "s-beauty", "لیزر فول بادی بانوان", 13_500_000, "doc-2"], ["sv-rf", "s-beauty", "RF و کویتیشن", 8_000_000, "doc-2"], ["sv-cryo", "s-beauty", "کرایو شکم و پهلو", 40_000_000, "doc-2"], ["sv-slim5", "s-beauty", "پکیج ۵ جلسه‌ای لاغری", 65_000_000, "doc-2"], ["sv-hairpack", "s-beauty", "پکیج مو ویژهٔ ۳ ماههٔ اسلیو", 70_000_000, "doc-2"], ["sv-filler", "s-beauty", "فیلر لب", 62_000_000, "doc-2"],
-    ["sv-spartina-25", "s-ampoule", "اسپارتینا ۲.۵", 40_000_000, "doc-3", "", "p-spartina-25"], ["sv-mounjaro-5", "s-ampoule", "مونجارو ۵", 55_000_000, "doc-3", "", "p-mounjaro-5"],
-    ["sv-protein", "s-products", "پودر پروتئین", 12_000_000, "", "", "p-protein"],
-  ].map(([id, sectionId, name, price, doctorId = "", packageId = "", productId = ""]) => ({ id, sectionId, name, priceFree: price, priceInsurance: price, doctorId, packageId, productId, active: true }));
+  ].map(([id, sectionId, name, price, doctorId = "", packageId = "", productId = "", productQty = 1]) => ({ id, sectionId, name, priceFree: price, priceInsurance: price, doctorId, packageId, productId, productQty, active: true }));
   const clubClasses = { "sv-laser-full": "A", "sv-rf": "A", "sv-cryo": "B", "sv-slim5": "B", "sv-hairpack": "H", "sv-filler": "C", "sv-botox": "C", "sv-prp": "C" };
   for (const s of services) s.clubClass = clubClasses[s.id] || "";
   const doctorShares = { "doc-1": 40, "doc-2": 50, "doc-3": 30, "doc-4": 60 }, referrerShares = { "ref-1": 5 };
@@ -278,7 +299,7 @@ function createFinance(d, today) {
   function serviceMaterials(serviceId, warehouseId = "wh-central") {
     const sv = services.find(s => s.id === serviceId);
     if (!sv) return [];
-    const items = packages.find(p => p.id === sv.packageId)?.items || (sv.productId ? [{ productId: sv.productId, qty: 1 }] : []);
+    const items = packages.find(p => p.id === sv.packageId)?.items || (sv.productId ? [{ productId: sv.productId, qty: sv.productQty || 1 }] : []);
     return items.map(x => ({ ...x, name: product(x.productId).name, cost: avgCost(x.productId, sv.warehouseId || warehouseId) }));
   }
   function saveService(data) {
@@ -376,14 +397,16 @@ function createFinance(d, today) {
     ["p-botox", "کالای زیبایی", "بوتاکس", "ویال", 20_000_000, 0, true], ["p-ligasure", "لوازم مصرفی بیمارستان", "لیگاشور", "عدد", 90_000_000, 0, true], ["p-stapler", "لوازم مصرفی بیمارستان", "استپلر", "عدد", 70_000_000, 0, true],
     // اقلام شیت «مصرف اقلام جراحی» (قیمت‌ها نمونه‌اند): میانگین هر عمل حدود ۴ کارتریج آبی، ۱ طلایی، ۱ لیگاشور.
     ["p-cart-blue", "لوازم مصرفی بیمارستان", "کارتریج آبی", "عدد", 25_000_000, 0], ["p-cart-gold", "لوازم مصرفی بیمارستان", "کارتریج طلایی", "عدد", 30_000_000, 0], ["p-tray", "لوازم مصرفی بیمارستان", "ترای", "عدد", 15_000_000, 0], ["p-handle", "لوازم مصرفی بیمارستان", "هندل برقی", "عدد", 120_000_000, 0, true],
-    ["p-spartina-25", "داروی آمپول", "اسپارتینا ۲.۵ (قلم قدیمی)", "قلم", 30_000_000, 0], ["p-spartina-cc", "داروی آمپول", "اسپارتینا", "سی‌سی", 0, 0], ["p-mounjaro-5", "داروی آمپول", "مونجارو ۵", "قلم", 45_000_000, 0],
+    ["p-spartina-25", "داروی آمپول", "اسپارتینا ۲.۵ (قلم قدیمی)", "قلم", 30_000_000, 0], ["p-spartina-cc", "داروی آمپول", "اسپارتینا", "میلی‌گرم", 0, 0],
+    // مونجارو: هر دوز یک قلم جدا (۱۴۰۵/۰۹/۲۱).
+    ...[2.5, 5, 7.5, 10, 12.5, 15].map(mg => [`p-mounjaro-${String(mg).replace(".", "")}`, "داروی آمپول", `مونجارو ${fa(mg)} میلی‌گرم`, "قلم", 45_000_000, 0]),
     ["p-protein", "کالای فروش", "پودر پروتئین", "بسته", 8_000_000, 12_000_000], ["p-whey", "کالای فروش", "پودر وی", "بسته", 7_000_000, 11_000_000], ["p-multi", "کالای فروش", "مولتی‌ویتامین", "بسته", 2_000_000, 3_500_000], ["p-calcium", "کالای فروش", "کلسیم و ویتامین D", "بسته", 1_500_000, 2_800_000], ["p-other", "کالای فروش", "سایر مکمل", "بسته", 1_000_000, 2_000_000], ["p-hernia-belt", "کالای فروش", "فتق‌بند", "عدد", 3_000_000, 5_500_000],
   ].map(([id, group, name, unit, buyPrice, sellPrice, serial = false]) => ({ id, group, name, unit, buyPrice, sellPrice, serial, minStock: 2 }));
   const packages = [{ id: "pk-prp", name: "پکیج PRP", items: [{ productId: "p-prp-kit", qty: 1 }, { productId: "p-tube", qty: 2 }, { productId: "p-needle-30", qty: 2 }, { productId: "p-gloves", qty: 1 }] }, { id: "pk-botox", name: "پکیج بوتاکس", items: [{ productId: "p-botox", qty: 1 }, { productId: "p-needle-30", qty: 3 }, { productId: "p-gloves", qty: 1 }] }];
   const product = pid => products.find(p => p.id === pid) || fail("کالا معتبر نیست.");
   function inventoryQty(value, productId, allowZero = false) {
-    const n = Number(value), fraction = product(productId).unit === "سی‌سی";
-    if (!Number.isFinite(n) || n < 0 || (!allowZero && !n) || (fraction ? n > 1e6 || Math.abs(n * 1000 - Math.round(n * 1000)) > 1e-7 : !Number.isSafeInteger(n))) fail(fraction ? "مقدار سی‌سی را تا سه رقم اعشار وارد کنید." : "تعداد کالا باید عدد صحیح معتبر باشد.");
+    const n = Number(value), unit = product(productId).unit, fraction = ["سی‌سی", "میلی‌گرم"].includes(unit);
+    if (!Number.isFinite(n) || n < 0 || (!allowZero && !n) || (fraction ? n > 1e6 || Math.abs(n * 1000 - Math.round(n * 1000)) > 1e-7 : !Number.isSafeInteger(n))) fail(fraction ? `مقدار ${unit} را تا سه رقم اعشار وارد کنید.` : "تعداد کالا باید عدد صحیح معتبر باشد.");
     return n;
   }
   function saveProduct(data) {
@@ -709,13 +732,16 @@ function createFinance(d, today) {
     });
     for (const s of st.surgeries.filter(s => s.status === "completed" && !s.importedHistorical)) once(`surgery-revenue:${s.id}`, () => { const c = st.cases.find(x => x.id === s.caseId), price = Number(String(c?.room?.["قیمت"] || "").replace(/\D/g, "")); if (!price) return "no-price"; return post({ date: s.actualDate || s.date, desc: `درآمد عمل ${s.type || ""} · ${party(c.personId).name}`, source: { kind: "surgery-revenue", id: s.id }, costCenter: "surgery", lines: [{ ...partyAccount(c.personId), debit: price }, { moein: "070102", tafsili: `party:${c.personId}`, credit: price }] }).id; });
     for (const s of st.surgeries.filter(s => s.doctorRecord?.items && !s.importedHistorical)) for (const [i, it] of s.doctorRecord.items.entries()) once(`or-item:${s.id}:${i}`, () => { const p = products.find(p => p.name === it.name); if (!p) return "not-stocked"; return stockOut({ productId: p.id, warehouseId: "wh-or", qty: it.quantity || 1, date: s.actualDate || s.date, source: { kind: "or-use", id: s.id }, costCenter: "surgery", negativeOk: true }).id; });
-    for (const c of st.cases) for (const dose of c.doses || []) once(`dose:${dose.id}`, () => { const inCc = /^(?:cc|ml|سی[‌ ]?سی|میلی[‌ ]?لیتر)$/i.test(String(dose.unit || "").trim());
-      const p = /اسپارتینا/.test(dose.medicine) ? product(inCc ? "p-spartina-cc" : "p-spartina-25") : /مونجارو/.test(dose.medicine) ? product("p-mounjaro-5") : null;
+    // تزریق: اسپارتینا به میلی‌گرمِ همان دوز از کالای میلی‌گرمی؛ مونجارو یک قلم از کالای همان دوز.
+    for (const c of st.cases) for (const dose of c.doses || []) once(`dose:${dose.id}`, () => {
+      const mg = Number(dose.dose), sp = /اسپارتینا/.test(dose.medicine);
+      const p = sp ? product("p-spartina-cc") : /مونجارو/.test(dose.medicine) ? products.find(x => x.id === `p-mounjaro-${String(mg).replace(".", "")}`) || fail(`مونجارو با دوز ${mg} در انبار تعریف نشده است.`) : null;
       if (!p) fail("داروی تزریق به کالای انبار وصل نشده است.");
-      if (inCc && p.unit !== "سی‌سی") fail("واحد ثبت تزریق با واحد انبار یکی نیست.");
-      const prior = F.issues.find(i => i.caseId === c.id && i.date === dose.date && i.costCenter === "ampoule" && i.lines.some(l => l.productId === p.id && (!inCc || l.qty === dose.dose)) && !alreadyIssued.has(i.id));
+      if (sp && !(mg > 0)) fail("دوز اسپارتینا (میلی‌گرم) ثبت نشده است.");
+      const qty = sp ? mg : 1;
+      const prior = F.issues.find(i => i.caseId === c.id && i.date === dose.date && i.costCenter === "ampoule" && i.lines.some(l => l.productId === p.id && l.qty === qty) && !alreadyIssued.has(i.id));
       if (prior) { alreadyIssued.add(prior.id); return prior.id; }
-      return api.stockOut({ productId: p.id, warehouseId: "wh-central", qty: inCc ? dose.dose : 1, date: dose.date, source: { kind: "ampoule-dose", id: dose.id }, costCenter: "ampoule", negativeOk: !inCc }).id; });
+      return api.stockOut({ productId: p.id, warehouseId: "wh-central", qty, date: dose.date, source: { kind: "ampoule-dose", id: dose.id }, costCenter: "ampoule", negativeOk: true }).id; });
     for (const pp of st.productPurchases || []) once(`purchase:${pp.id}`, () => { const c = cases.get(pp.caseId), p = products.find(x => x.name === pp.product) || products.find(x => x.id === "p-other"); return api.saveFactor({ type: "sale", date: pp.date, partyId: c.personId, costCenter: "clinic", lines: [{ productId: p.id, qty: pp.quantity, warehouseId: "wh-clinic" }], desc: `فروش در پشتیبانی · ${pp.owner}`, source: { kind: "support-purchase", id: pp.id } }).id; });
     return n;
   }
@@ -738,7 +764,7 @@ function createFinance(d, today) {
     try { return fn(...args); } catch (e) { F.seq = snap.seq; fiscalYears.forEach((y, i) => { y.lastRefNo = snap.years[i]; }); festivals.forEach((f, i) => { f.used = snap.fest[i]; }); for (const k of KEYS) { const byId = new Map(F[k].map(o => [o.id, o])); F[k].length = 0; for (const saved of snap.data[k]) { const o = byId.get(saved.id); if (o) { for (const key of Object.keys(o)) delete o[key]; Object.assign(o, saved); F[k].push(o); } else F[k].push(saved); } } throw e; }
   };
   const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
-    post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, addChequebook, registerCheque, chequeAction, dueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
+    post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, addChequebook, registerCheque, chequeAction, dueCheques, overdueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
     saveService, saveFixedAsset, serviceMaterials, computeBill, saveBill, correctReceptionInvoice, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
   const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "correctReceptionInvoice", "saveFixedAsset", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
   const api = { ...api0, get data() { return F; }, withReceptionIssue: tx((input, admit) => {

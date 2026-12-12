@@ -6,13 +6,17 @@ const KOL_NAMES = { "0101": "موجودی نقد و سرمایه‌گذاری ک
 const kolName = code => KOL_NAMES[code] || `کل ${faDigits(code)}`;
 function finDownload(name, sheets) { const blob = makeExcelWorkbook(sheets), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${name}.xlsx`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 const fnum = n => n === null || n === undefined || n === "" ? "ثبت نشده" : Number(n).toLocaleString("fa-IR");
+// فیلتر نوع سند (درخواست مالی ۱۴۰۵/۰۹/۲۱): موقت، قطعی یا همه؛ عنوان جمع همیشه می‌گوید شامل کدام است.
+const VTYPES = [["all", "همهٔ اسناد"], ["final", "فقط قطعی"], ["temp", "فقط موقت"]];
+const vtypeOk = (v, s) => !s.vtype || s.vtype === "all" || (v.type === "temp" ? "temp" : "final") === s.vtype;
+const vtypeLabel = s => VTYPES.find(x => x[0] === (s.vtype || "all"))[1];
 const tName = t => { try { return fin.tafsiliName(t) || t; } catch { return t; } };
 
 // ── مرور حساب‌ها و اسناد ──────────────────────────────────────
 function trialRows(s) {
   // گردش در بازه، مانده تا پایان بازه؛ هر سطح جمع سطح زیرش است.
   const acc = new Map(), add = (key, meta, dr, cr, bdr, bcr) => { const x = acc.get(key) || { ...meta, dr: 0, cr: 0, bal: 0 }; x.dr += dr; x.cr += cr; x.bal += bdr - bcr; acc.set(key, x); };
-  for (const j of fin.journal()) { const d = j.voucher.date, inR = inRange(d, s), upTo = !s.to || d <= s.to; if (!inR && !upTo) continue;
+  for (const j of fin.journal()) { if (!vtypeOk(j.voucher, s)) continue; const d = j.voucher.date, inR = inRange(d, s), upTo = !s.to || d <= s.to; if (!inR && !upTo) continue;
     const dr = inR ? j.debit || 0 : 0, cr = inR ? j.credit || 0 : 0, bd = upTo ? j.debit || 0 : 0, bc = upTo ? j.credit || 0 : 0, m = j.moein, a = fin.accounts.find(x => x.code === m);
     add(`1|${m.slice(0, 2)}`, { level: 1, code: m.slice(0, 2), name: fin.groups.find(g => g[0] === m.slice(0, 2))?.[1] || m.slice(0, 2) }, dr, cr, bd, bc);
     add(`2|${m.slice(0, 4)}`, { level: 2, code: m.slice(0, 4), name: kolName(m.slice(0, 4)) }, dr, cr, bd, bc);
@@ -25,7 +29,8 @@ function reviewTerms(x) { return finSearchKey([x.code,x.detail,x.name,kolName(x.
 function renderFinReview(root) {
   const s = finS("fin-review", { tab: "trial", level: "3", preset: "all", from: "", to: "", q: "", open: null });
   const tabs = el("div", undefined, "bt-tab-row"); for (const [k, t] of [["trial", "مرور حساب‌ها (تراز)"], ["docs", "مرور اسناد"]]) { const b = action(t, () => { s.tab = k; rerenderFin(); }, "bt-tab"); b.setAttribute("aria-selected", String(s.tab === k)); tabs.append(b); } root.append(tabs);
-  const bar = el("div", undefined, "panel list-filters"); bar.append(dateRangeControl(s, rerenderFin, "تاریخ سند")); root.append(bar);
+  const bar = el("div", undefined, "panel list-filters"); bar.append(dateRangeControl(s, rerenderFin, "تاریخ سند"), selectFilter("نوع سند", VTYPES, s.vtype || "all", v => { s.vtype = v; rerenderFin(); })); root.append(bar);
+  root.append(el("p", `جمع‌ها شامل: ${vtypeLabel(s)}${(s.vtype || "all") === "all" ? " (قطعی و موقت؛ سند موقت مثل تنخواه تأییدنشده)" : ""}.`, "muted"));
   if (s.tab === "trial") {
     bar.append(selectFilter("سطح", [["1", "گروه"], ["2", "کل"], ["3", "معین"], ["4", "تفصیلی"]], s.level, v => { s.level = v; rerenderFin(); }));
     const q = textInput(s.trialQuery || "", 75); q.type = "search"; q.placeholder = "کد یا نام حساب";
@@ -52,7 +57,7 @@ function renderFinReview(root) {
   }
   // مرور اسناد
   const q = textInput(s.q, 20); q.placeholder = "شمارهٔ سند یا شرح"; q.setAttribute("aria-label", "جست‌وجوی سند"); q.addEventListener("change", () => { s.q = q.value; rerenderFin(); }); bar.append(labelled("جست‌وجو", q));
-  const t0 = normalizeDigits(s.q).trim(), list = fin.data.vouchers.filter(v => inRange(v.date, s) && (!t0 || String(v.fixedNo) === t0 || String(v.refNo || "") === t0 || String(v.desc || "").includes(t0))).sort((a, b) => (b.fixedNo || 0) - (a.fixedNo || 0));
+  const t0 = normalizeDigits(s.q).trim(), list = fin.data.vouchers.filter(v => inRange(v.date, s) && vtypeOk(v, s) && (!t0 || String(v.fixedNo) === t0 || String(v.refNo || "") === t0 || String(v.desc || "").includes(t0))).sort((a, b) => (b.fixedNo || 0) - (a.fixedNo || 0));
   const sum = v => v.lines.reduce((t, l) => [t[0] + (l.debit || 0), t[1] + (l.credit || 0)], [0, 0]);
   bar.append(action("خروجی اکسل مرور اسناد", () => finDownload("مرور-اسناد", [
     { name: "فهرست اسناد", headers: ["شمارهٔ سند", "تاریخ", "وضعیت", "شرح", "جمع بدهکار", "جمع بستانکار"], rows: list.map(v => { const [dr, cr] = sum(v); return [v.fixedNo, sheetDate(v.date), v.status === "void" ? "باطل" : v.type === "temp" ? "موقت" : "دائم", v.desc || "", dr, cr]; }) },

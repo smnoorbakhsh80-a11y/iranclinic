@@ -6,7 +6,10 @@ const opLabel = name => opLabels[String(name || "").trim()] || name;
 function relabelOperators(root = document.querySelector("main")) {
   if (!root) return;
   for (const n of root.querySelectorAll("td, th, option, .tag, .bar-label, dd, strong")) {
-    if (n.children.length) continue; const t = n.textContent.trim(); if (opLabels[t]) n.textContent = opLabels[t];
+    if (n.children.length) continue; const t = n.textContent.trim(); if (!opLabels[t]) continue;
+    // گزینهٔ بدون value مقدارش را از متن می‌گیرد؛ پیش از عوض کردن متن، مقدار اصلی (نام کارشناس) ثابت می‌شود تا فیلتر خراب نشود.
+    if (n.tagName === "OPTION" && !n.hasAttribute("value")) n.value = t;
+    n.textContent = opLabels[t];
   }
   for (const n of root.querySelectorAll("td, p, span")) { if (n.children.length) continue; const t = n.textContent; if (/کال‌سنتر · (سلمانی|محسنی‌پور|محسنی پور|عبداللهی)/.test(t)) n.textContent = t.replace(/کال‌سنتر · (سلمانی|محسنی‌پور|محسنی پور|عبداللهی)/g, (_, x) => opLabel(x)); }
 }

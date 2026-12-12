@@ -8,7 +8,7 @@ const assert=require('node:assert/strict'),{connect}=require('./tools/cdp.cjs');
   stage='seed';
   await run(`(()=>{const p=demo.people[0].id,p2=demo.people[1].id,d0=todayISO,ago=n=>new Date(Date.parse(todayISO+'T12:00:00Z')-n*864e5).toISOString().slice(0,10);
    window.frTest={p,p2};
-   fin.saveBill({date:d0,patientId:p,lines:[{serviceId:'sv-visit'}],payments:[{method:'cash',boxId:'box-cash',amount:5000000}],installments:[{dueDate:ago(45),amount:10000000}]});
+   fin.saveBill({date:d0,patientId:p,lines:[{serviceId:'sv-visit'}],payments:[{method:'cash',boxId:'box-cash',amount:5000000}],installments:[{dueDate:ago(45),amount:3000000}]});
    fin.saveInstallments({partyId:p2,rows:[{dueDate:ago(10),amount:3000000}],cap:3000000});
    fin.stockIn({productId:'p-gloves',warehouseId:'wh-clinic',qty:10,unitCost:150000,date:d0,source:{kind:'manual',id:'fr-in'}});
    fin.stockOut({productId:'p-gloves',warehouseId:'wh-clinic',qty:2,date:d0,source:{kind:'manual',id:'fr-out'},costCenter:'clinic'});

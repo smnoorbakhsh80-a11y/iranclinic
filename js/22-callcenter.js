@@ -41,7 +41,7 @@ function saveOperatorRow(lead,values,view,goBooking=false){
   const fuRaw=values["نتیجه پیگیری نهایی"]||values["نتیجه پیگیری اولیه"]||values["نتیجه پیگیری"]||"",raw=/نوبت مطب|نوبت کلینیک/.test(fuRaw)&&!/نوبت مطب|نوبت کلینیک/.test(firstRaw)?fuRaw:firstRaw;
   const note=String(values[isAmp?"توضیحات":"شرح مکالمه"] || "").trim();if(note.length>300)throw new Error("شرح تماس حداکثر ۳۰۰ نویسه است.");
   const dated=values[isAmp?"تاریخ نوبت یا پیگیری بعدی (شمسی)":lead.owner==="محسنی‌پور"?"تاریخ پیگیری":"تاریخ پیگیری اولیه"] || "";
-  const booking=/نوبت مطب|نوبت کلینیک/.test(raw),follow=/پیگیری|بی پاسخ|بی‌پاسخ|تماس مجدد/.test(raw);
+  const booking=/نوبت مطب|نوبت کلینیک/.test(raw),follow=/پیگیری|بی پاسخ|بی‌پاسخ|تماس مجدد/.test(raw)||(typeof CALL_FOLLOW_RESULTS!=="undefined"&&CALL_FOLLOW_RESULTS.test(raw));
   // نتیجه‌هایی که توضیح اجباری دارند (درخواست مدیر): نیازمند پیگیری، عدم تمایل، کنسلی بخاطر هزینه، تماس مجدد
   // توضیح اجباری: «توضیح نتیجه» یا اگر خالی است، همان «شرح مکالمه» کافی است. کادر خالیِ اجباری قرمز می‌شود.
   const rec0=document.querySelector(`.cc-record[data-lead-id="${lead.id}"]`);rec0?.querySelectorAll('[aria-invalid="true"]').forEach(n=>n.removeAttribute("aria-invalid"));

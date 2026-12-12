@@ -26,14 +26,22 @@ function splitCompute(centers, R) {
 finRenderers["fin-split"] = async root => {
   root.replaceChildren(); const sum = await finMonthSummary(); if (!sum) { root.append(el("p", "بستهٔ مالی ماه روی سرور نیست.", "data-message warning")); return; }
   const R = splitRules(), X = splitCompute(sum.centers, R), money = v => rial(Math.round(v)), pct = v => `${faDigits(Math.round(v * 10) / 10)}٪`;
+  // «نهایی» فقط بعد از تأیید مسئول مالی که هزینه‌های ماه کامل است؛ تا آن موقع «موقت (پیش‌نویس)».
+  const monthKey = sum.month || "1405/08", conf = (demo.state.splitConfirm ||= {})[monthKey], word = conf ? "نهایی" : "موقت";
+  // گرد کردن: هر سهم جدا به ریال گرد می‌شود؛ اختلاف با مبنا صریح نشان داده می‌شود تا جمع سهم‌ها با مبلغ قابل تقسیم برابر باشد.
+  const rK = Math.round(X.fin.K), rH = Math.round(X.fin.H), rJ = Math.round(X.fin.J), rL = Math.round(X.fin.L), roundDiff = Math.round(X.T.B) - (rK + rH + rJ + rL);
+  const head = el("div", undefined, `panel data-message${conf ? "" : " warning"}`); head.append(conf ? `سود ${monthKey} نهایی است · تأیید ${conf.by} در ${timestamp(conf.at)}.` : `سود ${monthKey} موقت (پیش‌نویس) است؛ تا هزینه‌های ماه کامل و تأیید نشده، عددها قطعی نیستند.`);
+  if (finCanUse()) head.append(" ", conf ? action("برگشت به پیش‌نویس", () => { delete demo.state.splitConfirm[monthKey]; storeSoon?.(); rerenderFin(); }, "text-button") : action("تأیید نهایی (هزینه‌های ماه کامل است)", () => { demo.state.splitConfirm[monthKey] = { by: staffName(internal.me), at: new Date().toISOString() }; storeSoon?.(); rerenderFin(); }, "text-button"));
+  root.append(head);
   root.append(el("p", "آبان ۱۴۰۵ · ریال · روش دقیقاً همان تب «تقسیم سود شرکا» شیت مبنای مالی؛ ماه‌های مرداد تا مهر در خود شیت است.", "muted"));
-  repCards(root, [["سود خالص کل", money(X.T.B)], ["دریافتی نهایی a", money(X.fin.K), pct(100 * X.fin.K / (X.fin.K + X.fin.H + X.fin.J || 1))], ["دریافتی نهایی b", money(X.fin.H), pct(100 * X.fin.H / (X.fin.K + X.fin.H + X.fin.J || 1))], ["دریافتی نهایی کلینیک", money(X.fin.J), pct(100 * X.fin.J / (X.fin.K + X.fin.H + X.fin.J || 1))]]);
-  root.append(dataTable(["مرکز سود", "سود عملیاتی", "حق‌العمل پزشک (فقط درآمد کل کلینیک)", "سود قابل تقسیم", "سهم a ٪", "مبلغ a از باقی‌مانده", "سهم b ٪", "مبلغ b", "سهم کلینیک ٪", "مبلغ کلینیک", "جمع دریافتی نهایی a (حق‌العمل + سهم)", "زیان خارج از تقسیم"],
+  repCards(root, [[`سود خالص کل (${word})`, money(X.T.B)], [`دریافتی ${word} a`, money(X.fin.K), pct(100 * X.fin.K / (X.fin.K + X.fin.H + X.fin.J || 1))], [`دریافتی ${word} b`, money(X.fin.H), pct(100 * X.fin.H / (X.fin.K + X.fin.H + X.fin.J || 1))], [`دریافتی ${word} کلینیک`, money(X.fin.J), pct(100 * X.fin.J / (X.fin.K + X.fin.H + X.fin.J || 1))]]);
+  root.append(dataTable(["مرکز سود", "سود عملیاتی", "حق‌العمل پزشک (فقط درآمد کل کلینیک)", "سود قابل تقسیم", "سهم a ٪", "مبلغ a از باقی‌مانده", "سهم b ٪", "مبلغ b", "سهم کلینیک ٪", "مبلغ کلینیک", "جمع دریافتی a (حق‌العمل + سهم)", "زیان خارج از تقسیم"],
     [...X.rows.map(r => [r.k, money(r.B), money(r.C), money(r.D), pct(r.pa), money(r.F), pct(r.pb), money(r.H), pct(r.pc), money(r.J), money(r.K), money(r.L)]),
      ["جمع", money(X.T.B), money(X.T.C), money(X.T.D), "", money(X.T.F), "", money(X.T.H), "", money(X.T.J), money(X.T.K), money(X.T.L)],
      ["تعدیل زیان (کسر از سود کل به نسبت سهم)", "", "", "", "", "", "", money(X.adj.H), "", money(X.adj.J), money(X.adj.K), money(-(X.adj.K + X.adj.H + X.adj.J))],
-     ["دریافتی نهایی (مبنا: سود خالص)", money(X.T.B), "", "", "", "", "", money(X.fin.H), "", money(X.fin.J), money(X.fin.K), money(X.fin.L)]], ""));
-  root.append(el("p", `کنترل: جمع دریافتی‌ها + زیان تقسیم‌نشده = سود خالص کل → ${X.ok ? "درست" : "خطا"}. ستون‌های هزینهٔ ثابت در بستهٔ آبان هنوز خالی‌اند، پس «سود عملیاتی» فعلاً همان حاشیهٔ مشارکت است؛ با پر شدن آن‌ها خودکار درست می‌شود.`, X.ok ? "muted" : "data-message warning"));
+     [`دریافتی ${word} (مبنا: سود خالص)`, money(X.T.B), "", "", "", "", "", rial(rH), "", rial(rJ), rial(rK), rial(rL)],
+     ["اختلاف گرد کردن (به ریال)", rial(roundDiff), "", "", "", "", "", "", "", "", "", ""]], ""));
+  root.append(el("p", `کنترل جمع: سهم a + سهم b + سهم کلینیک + زیان تقسیم‌نشده + اختلاف گرد کردن (${faDigits(roundDiff)} ریال) = سود خالص کل → ${X.ok ? "برابر است" : "برابر نیست؛ ورودی‌ها را بررسی کنید"}. ستون‌های هزینهٔ ثابت در بستهٔ آبان هنوز خالی‌اند، پس «سود عملیاتی» فعلاً همان حاشیهٔ مشارکت است؛ با پر شدن آن‌ها خودکار درست می‌شود.`, X.ok ? "muted" : "data-message warning"));
   const box = el("details", undefined, "cc-auto-details"), g = el("div", undefined, "bt-grid"); box.append(el("summary", "ورودی‌ها (مثل تب «ورودی ها» شیت)"));
   const fee = el("input"); fee.inputMode = "decimal"; fee.value = R.fee; g.append(labelled("حق‌العمل پزشک از سود کل کلینیک (٪)", fee));
   const mode = el("select"); options(mode, ["تعدیل از سود کل", "خارج از تقسیم", "فقط کلینیک"], R.mode); g.append(labelled("رفتار با زیان یک مرکز سود", mode));

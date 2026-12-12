@@ -85,7 +85,7 @@ function supportReferralFields() {
 byId("demo-support-calltype").addEventListener("change", supportReferralFields);
 supportReferralFields();
 for (const id of ["demo-date", "demo-person", "demo-time"]) byId(id).addEventListener("change", renderSlots);
-byId("demo-service").addEventListener("change",()=>{byId("demo-department").value=departmentByService[byId("demo-service").value];if(bookingState.category && categoryService(bookingState.category)!==byId("demo-service").value)bookingState.category=null;byId("demo-provider").value=catalogDoctorFor(byId("demo-department").value) || "";renderSlots();renderBooking();});
+byId("demo-service").addEventListener("change",()=>{byId("demo-department").value=deptOption(byId("demo-service").value);if(bookingState.category && categoryService(bookingState.category)!==byId("demo-service").value)bookingState.category=null;byId("demo-provider").value=catalogDoctorFor(byId("demo-department").value) || "";renderSlots();renderBooking();});
 byId("demo-reception-appointment").addEventListener("change",()=>{receptionDefaults();const a=demo.state.appointments.find(a=>a.id===byId("demo-reception-appointment").value);setContext(demo.state.journeys.find(j=>j.appointmentIds.includes(a?.id))?.id);});
 byId("demo-hospital-case").addEventListener("change",()=>{renderHospitalContext();setContext(journeyForCase(byId("demo-hospital-case").value)?.id);});
 byId("demo-lead-filter").addEventListener("change", renderLeads);

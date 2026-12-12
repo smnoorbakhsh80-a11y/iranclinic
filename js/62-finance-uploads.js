@@ -64,39 +64,42 @@ function renderBankRec(root) {
 // ── حقوق پرسنل ────────────────────────────────────────────────
 const PAY_COLS = [["جمع حقوق و مزایا", "جمع حقوق و مزایا"], ["کسری (دستی)", "کسری"], ["قسط وام", "قسط وام"], ["کسر بدهی خدمات زیبایی (خودکار)", "بدهی زیبایی"], ["علی‌الحساب (دستی)", "علی‌الحساب"], ["علی‌الحساب خودکار (از واریزی‌ها)", "علی‌الحساب از واریزی"], ["قابل واریز", "قابل واریز"]];
 const EARN = ["حقوق پایه", "مبلغ ساعت / تعداد", "پورسانت کال سنتر", "مبلغ پودر", "مبلغ ارجاع جراحی", "ارجاع زیبایی (مبلغ دستی)", "پرکیس", "پورسانت زیبایی", "۱۲٪ واریزی شرکا", "سایر / پاداش (دستی)"];
+// کنترل هر ردیف با مبلغ اختلاف (درخواست مالی ۱۴۰۵/۰۹/۲۱): نام هر کنترل صریح است، نه «درست».
 function payrollCheck(p) {
-  const v = p.values, issues = [], g = k => v[k] || 0, earn = EARN.reduce((t, k) => t + g(k), 0), total = g("جمع حقوق و مزایا");
-  if (total && Math.abs(earn - total) > 10) issues.push("جمع اجزا با «جمع حقوق و مزایا» نمی‌خواند");
+  const v = p.values, issues = [], g = k => v[k] || 0, earn = EARN.reduce((t, k) => t + g(k), 0), total = g("جمع حقوق و مزایا"), gap = (a, b) => rial(Math.abs(a - b));
+  if (total && Math.abs(earn - total) > 10) issues.push(`جمع اجزا (${rial(earn)}) با «جمع حقوق و مزایا» ${gap(earn, total)} اختلاف دارد`);
   const ded = g("کسری (دستی)") + g("قسط وام") + g("کسر بدهی خدمات زیبایی (خودکار)"), net = v["خالص پس از کسورات"] !== undefined ? g("خالص پس از کسورات") : total - ded;
-  if (v["خالص پس از کسورات"] !== undefined && Math.abs(total - ded - net) > 10) issues.push("خالص = جمع − کسورات نمی‌خواند");
-  if (v["قابل واریز"] !== undefined && v["علی‌الحساب خودکار (از واریزی‌ها)"] !== undefined && Math.abs(net - g("علی‌الحساب (دستی)") - g("علی‌الحساب خودکار (از واریزی‌ها)") - g("قابل واریز")) > 10) issues.push("قابل واریز = خالص − علی‌الحساب نمی‌خواند");
-  if (g("قابل واریز") < 0) issues.push("قابل واریز منفی");
+  if (v["خالص پس از کسورات"] !== undefined && Math.abs(total - ded - net) > 10) issues.push(`خالص باید جمع منهای کسورات (${rial(total - ded)}) باشد؛ ${gap(total - ded, net)} اختلاف`);
+  const adv = g("علی‌الحساب (دستی)") + g("علی‌الحساب خودکار (از واریزی‌ها)"), prev = g("مانده / اضافه از ماه قبل");
+  if (v["قابل واریز"] !== undefined && Math.abs(net + prev - adv - g("قابل واریز")) > 10) issues.push(`قابل واریز باید خالص + ماندهٔ ماه قبل − علی‌الحساب دستی و خودکار (${rial(net + prev - adv)}) باشد؛ ${gap(net + prev - adv, g("قابل واریز"))} اختلاف${prev ? "" : "؛ اگر ماندهٔ ماه قبل یا انتقال علی‌الحساب در شیت هست، همین علت است"}`);
+  if (g("قابل واریز") < 0) issues.push("قابل واریز منفی (علی‌الحساب بیشتر از حقوق)");
   if (!p.unit) issues.push("واحد ثبت نشده");
   return issues;
 }
+const PAY_OK = "جمع اجزا، خالص و قابل واریز با هم می‌خوانند";
 function renderFinPayroll(root) {
   root.replaceChildren(); if (!upCanUse()) { root.append(el("p", "فقط مدیر، دکتر و واحد مالی.", "data-message warning")); return; }
-  const monthPick = el("input"); monthPick.value = (sheetDate(todayISO) || "").slice(0, 7); monthPick.placeholder = "۱۴۰۵/۰۸";
+  const monthPick = el("input"); monthPick.value = (sheetDate(todayISO) || "").slice(0, 7); monthPick.placeholder = "۱۴۰۵/۰۸"; monthPick.setAttribute("aria-label", "ماه فایل جدید");
   const box = uploadBox("بارگذاری حقوق ماه", "از شیت «حقوق و دستمزد ۱۴۰۵» تب همان ماه (مثل «ماه آبان ۱۴۰۵») را xlsx بگیرید. مبالغ شیت تومان است؛ این‌جا ریال است.", "payroll", () => ({ month: monthPick.value, key: monthPick.value.replace("/", "") }), () => renderFinPayroll(root));
-  box.prepend(labelled("ماه حقوق", monthPick)); root.append(box);
+  box.prepend(labelled("ماه فایل جدید (برای بارگذاری)", monthPick)); root.append(box);
   const list = finUp.payroll; if (!list.length) { root.append(el("p", "هنوز حقوق ماهی وارد نشده.", "data-message")); return; }
   const pick = el("select"); options(pick, list.map(u => ({ id: u.id, name: `${u.meta?.month || ""} · ${u.file}` })).reverse(), finUp.state.payrollId || list.at(-1).id); pick.addEventListener("change", () => { finUp.state.payrollId = pick.value; renderFinPayroll(root); });
-  const bar = el("div", undefined, "panel list-filters"); bar.append(labelled("ماه / فایل", pick)); root.append(bar);
+  const bar = el("div", undefined, "panel list-filters"); bar.append(labelled("ماه گزارش انتخاب‌شده", pick)); root.append(bar);
   const up = list.find(u => u.id === pick.value) || list.at(-1), d = up.data, people = d.people, cols = d.columns || PAY_COLS.map(c => c[0]);
   const isMoney = c => !/ساعت|تعداد/.test(c), cell = (c, v) => !v ? "—" : isMoney(c) ? rial(v) : faDigits(v);
   const sum = c => people.reduce((t, p) => t + (p.values[c] || 0), 0), checks = people.map(p => [p, payrollCheck(p)]), bad = checks.filter(([, i]) => i.length);
   const totalMismatch = d.total ? cols.filter(c => isMoney(c) && Math.abs(sum(c) - (d.total[c] || 0)) > 10) : [];
-  repCards(root, [["نفرات", faDigits(people.length)], ["جمع حقوق و مزایا", rial(sum("جمع حقوق و مزایا"))], ["علی‌الحساب", rial(sum("علی‌الحساب (دستی)"))], ["قابل واریز", rial(sum("قابل واریز"))], ["ردیف دارای ایراد", faDigits(bad.length)], ["کنترل با «جمع کل» شیت", totalMismatch.length ? `${faDigits(totalMismatch.length)} ستون مغایر` : "برابر"]]);
+  repCards(root, [["نفرات", faDigits(people.length)], ["جمع حقوق و مزایا", rial(sum("جمع حقوق و مزایا"))], ["علی‌الحساب (دستی + خودکار)", rial(sum("علی‌الحساب (دستی)") + sum("علی‌الحساب خودکار (از واریزی‌ها)")), `دستی ${rial(sum("علی‌الحساب (دستی)"))} · خودکار ${rial(sum("علی‌الحساب خودکار (از واریزی‌ها)"))}`], ["قابل واریز", rial(sum("قابل واریز"))], ["ردیف دارای ایراد", faDigits(bad.length)], ["کنترل با «جمع کل» شیت", totalMismatch.length ? `${faDigits(totalMismatch.length)} ستون مغایر` : "برابر"]]);
   // جدول اصلی مثل شیت: ردیف، واحد، نام، قاعده، همهٔ ستون‌ها به ترتیب شیت، توضیحات، کنترل.
   const units = [...new Set(people.map(p => p.unit || "بدون واحد"))], rows = [];
-  for (const u of units) { const g = checks.filter(([p]) => (p.unit || "بدون واحد") === u); for (const [p, i] of g) rows.push([p.unit, p.name, p.rule, ...cols.map(c => cell(c, p.values[c])), p.note, i.length ? i.join("؛ ") : "درست"]); }
+  for (const u of units) { const g = checks.filter(([p]) => (p.unit || "بدون واحد") === u); for (const [p, i] of g) rows.push([p.unit, p.name, p.rule, ...cols.map(c => cell(c, p.values[c])), p.note, i.length ? i.join("؛ ") : PAY_OK]); }
   rows.push(["جمع کل", "", "", ...cols.map(c => cell(c, sum(c))), "", totalMismatch.length ? `مغایر با شیت: ${totalMismatch.join("، ")}` : "برابر با شیت"]);
   const wrap = el("div", undefined, "bt-table-scroll"); wrap.append(dataTable(["واحد", "نام", "قاعده حقوق", ...cols, "توضیحات", "کنترل"], rows, "")); root.append(el("h3", `حقوق ${up.meta?.month || ""} (مطابق تب شیت حقوق)`), wrap);
   if (d.fixed?.length) root.append(el("h3", "سایر پرداخت‌های ثابت"), dataTable(["عنوان", "طرف", "قاعده", "مبلغ"], d.fixed.map(f => [f.unit, f.name, f.rule, rial(f.values["قابل واریز"] || f.values["جمع حقوق و مزایا"] || 0)]), ""));
   if (d.perCase?.length) root.append(el("h3", "پرکیس کادر اتاق عمل"), dataTable(["نام", "سمت", "واحد", "فی", "تعداد خودکار (حضور)", "تعداد دستی", "تعداد نهایی", "مبلغ", "توضیح"], d.perCase.map(x => [x.name, x.role, x.unit, rial(x.rate), faDigits(x.auto), x.manual ? faDigits(x.manual) : "—", faDigits(x.count), rial(x.amount), x.note]), ""));
   root.append(el("h3", "جمع هر واحد"), dataTable(["واحد", "نفر", "جمع حقوق و مزایا", "قابل واریز"], units.map(u => { const g = people.filter(p => (p.unit || "بدون واحد") === u); return [u, faDigits(g.length), rial(g.reduce((t, p) => t + (p.values["جمع حقوق و مزایا"] || 0), 0)), rial(g.reduce((t, p) => t + (p.values["قابل واریز"] || 0), 0))]; }), ""));
   const status = el("p", "", "data-message"), posted = fin.data.vouchers.find(v => v.source?.kind === "payroll" && v.source.id === up.id && v.status !== "void");
-  const post = action(posted ? `سند حقوق ثبت شده (${voucherNo(posted.id)})` : "ثبت سند حقوق این ماه", () => { try { const total = sum("جمع حقوق و مزایا") + (d.fixed || []).reduce((t, f) => t + (f.values["جمع حقوق و مزایا"] || 0), 0), date = upIso(`${(up.meta?.month || sheetDate(todayISO).slice(0, 7))}/28`) || todayISO; if (!total) throw Error("جمع حقوق صفر است."); const v = fin.post({ date, desc: `حقوق و دستمزد ${up.meta?.month || ""}`, source: { kind: "payroll", id: up.id }, lines: [{ moein: fin.accounts.find(a => a.name === "حقوق و دستمزد").code, debit: Math.round(total) }, { moein: "040104", credit: Math.round(total) }] }); status.textContent = `سند ${voucherNo(v.id)} ثبت شد (جمع ماه؛ ریز در همین صفحه).`; renderFinPayroll(root); } catch (e) { status.textContent = e.message; status.classList.add("warning"); } }, "refresh-button");
+  const post = action(posted ? `سند حقوق ${up.meta?.month || ""} ثبت شده (${voucherNo(posted.id)})` : `ثبت سند جمعی حقوق ماه ${faDigits(up.meta?.month || "")}`, () => { try { const total = sum("جمع حقوق و مزایا") + (d.fixed || []).reduce((t, f) => t + (f.values["جمع حقوق و مزایا"] || 0), 0), date = upIso(`${(up.meta?.month || sheetDate(todayISO).slice(0, 7))}/28`) || todayISO; if (!total) throw Error("جمع حقوق صفر است."); const v = fin.post({ date, desc: `حقوق و دستمزد ${up.meta?.month || ""}`, source: { kind: "payroll", id: up.id }, lines: [{ moein: fin.accounts.find(a => a.name === "حقوق و دستمزد").code, debit: Math.round(total) }, { moein: "040104", credit: Math.round(total) }] }); status.textContent = `سند ${voucherNo(v.id)} ثبت شد (جمع ماه؛ ریز در همین صفحه).`; renderFinPayroll(root); } catch (e) { status.textContent = e.message; status.classList.add("warning"); } }, "refresh-button");
   // اگر برای همین ماه «حقوق در پنل» به تفکیک نفر سند خورده، سند جمعی دوباره‌شماری است.
   const perPerson = (fin.data.payrollRuns || []).some(r => r.status === "posted" && r.month === normalizeDigits(up.meta?.month || "").replace(/[-.]/g, "/"));
   post.disabled = !!posted || perPerson; if (perPerson) post.textContent = "سند حقوق این ماه به تفکیک نفر ثبت شده"; root.append(post, status);

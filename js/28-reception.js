@@ -5,6 +5,52 @@ const rf = id => byId(`demo-reception-${id}`);
 const faNumber = n => Number(n).toLocaleString("fa-IR");
 const receptionPaymentMethods = ["ثبت نشده", "نقدی", "کارتخوان", "کارت‌به‌کارت", "ودیعه", "اقساط", "طرف حساب", "ترکیبی"];
 const insuranceStates = ["ثبت نشده", "دارد", "ندارد"];
+// فهرست بیمه‌ها (۱۴۰۵/۰۹/۲۱): پایه؛ تکمیلی و سازمانی در یک فهرست با دو گروه.
+const INSURANCE_BASIC = ["تأمین اجتماعی", "بیمه سلامت ایران", "خدمات درمانی نیروهای مسلح", "خدمات درمانی کارکنان دولت"];
+const INSURANCE_SUPP = ["ایران", "آسیا", "دانا", "البرز", "دی", "سامان", "پارسیان", "پاسارگاد", "کوثر", "ملت", "معلم", "سینا", "رازی", "نوین", "کارآفرین", "ما", "سرمد", "تعاون", "تجارت نو", "آرمان", "میهن", "حکمت صبا", "حافظ", "ایران معین", "آتیه‌سازان حافظ", "کمک‌رسان ایران (SOS)", "درمانت"];
+const INSURANCE_ORG = ["صنعت نفت", "بانک مرکزی", "بانک ملی", "بانک ملت", "بانک صادرات", "بانک تجارت", "بانک سپه", "بانک رفاه", "بانک مسکن", "بانک کشاورزی", "بانک توسعه صادرات", "شهرداری تهران", "صداوسیما", "هواپیمایی هما", "هواپیمایی آسمان", "ایران‌خودرو", "سایپا", "مجلس شورای اسلامی"];
+function fillInsuranceLists() {
+  const fill = (sel, groups) => { const cur = sel.value; sel.replaceChildren(...["ثبت نشده", "ندارد"].map(v => new Option(v, v)));
+    for (const [label, list] of groups) { const g = document.createElement("optgroup"); g.label = label; g.append(...list.map(v => new Option(v, v))); sel.append(g); }
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur; };
+  fill(rf("insurance"), [["بیمهٔ پایه", INSURANCE_BASIC]]);
+  fill(rf("supplementary"), [["بیمهٔ تکمیلی", INSURANCE_SUPP], ["بیمهٔ سازمانی", INSURANCE_ORG]]);
+}
+// بخش‌ها و خدمت‌های پذیرش از تعریف حسابداری (یک منبع، با قیمت ریالی و کالای مصرفی)؛ بخش‌های زیبایی از CRM/زیبایی می‌مانند.
+const RECEPTION_SECTION_IDS = ["s-surgery", "s-therapy", "s-ampoule", "s-nutrition", "s-surgery-post", "s-products"];
+let clinicCatalogKey = "";
+function applyClinicServiceCatalog(force = false) {
+  if (typeof fin !== "object" || !fin.sections) return;
+  // فقط وقتی تعریف خدمت‌ها عوض شده دوباره ساخته می‌شود.
+  const key = fin.services.map(x => `${x.id}:${x.active ? 1 : 0}:${x.priceFree}`).join("|") + "#" + demo.receptionCatalog.departments.map(d => d.name).join("|");
+  if (!force && key === clinicCatalogKey) return;
+  const cat = demo.receptionCatalog, beauty = cat.departments.filter(d => /زیبایی|لیزر|پوست/.test(d.name));
+  const secs = RECEPTION_SECTION_IDS.map(id => fin.sections.find(s => s.id === id)).filter(Boolean);
+  for (const k of Object.keys(cat.services)) if (!beauty.some(d => d.name === k)) delete cat.services[k];
+  for (const sec of secs) cat.services[sec.name] = fin.services.filter(x => x.sectionId === sec.id && x.active).map(sv => ({ name: sv.name, code: sv.code || "", price: sv.priceFree, financeServiceId: sv.id, doctorName: sv.doctorId ? partyName(sv.doctorId) : "" }));
+  cat.departments.splice(0, cat.departments.length, ...secs.map(s => ({ code: s.code, name: s.name })), ...beauty);
+  // فهرست «بخش» فرم با همین تعریف یکی بماند (فرم پیش از حسابداری ساخته می‌شود).
+  const sel = rf("department"), names = cat.departments.map(d => d.name);
+  if (sel && [...sel.options].map(o => o.value).join("|") !== names.join("|")) options(sel, names, names.includes(sel.value) ? sel.value : names[0]);
+  clinicCatalogKey = fin.services.map(x => `${x.id}:${x.active ? 1 : 0}:${x.priceFree}`).join("|") + "#" + cat.departments.map(d => d.name).join("|");
+}
+// مرحلهٔ مراجعه خودکار از بخش و خدمت: قبل از عمل، مرحلهٔ بعد از عمل از نام خدمت، و شمارهٔ تزریق آمپول.
+function receptionVisitStage() {
+  const dept = rf("department").value, svc = rf("service").value, a = demo.state.appointments.find(x => x.id === rf("appointment").value);
+  if (/قبل از عمل/.test(dept)) return "قبل از عمل";
+  if (/بعد از عمل/.test(dept)) return `بعد از عمل · ${svc.replace(/^ویزیت (گروهی )?/, "").replace(/ (اختصاصی|حضوری|آنلاین)$/, "") || "پیگیری"}`;
+  if (/آمپول/.test(dept) && a) {
+    const c = demo.state.cases.find(x => x.id === a.caseId), prior = demo.state.receptions.filter(r => r.caseId === a.caseId && /آمپول/.test(r.profile?.department || "")).length;
+    return `تزریق شمارهٔ ${faNumber(Math.max(prior, c?.doses?.length || 0) + 1)}`;
+  }
+  return "";
+}
+function syncVisitStage() {
+  const stage = receptionVisitStage(), sel = rf("visit");
+  if (!stage) { if (sel.dataset.auto) { sel.querySelector("option[data-auto]")?.remove(); delete sel.dataset.auto; sel.selectedIndex = 0; } return; }
+  let o = sel.querySelector("option[data-auto]"); if (!o) { o = new Option(stage, stage); o.dataset.auto = "1"; sel.prepend(o); }
+  o.value = o.textContent = stage; sel.value = stage; sel.dataset.auto = "1";
+}
 // بخش هر خدمت از فهرست فعلی پذیرش (بعد از CRM: «تزریق آمپول» به‌جای «آمپول»)، نه نام ثابت.
 const departmentByService = new Proxy({}, { get: (_, k) => { const re = { surgery: /جراحی/, ampoule: /آمپول/, beauty: /زیبایی/, nutrition: /تغذیه/ }[k]; return re ? (demo.receptionCatalog.departments.find(d => re.test(d.name))?.name || { surgery: "جراحی", ampoule: "آمپول", beauty: "زیبایی", nutrition: "تغذیه" }[k]) : undefined; } });
 let receptionDefaultsFor = null;
@@ -21,9 +67,11 @@ function initReceptionForm() {
   options(rf("reason"), ["مشاوره جراحی", "ویزیت تغذیه", "آمپول", "زیبایی", "پیگیری پس از عمل"]);
   options(rf("province"), ["ثبت نشده", "تهران", "سایر استان‌ها"]);
   options(rf("visit"), ["اولین مراجعه", "ویزیت پیگیری"]);
-  options(rf("insurance"), insuranceStates);
-  options(rf("supplementary"), insuranceStates);
+  fillInsuranceLists();
+  applyClinicServiceCatalog();
   options(rf("department"), catalog.departments.map(d => d.name));
+  // خدمت فقط فهرست کشویی ساده است (بدون کادر جست‌وجو).
+  rf("service").dataset.search = "off";
   options(rf("doctor"), catalog.doctors.map(d => d.name));
   options(rf("assistant"), catalog.assistants.map(d => d.name));
   options(rf("device"), catalog.devices.map(d => d.name));
@@ -32,9 +80,9 @@ function initReceptionForm() {
   options(rf("inv-terminal"), catalog.terminals);
   options(rf("inv-counterparty"), catalog.counterparties);
   for (const id of ["weight", "height"]) rf(id).addEventListener("input", syncReceptionDerived);
-  rf("department").addEventListener("change", () => { syncReceptionServices(); rf("doctor").value = catalogDoctorFor(rf("department").value) || ""; syncReceptionDerived(); });
+  rf("department").addEventListener("change", () => { syncReceptionServices(); rf("doctor").value = catalogDoctorFor(rf("department").value) || ""; syncVisitStage(); syncReceptionDerived(); });
   rf("service").addEventListener("change", () => {
-    syncAdditionalReceptionServices();
+    syncAdditionalReceptionServices(); syncVisitStage();
     const item = (demo.receptionCatalog.services[rf("department").value] || []).find(s => s.name === rf("service").value);
     if (item?.doctorName && [...rf("doctor").options].some(x => x.value === item.doctorName)) rf("doctor").value = item.doctorName;
   });
@@ -57,6 +105,7 @@ function catalogDoctorFor(dept, preferred) {
 }
 function mergeCustomReceptionServices(dept) {
   if (!dept || typeof fin !== "object") return;
+  if (!/زیبایی|لیزر|پوست/.test(dept)) { applyClinicServiceCatalog(); return; }
   const serviceKey = text => String(text || "").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[\s‌]+/g," ").trim();
   const rows = demo.receptionCatalog.services[dept] ||= [];
   const section = fin.sections.find(x => serviceKey(x.name) === serviceKey(dept) || (x.id === "s-ampoule" && /آمپول/.test(dept)));
@@ -68,12 +117,14 @@ function mergeCustomReceptionServices(dept) {
   }
 }
 function syncReceptionServices(selected, additional = []) {
+  mergeCustomReceptionServices(rf("department").value);
   const dept = rf("department").value;
-  mergeCustomReceptionServices(dept);
   const names = (demo.receptionCatalog.services[dept] || []).map(s => s.name);
   options(rf("service"), names, selected);
   options(rf("services"), names);
   for (const opt of rf("services").options) opt.selected = additional.includes(opt.value);
+  // «خدمت‌های دیگر» فقط در زیبایی؛ بقیهٔ بخش‌ها یک خدمت انتخابی دارند.
+  const extra = rf("services").closest("label"); if (extra) extra.hidden = !/زیبایی|لیزر|پوست/.test(dept);
   syncAdditionalReceptionServices();
 }
 function syncAdditionalReceptionServices() {
@@ -144,6 +195,7 @@ function receptionDefaults(force = false) {
   rf("province").value = "ثبت نشده";
   rf("city").value = ident.city || ""; rf("job").value = ident.job || ""; rf("region").value = ident.region || "";
   rf("visit").value = c && c.appointmentIds.length > 1 ? "ویزیت پیگیری" : "اولین مراجعه";
+  if (!rf("visit").value) rf("visit").selectedIndex = 0;
   rf("height").value = emr["قد"] || a?.consultation?.height || ""; rf("weight").value = emr["وزن"] || a?.consultation?.weight || "";
   rf("flag-bloodfat").checked = med["چربی خون"] === "دارد"; rf("flag-allergy").checked = med["حساسیت"] === "دارد";
   rf("flag-diabetes").checked = med["دیابت"] === "دارد"; rf("flag-heart").checked = emr["بیماری قلبی"] === "دارد";
@@ -153,13 +205,17 @@ function receptionDefaults(force = false) {
   rf("flag-meds").checked = !!meds; rf("meds").value = meds; rf("meds").disabled = !rf("flag-meds").checked;
   rf("special-disease").value = emr["شرح بیماری خاص"] || ""; rf("surgery-goal").value = med["هدف مراجعه"] || ""; rf("address").value = ident.address||identityPerson?.address||"";
   rf("insurance").value = a?.consultation?.insurance || "ثبت نشده"; rf("supplementary").value = a?.consultation?.supplementary || "ثبت نشده";
+  for (const id of ["insurance", "supplementary"]) if (!rf(id).value) rf(id).value = "ثبت نشده";
   rf("cover-social").checked = !["ثبت نشده", "ندارد", ""].includes(rf("insurance").value); rf("cover-supp").checked = !["ثبت نشده", "ندارد", ""].includes(rf("supplementary").value);
-  rf("department").value = a && appointmentCategory(a) === "nutrition" ? departmentByService.nutrition : departmentByService[a?.service] || "جراحی"; syncReceptionServices();
+  const cat = a ? appointmentCategory(a) : "", postop = ["postop", "supportvisit"].includes(cat), therapy = cat === "therapeutic";
+  const deptName = postop ? demo.receptionCatalog.departments.find(d => /بعد از عمل/.test(d.name))?.name : therapy ? demo.receptionCatalog.departments.find(d => d.name === "درمانی")?.name : null;
+  rf("department").value = deptName || (cat === "nutrition" ? departmentByService.nutrition : departmentByService[a?.service] || demo.receptionCatalog.departments[0]?.name || ""); syncReceptionServices();
   const doctor = catalogDoctorFor(rf("department").value, a?.provider);
   if (doctor) rf("doctor").value = doctor;
   rf("assistant").selectedIndex = 0; rf("device").selectedIndex = 0;
   for (const input of document.querySelectorAll("#demo-reception-form [data-invoice]")) input.value = "0";
   rf("inv-method").selectedIndex = 0; rf("inv-desk").selectedIndex = 0; rf("inv-terminal").selectedIndex = 0; rf("inv-counterparty").selectedIndex = 0; rf("inv-card-ref").value = ""; rf("inv-note").value = "";
+  syncVisitStage();
   rf("person-context").textContent = a ? `${person(a.personId)} · ${a.source} · ${a.owner}${a.requestedServices?.length ? " · خدمت‌های درخواستی: " + a.requestedServices.join("، ") : ""}` : "مراجع حاضرشده انتخاب نشده است.";
   syncReceptionDerived();
 }
@@ -178,4 +234,30 @@ function collectReceptionProfile() {
   if (rf("flag-meds").checked) profile.meds = rf("meds").value;
   if (!/زیبایی/.test(profile.department)) { delete profile.assistant; delete profile.device; }
   return profile;
+}
+
+// اصلاح خدمت اصلی، خدمت‌های دیگر و پزشک یک پذیرش ثبت‌شده (زیبایی و جراحی)؛ پرونده زیبایی و فهرست پذیرش‌شده‌ها هر دو همین را دارند.
+function receptionServiceForm(receptions, statusId) {
+  const editable = receptions.filter(r => demo.receptionCatalog.services[r.profile?.department]?.length);
+  if (!editable.length) return null;
+  const visitOf = r => demo.state.appointments.find(a => a.id === r.appointmentId);
+  const area = el("details", undefined, "bt-section"), f = el("form", undefined, "bt-form"), g = el("div", undefined, "bt-grid");
+  const which = field(g, "نوبت پذیرش", finSel(editable.map(r => [r.id, dateLabel(visitOf(r)?.date, visitOf(r)?.time)]), editable.at(-1).id));
+  const main = field(g, "خدمت اصلی", el("select")), doc = field(g, "پزشک", el("select")), extra = field(g, "خدمت‌های دیگر", el("select"));
+  extra.multiple = true; extra.size = 3;
+  const hideMain = () => { for (const o of extra.options) { o.hidden = o.disabled = o.value === main.value; if (o.disabled) o.selected = false; } };
+  const load = () => {
+    const r = editable.find(x => x.id === which.value), names = demo.receptionCatalog.services[r.profile.department].map(x => x.name);
+    options(main, names, r.profile.service); options(extra, names);
+    for (const o of extra.options) o.selected = (r.profile.services || []).includes(o.value);
+    options(doc, demo.receptionCatalog.doctors.map(d => d.name), r.profile.doctor); hideMain();
+  };
+  which.addEventListener("change", load); main.addEventListener("change", hideMain); load();
+  f.addEventListener("submit", e => { e.preventDefault(); guarded(statusId, () => {
+    demo.editBeautyReception(which.value, { service: main.value, services: [...extra.selectedOptions].map(x => x.value), doctor: doc.value });
+    storeSoon(); message(statusId, "خدمت پذیرش ذخیره شد. اگر مبلغ عوض شده، «اصلاح مالی پذیرش» را هم ثبت کنید.");
+  }); });
+  f.append(g, submitButton("ذخیرهٔ خدمت پذیرش")); area.append(el("summary", "اصلاح خدمت و پزشک پذیرش"), f);
+  if (!byId(statusId)) { const p = el("p", "", "data-message"); p.id = statusId; p.setAttribute("role", "status"); area.append(p); }
+  return area;
 }

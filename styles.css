@@ -2458,3 +2458,9 @@ tr[data-case-id] { cursor: pointer; }
 .money-trail { margin-bottom: 16px; }
 .sms-guide ol { margin: 8px 0; padding-inline-start: 20px; line-height: 1.9; }
 .sms-guide > summary, .nps-help > summary { cursor: pointer; font-weight: 600; color: var(--green-dark); }
+/* کارت سند: از هر شمارهٔ سند به جزئیات (مالی ۷) */
+.vc-pop { position: fixed; inset: 6vh 4vw auto; max-height: 86vh; overflow-y: auto; z-index: 60; box-shadow: 0 18px 48px rgba(15, 30, 55, .22); }
+.vc-card { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.vc-card h4 { margin: 12px 0 6px; }
+.manual-tafsili { display: inline-flex; min-width: 0; }
+@media (max-width: 520px) { .vc-pop { inset: 2vh 8px auto; } }

@@ -109,7 +109,8 @@ function fdPhoneBox(label, onFound, onMissing) {
 
 // پذیرش بدون نوبت همان فرم و مسیر پذیرش معمول را باز می‌کند.
 function prepareWalkIn(pid, service, offeredServices = []) {
-  const department = departmentByService[service];
+  // بخش نوبت (جدول نوبت‌دهی)، نه بخش خدمت پذیرش.
+  const department = deptOption(service) || departmentByService[service];
   const a = demo.registerWalkIn({ personId: pid, service, department, provider: catalogDoctorFor(department), recordedBy: session.user?.name || staffName(internal.me) || "پذیرش" });
   a.requestedServices = [...new Set([...(a.requestedServices || []), ...offeredServices])];
   refreshReceptionChoices(); rf("appointment").value = a.id; receptionDefaults(true); storeSoon();

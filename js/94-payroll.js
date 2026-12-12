@@ -4,12 +4,12 @@
 // فقط مدیر و واحد مالی؛ داده در دفتر مالی پنل است و به گزارش‌های عمومی نمی‌رود.
 
 const PY_PARTS = [
-  ["base", "حقوق پایه", "ثابت (قاعده)"], ["hours", "ساعت کاری", "ساعت × نرخ عادی"], ["overtime", "اضافه‌کاری", "ساعت اضافه × نرخ اضافه‌کاری"], ["cc", "پورسانت کال‌سنتر", "عمل انجام‌شده از لیدهای همین نفر × نرخ"],
+  ["base", "حقوق پایه", "ثابت (قاعده)"], ["hours", "ساعت کاری", "ساعت × نرخ عادی"], ["overtime", "اضافه‌کاری", "ساعت اضافه × نرخ اضافه‌کاری"], ["cc", "پورسانت کال‌سنتر", "عمل‌های لیدهای همین نفر: پلکانی بعد از آستانه؛ عمل درمانی با نرخ ثابت"],
   ["powder", "پودر", "تعداد فروش پودر × نرخ؛ درصد برای قراردادهای درصدی"], ["surgeryRef", "ارجاع جراحی", "دستی"], ["beautyRef", "ارجاع زیبایی", "دستی"], ["perCase", "پرکیس", "حضور در عمل و پذیرش زیبایی × نرخ جداگانه"],
   ["beauty", "پورسانت زیبایی", "فروش زیبایی همین فروشنده × درصد"], ["partner", "۱۲٪ واریزی شرکا", "دستی"], ["other", "سایر / پاداش", "دستی"],
 ];
 const PY_DED = [["shortage", "کسری"], ["loan", "قسط وام"], ["beautyDebt", "بدهی خدمات زیبایی"]];
-const PY_RATES = [["base", "حقوق پایه (ریال)"], ["hourRate", "نرخ ساعت عادی"], ["overtimeRate", "نرخ ساعت اضافه‌کاری"], ["ccRate", "نرخ هر عمل کال‌سنتر"], ["powderPct", "درصد پودر"], ["powderOwnRate", "پورسانت هر پودر خودش (ریال)"], ["powderOtherRate", "پورسانت هر پودر دیگران (ریال)"], ["perCase", "نرخ پرکیس عمل"], ["receptionPerCase", "نرخ پرکیس پذیرش زیبایی"], ["beautyPct", "درصد زیبایی"]];
+const PY_RATES = [["base", "حقوق پایه (ریال)"], ["hourRate", "نرخ ساعت عادی"], ["overtimeRate", "نرخ ساعت اضافه‌کاری"], ["ccRate", "نرخ هر عمل کال‌سنتر"], ["ccThreshold", "آستانهٔ پلکانی کال‌سنتر (تعداد عمل)"], ["ccTherapyRate", "نرخ هر عمل درمانی کال‌سنتر"], ["powderPct", "درصد پودر"], ["powderOwnRate", "پورسانت هر پودر خودش (ریال)"], ["powderOtherRate", "پورسانت هر پودر دیگران (ریال)"], ["perCase", "نرخ پرکیس عمل"], ["receptionPerCase", "نرخ پرکیس پذیرش زیبایی"], ["beautyPct", "درصد زیبایی"]];
 const pyNorm = t => String(t || "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/^(خانم|آقای|آقا|دکتر)\s+/, "").replace(/[\s‌]+/g, " ").trim();
 const pyHit = (a, b) => { const x = pyNorm(a), y = pyNorm(b); return x.length >= 3 && y.length >= 3 && (x.includes(y) || y.includes(x)); };
 const pyMonthOf = iso => (sheetDate(String(iso || "").slice(0, 10)) || "").slice(0, 7);
@@ -17,6 +17,18 @@ const pyNum = v => frNum(String(v ?? "").replace(/[^\d۰-۹.]/g, "")) || 0;
 const pyExcluded = name => /^چابک(?:\s|$)/.test(pyNorm(name));
 const pyPeople = () => { const cfg = fin.data.payrollConfig || {}; const ids = new Set([...staff.map(s => s.id), ...Object.keys(cfg)]); return [...ids].map(id => ({ id, name: cfg[id]?.name || staffName(id), unit: staff.find(s => s.id === id)?.unit || cfg[id]?.unit || "", cfg: cfg[id] || {} })).filter(p => p.cfg.active && !pyExcluded(p.name)); };
 
+// پلکان کال‌سنتر مثل شیت: «۱۹-۲۲:نرخ؛ ۲۳-۲۷:نرخ؛ ۳۸+:نرخ». هر عمل چاقیِ بعد از آستانه با نرخ پلهٔ خودش؛
+// عمل درمانی (فتق، کیسه صفرا، …) جدا با نرخ ثابت. بدون پلکان همان «نرخ هر عمل» برای همه.
+function pyTiers(text) {
+  return String(text || "").split(/[؛;\n]+/).map(x => normalizeDigits(x).replace(/[,٬\s]/g, "")).filter(Boolean).map(x => {
+    const m = x.match(/^(\d+)(?:-(\d+)|(\+))?:(\d+)$/); if (!m) throw Error(`پلهٔ «${x}» معتبر نیست؛ مثل ۱۹-۲۲:۵۰۰۰۰۰۰ یا ۳۸+:۹۰۰۰۰۰۰ بنویسید.`);
+    return { from: +m[1], to: m[3] ? Infinity : +(m[2] || m[1]), rate: +m[4] }; });
+}
+function pyCallCenter(c, obesity, therapy) {
+  const tiers = pyTiers(c.ccTiers), th = pyNum(c.ccThreshold);
+  const main = tiers.length ? Array.from({ length: obesity }, (_, i) => i + 1).filter(k => k > th).reduce((n, k) => n + (tiers.find(t => k >= t.from && k <= t.to)?.rate || 0), 0) : (obesity + (pyNum(c.ccTherapyRate) ? 0 : therapy)) * pyNum(c.ccRate);
+  return main + therapy * pyNum(c.ccTherapyRate);
+}
 function pyDoctorName(name) { return pyNorm(String(name || "").replace(/^\s*دکتر\s+/, "")); }
 function pyReceptionRate(doctor) {
   const match = pyPeople().filter(p => pyDoctorName(doctor) && pyDoctorName(p.name) === pyDoctorName(doctor));
@@ -29,7 +41,8 @@ function pyAuto(p, month) {
   const attended = ops.filter(s => (s.doctorRecord?.members || []).some(m => pyHit(m, p.name))).length;
   const name = pyDoctorName(p.name), visits = new Map(demo.state.appointments.filter(v => v.service === "beauty" && pyMonthOf(v.date) === month).map(v => [v.id, v]));
   const beautyReceptions = new Set(demo.state.receptions.filter(r => !r.importedHistorical && visits.has(r.appointmentId) && name && pyDoctorName(r.profile?.doctor) === name).map(r => r.appointmentId)).size;
-  const fromLeads = ops.filter(s => { const k = demo.state.cases.find(x => x.id === s.caseId), l = k && demo.state.leads.find(x => x.id === k.leadId); return pyHit(l?.owner || k?.owner, p.name); }).length;
+  const leadOps = ops.filter(s => { const k = demo.state.cases.find(x => x.id === s.caseId), l = k && demo.state.leads.find(x => x.id === k.leadId); return pyHit(l?.owner || k?.owner, p.name); });
+  const fromLeads = leadOps.length, therapyOps = leadOps.filter(s => /فتق|کیسه|درمانی|آپاندیس/.test(s.type || "")).length;
   const powder = (demo.state.productPurchases || []).filter(x => pyMonthOf(x.date) === month && /پودر/.test(x.product || "") && !x.void);
   const own = powder.filter(x => pyHit(x.owner, p.name));
   const others = powder.filter(x => pyNorm(x.owner) && !pyHit(x.owner,p.name));
@@ -39,7 +52,7 @@ function pyAuto(p, month) {
   const beautySales = (typeof beauty === "object" ? beauty.data.sales : []).filter(x => pyMonthOf(x.date) === month && pyHit(x.seller, p.name)).reduce((n, x) => n + (x.total || 0), 0);
   const advances = fin.journal().filter(j => j.voucher.status !== "void" && j.tafsili === `party:staff-${p.id}` && j.moein === "010301" && pyMonthOf(j.voucher.date) === month && !String(j.voucher.source?.kind || "").startsWith("payroll")).reduce((n, j) => n + (j.debit || 0) - (j.credit || 0), 0);
   return { attended, beautyReceptions, fromLeads, powderSales, ownCount, otherCount, beautySales, advances: Math.max(0, advances),
-    base: pyNum(c.base), cc: fromLeads * pyNum(c.ccRate), powder: powderCommission, perCase: attended * pyNum(c.perCase) + beautyReceptions * pyReceptionRate(p.name), beauty: Math.round(beautySales * pyNum(c.beautyPct) / 100) };
+    base: pyNum(c.base), cc: pyCallCenter(c, fromLeads - therapyOps, therapyOps), therapyOps, powder: powderCommission, perCase: attended * pyNum(c.perCase) + beautyReceptions * pyReceptionRate(p.name), beauty: Math.round(beautySales * pyNum(c.beautyPct) / 100) };
 }
 function pyRow(p, month) {
   const a = pyAuto(p, month), inp = fin.data.payrollInputs?.[month]?.[p.id] || {}, n = k => pyNum(inp[k]);
@@ -75,12 +88,13 @@ function renderPyPanel(root) {
     cfg[id] = { ...cfg[id], name, active:true }; storeSoon(); rerenderFin();
   }),"text-button"));
   const people = [...new Set([...staff.map(x => x.id), ...Object.keys(cfg)])].filter(id => !pyExcluded(cfg[id]?.name || staffName(id))), inputs = new Map();
-  const tw = el("div", undefined, "bt-table-scroll"), tb = finTable(tw, ["فعال", "نام", "واحد", "قاعده", ...PY_RATES.map(r => r[1]), "مرکز هزینه"], [], ""); tb.replaceChildren();
+  const tw = el("div", undefined, "bt-table-scroll"), tb = finTable(tw, ["فعال", "نام", "واحد", "قاعده", ...PY_RATES.map(r => r[1]), "پلکان کال‌سنتر", "مرکز هزینه"], [], ""); tb.replaceChildren();
   for (const id of people) { const c = cfg[id] || {}, tr = el("tr"), act = el("input"); act.type = "checkbox"; act.checked = !!c.active; act.setAttribute("aria-label", "فعال");
     const rule = textInput(c.rule || "", 80), rates = PY_RATES.map(([k, l]) => { const i = textInput(c[k] ? faDigits(c[k]) : "", 14); i.className = "qty-input"; i.setAttribute("aria-label", l); return [k, i]; }), cc = finSel(fin.costCenters.map(x => [x.id, x.name]), c.costCenter || "", "—");
-    inputs.set(id, { act, rule, rates, cc }); const td = x => { const t = el("td"); t.append(x); return t; };
-    tr.append(td(act), el("td", c.name || staffName(id)), el("td", units?.[staff.find(q => q.id === id)?.unit] || c.unit || "—"), td(rule), ...rates.map(([, i]) => td(i)), td(cc)); tb.append(tr); }
-  rules.append(tw, action("ثبت قاعده‌ها", () => guarded(finStatus("fin-payroll"), () => { finUser(); for (const [id, x] of inputs) { const old = cfg[id] || {}; if (!x.act.checked && !old.active) continue; cfg[id] = { ...old, name: old.name || staffName(id), active: x.act.checked, rule: x.rule.value.trim(), costCenter: x.cc.value, ...Object.fromEntries(x.rates.map(([k, i]) => [k, pyNum(i.value)])) }; } rerenderFin(); message(finStatus("fin-payroll"), "قاعده‌های حقوق ثبت شد. افراد غیرفعال از محاسبهٔ ماه‌های باز کنار گذاشته می‌شوند."); })));
+    const tiers = textInput(c.ccTiers ? faDigits(c.ccTiers) : "", 160); tiers.placeholder = "۱۹-۲۲:نرخ؛ ۳۸+:نرخ"; tiers.setAttribute("aria-label", "پلکان کال‌سنتر");
+    inputs.set(id, { act, rule, rates, cc, tiers }); const td = x => { const t = el("td"); t.append(x); return t; };
+    tr.append(td(act), el("td", c.name || staffName(id)), el("td", units?.[staff.find(q => q.id === id)?.unit] || c.unit || "—"), td(rule), ...rates.map(([, i]) => td(i)), td(tiers), td(cc)); tb.append(tr); }
+  rules.append(tw, action("ثبت قاعده‌ها", () => guarded(finStatus("fin-payroll"), () => { finUser(); for (const [id, x] of inputs) { const old = cfg[id] || {}; if (!x.act.checked && !old.active) continue; cfg[id] = { ...old, name: old.name || staffName(id), active: x.act.checked, rule: x.rule.value.trim(), costCenter: x.cc.value, ccTiers: (pyTiers(x.tiers.value), normalizeDigits(x.tiers.value).trim()), ...Object.fromEntries(x.rates.map(([k, i]) => [k, pyNum(i.value)])) }; } rerenderFin(); message(finStatus("fin-payroll"), "قاعده‌های حقوق ثبت شد. افراد غیرفعال از محاسبهٔ ماه‌های باز کنار گذاشته می‌شوند."); })));
   root.append(rules);
   // حقوق ماه
   const list = pyPeople().map(p => pyRow(p, month));

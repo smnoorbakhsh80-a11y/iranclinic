@@ -88,7 +88,7 @@ const titles = {
   "fin-setup": "تعاریف پایه مالی",
   "fin-reconcile": "تطبیق مالی",
   "fin-month": "داده ماه (مبنای مالی)",
-  "fin-split": "تقسیم سود نهایی",
+  "fin-split": "تقسیم سود شرکا",
   "fin-forecast": "پیش‌بینی عمل و سود",
   schedule: "تقویم و نوبت‌دهی",
   referrals: "ارجاع بین بخش‌ها",
@@ -173,10 +173,24 @@ function showView(name, selectedNavItem = null) {
   document.body.classList.toggle("operator-mode",["ccsalmani","ccmohseni","ccampoule"].includes(name));
   document.body.classList.toggle("queue-mode",["surgeryleads","ampoulepool"].includes(name));
   title.textContent = titles[name];
-  if (location.hash !== `#${name}` && !(name === "beautyfile" && /^#beautyfile\/[A-Za-z0-9._-]{1,120}$/.test(location.hash))) history.replaceState(null, "", `#${name}`);
+  if (location.hash !== `#${name}` && !(name === "beautyfile" && /^#beautyfile\/[A-Za-z0-9._-]{1,120}$/.test(location.hash))) history[navRestoring ? "replaceState" : "pushState"](null, "", `#${name}`);
   document.dispatchEvent(new CustomEvent("clinic:view", { detail: name }));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
+// تاریخچهٔ مرورگر (درخواست مدیر ۱۴۰۵/۰۹/۲۱): هر صفحه و هر پروندهٔ باز یک قدم «بازگشت» دارد؛ بازگشت مرورگر از پنل بیرون نمی‌رود.
+let navRestoring = false, navIgnorePop = 0;
+const openRecordBack = () => { const b = document.querySelector(".view.active .cc-back"); return b && b.offsetParent ? b : null; };
+window.addEventListener("popstate", () => {
+  if (navIgnorePop) { navIgnorePop--; return; }
+  const back = openRecordBack(); if (back) { back.click(); return; }            // اول پروندهٔ باز بسته می‌شود
+  navRestoring = true; try { navigateToView(location.hash.slice(1).split("/")[0] || "overview"); } finally { navRestoring = false; }
+});
+{ let queued = false; new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false;
+    const open = !!openRecordBack(), rec = history.state?.record;
+    if (open && !rec) history.pushState({ record: true }, "", location.hash);   // پرونده باز شد: یک قدم برای بستنش
+    else if (!open && rec) { navIgnorePop++; history.back(); }                  // با دکمهٔ «بازگشت به فهرست» بسته شد
+  }); }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true }); }
 
 function scrollToPendingAnchor() {
   if (!pendingAnchor) return;

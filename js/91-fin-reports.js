@@ -57,16 +57,22 @@ function frReceptionRows(s) {
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
+// علت ماندهٔ صفر (درخواست مالی ۱۴۰۵/۰۹/۲۱): مبلغ هست ولی پرداخت و مانده صفر؛ از ریز پرداخت علت را می‌گوید، وگرنه «نامشخص».
+function frZeroWhy(r) {
+  if (!(r.payable > 0) || r.paid || r.remaining) return "";
+  const t = r.paidBy || ""; if (/طرف حساب/.test(t)) return "واریز به طرف حساب"; if (/ودیعه/.test(t)) return "تسویه از ودیعه"; if (/کیف پول/.test(t)) return "کیف پول باشگاه";
+  if (r.discount >= r.payable) return "تخفیف کامل"; return "نامشخص؛ دادهٔ ناقص (پرداخت ثبت نشده)";
+}
 function renderFrReception(root, s, bar) {
   const all = frReceptionRows(s), sections = [...new Set(all.map(r => r.section))].sort(), doctors = [...new Set(all.map(r => r.doctor))].sort();
   bar.append(selectFilter("بخش", [["", `همه (${faDigits(all.length)})`], ...sections.map(x => [x, `${x} (${faDigits(all.filter(r => r.section === x).length)})`])], s.section || "", v => { s.section = v; rerenderFin(); }),
     selectFilter("پزشک", [["", "همه"], ...doctors.map(x => [x, x])], s.doctor || "", v => { s.doctor = v; rerenderFin(); }));
   const rows = all.filter(r => (!s.section || r.section === s.section) && (!s.doctor || r.doctor === s.doctor));
-  const head = ["تاریخ", "بیمار", "بخش", "خدمت", "پزشک", "مبلغ صورتحساب", "تخفیف", "پرداختی", "ریز پرداخت", "مانده", "اقساط باز", "شمارهٔ سند", "منبع"];
-  const raw = r => [sheetDate(r.date), person(r.personId), r.section, r.service, r.doctor, r.payable, r.discount, r.paid, r.paidBy, r.remaining, r.inst, r.doc, r.source];
+  const head = ["تاریخ", "بیمار", "بخش", "خدمت", "پزشک", "مبلغ صورتحساب", "تخفیف", "پرداختی", "ریز پرداخت", "مانده", "علت ماندهٔ صفر", "اقساط باز", "شمارهٔ سند", "منبع"];
+  const raw = r => [sheetDate(r.date), person(r.personId), r.section, r.service, r.doctor, r.payable, r.discount, r.paid, r.paidBy, frZeroWhy(r) ? "" : r.remaining, frZeroWhy(r), r.inst, r.doc, r.source];
   bar.append(action("خروجی اکسل", () => finDownload("گزارش-پذیرش", [{ name: "پذیرش‌ها", headers: head, rows: rows.map(raw) }])));
   frCards(root, [["پذیرش در بازه", faDigits(rows.length), `${faDigits(new Set(rows.map(r => r.personId)).size)} بیمار`], ["مبلغ صورتحساب", frTotal(rows, "payable"), "ریال"], ["پرداختی", frTotal(rows, "paid"), "ریال"], ["مانده", frTotal(rows, "remaining"), `ریال · ${faDigits(rows.filter(r => r.remaining > 0).length)} بدهکار`]]);
-  frTable(root, "", head, rows.map(r => ({ r, cells: [jalaliText(r.date), frWho(r.personId, r.caseId), r.section, r.service, r.doctor, frMoney(r.payable), frMoney(r.discount), frMoney(r.paid), r.paidBy, frMoney(r.remaining), r.instCount ? `${frMoney(r.inst)} (${faDigits(r.instCount)})` : "—", r.doc, r.source] })), "پذیرشی در این بازه نیست.");
+  frTable(root, "", head, rows.map(r => ({ r, cells: [jalaliText(r.date), frWho(r.personId, r.caseId), r.section, r.service, r.doctor, frMoney(r.payable), frMoney(r.discount), frMoney(r.paid), r.paidBy, frZeroWhy(r).startsWith("نامشخص") ? "نامشخص" : frMoney(r.remaining), frZeroWhy(r) || "—", r.instCount ? `${frMoney(r.inst)} (${faDigits(r.instCount)})` : "—", r.doc, r.source] })), "پذیرشی در این بازه نیست.");
 }
 
 // ── ۶. عمل‌ها: قیمت، دریافتی، اتاق عمل، بهای اقلام، حاشیهٔ مستقیم ─────────
@@ -147,7 +153,7 @@ function frCenterOf(text) { const t = String(text || ""); const c = fin.costCent
 function frCostRows(s) {
   const centers = new Map(), get = id => { const key = id || "none"; if (!centers.has(key)) centers.set(key, { id: key, name: fin.costCenters.find(c => c.id === key)?.name || "بدون مرکز هزینه", revenue: 0, crmRevenue: 0, direct: 0, running: 0, patients: new Set(), accounts: new Map() }); return centers.get(key); };
   for (const v of fin.data.vouchers) {
-    if (v.status === "void" || !inRange(v.date, s)) continue; const c = get(v.costCenter), running = FR_RUNNING.includes(v.source?.kind);
+    if (v.status === "void" || !inRange(v.date, s) || !vtypeOk(v, s)) continue; const c = get(v.costCenter), running = FR_RUNNING.includes(v.source?.kind);
     for (const l of v.lines) { const g = l.moein.slice(0, 2), net = (l.debit || 0) - (l.credit || 0);
       if (g === "07" || g === "09") c.revenue -= net; else if (g === "12") c.revenue -= net;
       else if (["06", "13", "17"].includes(g)) { if (running) { c.running += net; const name = fin.accounts.find(a => a.code === l.moein)?.name || l.moein; c.accounts.set(name, (c.accounts.get(name) || 0) + net); } else c.direct += net; }
@@ -179,7 +185,7 @@ function renderFrCost(root, s, bar) {
 function frPartyRows(s) {
   const m = new Map(), unmatched = new Map();
   for (const j of fin.journal()) {
-    if ((s.to && j.voucher.date > s.to) || !j.tafsili) continue;
+    if ((s.to && j.voucher.date > s.to) || !j.tafsili || !vtypeOk(j.voucher, s)) continue;
     if (j.tafsili.startsWith("unmatched:")) { const u = unmatched.get(j.tafsili) || { name: j.tafsili.slice(10) || "بی‌نام", amount: 0, n: 0 }; u.amount += (j.debit || 0) - (j.credit || 0); u.n++; unmatched.set(j.tafsili, u); continue; }
     if (!j.tafsili.startsWith("party:")) continue;
     const x = m.get(j.tafsili) || { t: j.tafsili, id: j.tafsili.slice(6), dr: 0, cr: 0, last: "", moved: false }; x.dr += j.debit || 0; x.cr += j.credit || 0; if (j.voucher.date > x.last) x.last = j.voucher.date; if (inRange(j.voucher.date, s)) x.moved = true; m.set(j.tafsili, x);
@@ -247,6 +253,7 @@ function renderFinReports(root) {
     for (const [k, t] of list) { const b = action(t, () => { s.kind = k; s.open = null; rerenderFin(); }, "bt-tab"); b.setAttribute("aria-selected", String(s.kind === k)); row.append(b); } nav.append(row); }
   root.append(nav);
   const bar = el("div", undefined, "panel list-filters"); bar.append(dateRangeControl(s, rerenderFin, s.kind === "parties" ? "تاریخ (مانده تا پایان بازه)" : "تاریخ")); root.append(bar);
+  if (["cost", "parties", "partyledger", "controls"].includes(s.kind)) bar.append(selectFilter("نوع سند", VTYPES, s.vtype || "all", v => { s.vtype = v; rerenderFin(); }));
   FR_RENDER[s.kind](root, s, bar);
 }
 finRenderers["fin-reports"] = renderFinReports; internalRenderers["fin-reports"] = rerenderFin;

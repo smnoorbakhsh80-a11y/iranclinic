@@ -17,7 +17,9 @@ function createPatientAutomation(d, today) {
   const consultOutcomes = { booking: "نوبت مطب می‌خواهد", follow: "نیاز به پیگیری", refer: "ارجاع به بخش دیگر", done: "انجام شد · اقدام بعدی ندارد", cancel: "انصراف",
     installments: "قسطی ← بخش مالی و اقساط", priceok: "قیمت را پذیرفت ← کارشناس فروش", toghouti: "بازگشت به آقای قوتی (مشاورهٔ مالی)", tosales: "ارجاع به کارشناس فروش" };
   // نتیجه‌های هر نوع مشاوره: مالی قوتی ← اقساط یا کارشناس فروش؛ ویزیت آنلاین دکتر ← قوتی یا کارشناس فروش.
-  const outcomesFor = type => type === "finance" || type === "remote" ? ["installments", "priceok", "follow", "booking", "refer", "done", "cancel"] : type === "surgeon" ? ["toghouti", "tosales", "booking", "follow", "refer", "done", "cancel"] : Object.keys(consultOutcomes).filter(k => !["installments", "priceok", "toghouti", "tosales"].includes(k));
+  const outcomesFor = type => type === "finance" || type === "remote" ? ["installments", "priceok", "follow", "booking", "refer", "done", "cancel"] : type === "surgeon" ? ["tosales", "booking", "follow", "refer", "done", "cancel"] : Object.keys(consultOutcomes).filter(k => !["installments", "priceok", "toghouti", "tosales"].includes(k));
+  // مشاوره‌های خود قوتی (مالی و غیرحضوری) مقصد ارجاعِ یکدیگر نیستند (درخواست مدیر ۱۴۰۵/۰۹/۲۱).
+  const ghoutiTypes = ["finance", "remote"], referTargetsFor = type => Object.keys(referTargets).filter(k => k !== type && !(ghoutiTypes.includes(type) && ghoutiTypes.includes(k)));
   const referTargets = { support: "پشتیبانی", beauty: "زیبایی", nutrition: "ویزیت آنلاین تغذیه", finance: consultTypes.finance.name, remote: consultTypes.remote.name, surgeon: consultTypes.surgeon.name, sales: "کارشناس فروش (پیگیری)" };
   const nutritionGroups = { online: "تغذیهٔ آنلاین", ampoule: "آمپول", preop: "قبل عمل جراحی", postop: "بعد عمل جراحی" };
   const nutritionColumns = [["unpaid", "در انتظار ویزیت · پرداخت‌نشده"], ["paid", "در انتظار ویزیت · پرداخت‌شده"], ["visited", "ویزیت‌شده"], ["followup", "ویزیت ۶ ماهه"]];
@@ -95,7 +97,7 @@ function createPatientAutomation(d, today) {
     if (!consultOutcomes[outcome]) throw new Error("نتیجهٔ مشاوره را انتخاب کنید.");
     if (outcome === "booking" && !lead) throw new Error("این بیمار لید کال‌سنتر ندارد؛ از نوبت‌دهی مستقیم ثبت کنید.");
     if (outcome === "follow" || (outcome === "refer" && target === "sales")) { if (!date) throw new Error("تاریخ پیگیری را وارد کنید."); if (date < today()) throw new Error("تاریخ پیگیری نباید در گذشته باشد."); }
-    if (outcome === "refer") { if (!referTargets[target] || target === c.type) throw new Error("مقصد ارجاع را انتخاب کنید."); if (!note) throw new Error("یادداشت ارجاع لازم است."); }
+    if (outcome === "refer") { if (!referTargetsFor(c.type).includes(target)) throw new Error("مقصد ارجاع را انتخاب کنید."); if (!note) throw new Error("یادداشت ارجاع لازم است."); }
     if (outcome === "cancel" && !note) throw new Error("علت انصراف را بنویسید.");
     if (outcome === "installments") { (s.financeRequests ||= []).push({ id: `finreq-${globalThis.clinicId ? globalThis.clinicId(() => s.financeRequests.length + 1) : s.financeRequests.length + 1}`, personId: c.personId, consultId: c.id, kind: "installment", note, status: "open", at: stamp() }); }
     // برگشت به فروش: لید با برچسب «ارجاع از …» در صف پیگیری همان کارشناس دیده می‌شود.
@@ -182,7 +184,7 @@ function createPatientAutomation(d, today) {
     for (const l of s.automationLog.filter(l => l.rule === "NUT-MISSED")) out.push({ level: "medium", code: "NUT-MISSED", text: l.text, ref: l.ref });
     return out;
   }
-  return { isObesity, consultTypes, consultOutcomes, outcomesFor, referTargets, nutritionGroups, nutritionColumns, nutritionColumn, payments, products, sessionStages, sessionChecklist,
+  return { isObesity, consultTypes, consultOutcomes, outcomesFor, referTargets, referTargetsFor, nutritionGroups, nutritionColumns, nutritionColumn, payments, products, sessionStages, sessionChecklist,
     nutritionGroupFor, openConsult, resolveConsult, consultFromCallResult, openNutrition, scheduleNutrition, setNutritionPayment, visitNutrition, cancelNutrition, referToNutrition,
     addPurchase, groupSessions, toggleSession, holdSession, sync, diagnose };
 }
@@ -243,7 +245,7 @@ function consultRecord(c) {
   if (c.status === "open") {
     const g = section(form, "نتیجهٔ مشاوره", "«نوبت مطب» همین بیمار را به تقویم نوبت‌دهی می‌برد؛ رزرو عمل بعد از مراجعهٔ حضوری در اتاق قوتی است. با مراجعهٔ حضوری، مشاوره خودکار بسته می‌شود.");
     const outcome = field(g, "نتیجه", el("select")); options(outcome, [{ id: "", name: "انتخاب کنید" }, ...pa.outcomesFor(c.type).map(id => ({ id, name: pa.consultOutcomes[id] }))], "");
-    const target = field(g, "مقصد ارجاع", el("select")); options(target, [{ id: "", name: "انتخاب کنید" }, ...Object.entries(pa.referTargets).filter(([k]) => k !== c.type).map(([id, name]) => ({ id, name }))], "");
+    const target = field(g, "مقصد ارجاع", el("select")); options(target, [{ id: "", name: "انتخاب کنید" }, ...pa.referTargetsFor(c.type).map(id => ({ id, name: pa.referTargets[id] }))], "");
     const date = field(g, "تاریخ پیگیری", dateInput(""));
     const note = field(g, "توضیح", el("textarea"), true); note.maxLength = 300;
     const sync = () => { target.closest(".bt-field").hidden = outcome.value !== "refer"; date.closest(".bt-field").hidden = !(outcome.value === "follow" || (outcome.value === "refer" && target.value === "sales")); };

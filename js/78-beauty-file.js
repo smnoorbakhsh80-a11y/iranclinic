@@ -44,26 +44,8 @@ function beautyRecord(pid) {
   rec.append(links);
   if (canView("reception")) {
     const visits = new Map(demo.state.appointments.filter(x => x.personId === pid && x.service === "beauty").map(x => [x.id, x]));
-    const editable = demo.state.receptions.filter(r => visits.has(r.appointmentId) && demo.receptionCatalog.services[r.profile?.department]?.length);
-    if (editable.length) {
-      const area = el("details", undefined, "bt-section"), f = el("form", undefined, "bt-form"), g = el("div", undefined, "bt-grid");
-      const which = field(g, "نوبت پذیرش", finSel(editable.map(r => [r.id, dateLabel(visits.get(r.appointmentId).date, visits.get(r.appointmentId).time)]), editable.at(-1).id));
-      const main = field(g, "خدمت اصلی", el("select")), doc = field(g, "پزشک", el("select")), extra = field(g, "خدمت‌های دیگر", el("select"));
-      extra.multiple = true; extra.size = 3;
-      function hideMain() { for (const o of extra.options) { o.hidden = o.disabled = o.value === main.value; if (o.disabled) o.selected = false; } }
-      function loadVisit() {
-        const r = editable.find(x => x.id === which.value), names = demo.receptionCatalog.services[r.profile.department].map(x => x.name);
-        options(main, names, r.profile.service); options(extra, names);
-        for (const o of extra.options) o.selected = (r.profile.services || []).includes(o.value);
-        options(doc, demo.receptionCatalog.doctors.map(d => d.name), r.profile.doctor); hideMain();
-      }
-      which.addEventListener("change", loadVisit); main.addEventListener("change", hideMain); loadVisit();
-      f.addEventListener("submit", e => { e.preventDefault(); guarded("beautyfile-status", () => {
-        demo.editBeautyReception(which.value, { service: main.value, services: [...extra.selectedOptions].map(x => x.value), doctor: doc.value });
-        storeSoon(); message("beautyfile-status", "اطلاعات پذیرش ذخیره شد.");
-      }); });
-      f.append(g, submitButton("ذخیرهٔ اطلاعات پذیرش")); area.append(el("summary", "ویرایش خدمت‌ها و پزشک پذیرش"), f); rec.append(area);
-    }
+    const form = receptionServiceForm(demo.state.receptions.filter(r => visits.has(r.appointmentId)), "beautyfile-status");
+    if (form) rec.append(form);
   }
   if (can("fin") || can("fin-reception") || can("finance-p")) {
     const visits = new Set(demo.state.appointments.filter(a => a.personId === pid && a.service === "beauty").map(a=>a.id));

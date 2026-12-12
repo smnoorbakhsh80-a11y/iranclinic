@@ -76,7 +76,7 @@ const assert = require('node:assert/strict');
     console.log('PASS cheque: received → in collection → cleared, each with its own voucher.');
 
     // Sale invoice from the warehouse; stock goes down; low stock shown on products.
-    await go('inv-factors'); await run(`finState['inv-factors'].open='new';rerenderFin()`); await wait(20);
+    await go('inv-factors'); await run(`finState['inv-factors'].type='sale';finState['inv-factors'].open='new';rerenderFin()`); await wait(20);
     const before = await run(`fin.stock('p-hernia-belt','wh-clinic')`);
     await run(set('#inv-factors-root', 'طرف حساب', 'demo-person-3') + `;const r=document.querySelector('#inv-factors-root .minutes-row');const wh=r.querySelector('select[aria-label=انبار]');wh.value='wh-clinic';wh.dispatchEvent(new Event('change'));r.querySelector('select[aria-label=کالا]').value='p-hernia-belt';document.querySelector('#inv-factors-root form').requestSubmit()`); await wait(40);
     assert.equal(await run(`fin.stock('p-hernia-belt','wh-clinic')`), before - 1);

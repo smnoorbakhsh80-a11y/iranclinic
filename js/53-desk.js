@@ -80,7 +80,8 @@ function deskQueues() {
     q("عمل رزروشده بدون مالی", st.surgeries.filter(s => s.status === "planned" && !s.finance), "patientfinance");
     q("درخواست اقساط از مشاورهٔ قوتی", (st.financeRequests || []).filter(r => r.status === "open"), "fin-installments", "بیمار برای پرداخت قسطی به مالی ارجاع شده");
     q("تنخواه منتظر تأیید", fin.data.costs.filter(c => c.approval?.status === "pending"), "fin-pettycash");
-    q("چک با سررسید نزدیک", fin.dueCheques(), "fin-cheques");
+    q("چک سررسیدگذشته (معوق)", fin.overdueCheques(), "fin-cheques");
+    q("چک با سررسید امروز تا چند روز آینده", fin.dueCheques(), "fin-cheques");
     q("قسط سررسیدگذشته", fin.data.installments.filter(i => i.status !== "paid" && i.dueDate < t), "fin-installments");
     q("درخواست عودت ودیعه", fin.data.deposits.flatMap(d2 => d2.refunds.filter(r => r.status === "requested" || r.status === "pending")), "fin-deposits");
     q("فاکتور بیمارستانی وصول‌نشده", fin.data.companyInvoices.filter(x => x.status !== "settled"), "fin-treasury");

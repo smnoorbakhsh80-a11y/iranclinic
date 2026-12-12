@@ -13,7 +13,7 @@ try{
  assert.deepEqual(await run(`[...document.querySelectorAll('#demo-case-detail .patient-overview >.bt-tab-row button')].map(t=>t.textContent.replace('+','').trim())`),['نقشهٔ راه و سوابق بیمار','تمام سوابق مالی', 'آمپول و تغذیه', 'پیام و تماس','مدارک','باشگاه و زیبایی','پشتیبانی']);
  assert.ok(await run(`[...document.querySelectorAll('#demo-case-detail .bt-identity-grid output')].every(o=>!['','—','ثبت نشده'].includes(o.textContent.trim()))`));
  console.log('PASS patient file shows the planned tabs, including Support, and omits unfilled identity fields.');
- await run(`navigateToView('reception');document.querySelector('#demo-reception-form').requestSubmit();navigateToView('admitted');document.querySelector('#admitted-root tr[data-person-id="demo-person-2"] button').click()`);
+ await run(`navigateToView('reception');(document.getElementById('demo-reception-no-history').checked=true,document.querySelector('#demo-reception-form .rec-items .minutes-row')||(document.getElementById('demo-reception-no-items').checked=true),document.querySelector('#demo-reception-form').requestSubmit());navigateToView('admitted');document.querySelector('#admitted-root tr[data-person-id="demo-person-2"] button').click()`);
  assert.equal(await run(`document.querySelectorAll('#doctors-root .bastani-identity').length`),0);
  assert.ok(await run(`document.querySelector('#doctors-root .clinical-summary').textContent.includes('خلاصهٔ بالینی')`));
  await run(`Array.from(document.querySelectorAll('#doctors-root .doctor-tabs button')).find(b=>/قوتی|هماهنگی عمل/.test(b.textContent)).click()`);

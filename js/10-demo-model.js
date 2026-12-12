@@ -382,6 +382,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (a.status === status) return a;
     if (a.status !== "booked") throw new Error("فقط نوبت رزروشده قابل تغییر وضعیت است.");
     a.status = status; if (reason.trim()) a.statusReason = reason.trim();
+    if (status === "arrived") a.arrivedAt = stamp();
     const visitor=state.visitors.find(v=>v.appointmentId===a.id);if(visitor)visitor.status=status;
     const label = { arrived: "حضور ثبت شد", no_show: "عدم مراجعه ثبت شد", cancelled: "نوبت لغو شد" }[status];
     a.history.push({ at: stamp(), text: reason.trim() ? `${label}؛ علت: ${reason.trim()}` : label });
@@ -560,13 +561,14 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
   }
   function editBeautyReception(receptionId, updates) {
     const r = state.receptions.find(x => x.id === receptionId);
-    if (!r || appointment(r.appointmentId).service !== "beauty") throw new Error("پذیرش زیبایی پیدا نشد.");
+    // اصلاح خدمت و پزشک بعد از ثبت پذیرش: زیبایی و جراحی (۱۴۰۵/۰۹/۲۱).
+    if (!r || !["beauty", "surgery"].includes(appointment(r.appointmentId).service)) throw new Error("پذیرش زیبایی یا جراحی پیدا نشد.");
     const { department } = r.profile || {};
     const clean = normalizeProfile({ department, service: updates.service, services: updates.services, doctor: updates.doctor });
     const c = caseRecord(r.caseId);
     r.profile = { ...r.profile, ...clean };
     r.editedAt = stamp();
-    c.history.push({ at: r.editedAt, text: "اطلاعات پذیرش زیبایی اصلاح شد." });
+    c.history.push({ at: r.editedAt, text: `خدمت پذیرش اصلاح شد: ${clean.service || "—"}` });
     return r;
   }
   // Referral to another unit (support or beauty). One open referral per person and destination; the origin is kept.

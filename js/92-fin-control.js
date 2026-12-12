@@ -6,7 +6,7 @@
 const FC_DAY = 864e5, fcDays = (a, b) => Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / FC_DAY);
 const fcVno = v => v ? faDigits(v.fixedNo) : "—";
 const fcAcc = code => fin.accounts.find(a => a.code === code)?.name || code;
-const fcActive = s => fin.data.vouchers.filter(v => v.status !== "void" && v.source?.kind !== "void" && (!s || inRange(v.date, s)));
+const fcActive = s => fin.data.vouchers.filter(v => v.status !== "void" && v.source?.kind !== "void" && (!s || (inRange(v.date, s) && vtypeOk(v, s))));
 const fcWeekday = iso => new Date(`${iso}T12:00:00Z`).getUTCDay(); // ۵ = جمعه
 
 // ── ۱۰. کنترل همهٔ اسناد ────────────────────────────────────────
@@ -128,14 +128,17 @@ function renderFcTreasury(root, s, bar) {
   const fx = fin.balance("010202"), gold = fin.balance("010110");
   const inC = fin.data.cheques.filter(c => c.direction === "in" && ["received", "collecting"].includes(c.status)), outC = fin.data.cheques.filter(c => c.direction === "out" && c.status === "issued");
   const bucket = d => !d ? "بدون سررسید" : d < todayISO ? "سررسیدگذشته" : d <= add30 ? "۳۰ روز آینده" : "بعد از ۳۰ روز";
-  const flows = [...inC.map(c => ["چک دریافتی", c.dueDate, c.amount, partyName(c.partyId)]), ...outC.map(c => ["چک پرداختی", c.dueDate, -c.amount, partyName(c.partyId)]), ...fin.data.installments.filter(i => i.status !== "paid").map(i => ["قسط بیمار", i.dueDate, i.amount - (i.paid || 0), partyName(i.partyId)]), ...(fin.data.payrollRuns || []).flatMap(r => r.rows.filter(x => x.net > x.paid).map(x => ["حقوق پرداختنی", `${r.date}`, -(x.net - x.paid), x.name]))].filter(f => !f[1] || f[1] <= add30).sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-  const cashTotal = cash.reduce((n, r) => n + r[2], 0), net30 = flows.reduce((n, f) => n + f[2], 0);
-  bar.append(action("خروجی اکسل", () => finDownload("گزارش-خزانه", [{ name: "موجودی", headers: ["نوع", "حساب", "مانده"], rows: cash }, { name: "جریان ۳۰ روز", headers: ["نوع", "تاریخ", "مبلغ", "طرف حساب"], rows: flows.map(f => [f[0], f[1] ? sheetDate(f[1]) : "", f[2], f[3]]) }, { name: "چک‌ها", headers: ["جهت", "شماره", "بانک", "طرف حساب", "مبلغ", "سررسید", "دوره", "تصویر"], rows: [...inC, ...outC].map(c => [c.direction === "in" ? "دریافتی" : "پرداختی", c.no, c.bank, partyName(c.partyId), c.amount, c.dueDate ? sheetDate(c.dueDate) : "", bucket(c.dueDate), (c.files || []).length]) }])));
-  frCards(root, [["موجودی نقد و بانک", frMoney(cashTotal), "ریال؛ صندوق، تنخواه، بانک و ریال نزد صرافی"], ["ارز و طلا (معادل ریالی دفتری)", frMoney(fx + gold), `ارز ${frMoney(fx)} · طلا ${frMoney(gold)}`], ["چک دریافتی باز", faDigits(inC.length), `${frMoney(inC.reduce((n, c) => n + c.amount, 0))} ریال`], ["خالص جریان ۳۰ روز آینده", frMoney(net30), "چک، قسط و حقوق پرداختنی"]]);
+  const flows = [...inC.map(c => ["چک دریافتی", c.dueDate, c.amount, partyName(c.partyId)]), ...outC.map(c => ["چک پرداختی", c.dueDate, -c.amount, partyName(c.partyId)]), ...fin.data.installments.filter(i => i.status !== "paid").map(i => ["قسط بیمار", i.dueDate, i.amount - (i.paid || 0), partyName(i.partyId)]), ...(fin.data.payrollRuns || []).flatMap(r => r.rows.filter(x => x.net > x.paid).map(x => ["حقوق پرداختنی", `${r.date}`, -(x.net - x.paid), x.name]))].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  // معوق (تاریخ گذشته) جدا؛ «جریان ۳۰ روز آینده» فقط از امروز تا ۳۰ روز بعد است.
+  const overdue = flows.filter(f => f[1] && f[1] < todayISO), future = flows.filter(f => !f[1] || (f[1] >= todayISO && f[1] <= add30));
+  const cashTotal = cash.reduce((n, r) => n + r[2], 0), net30 = future.reduce((n, f) => n + f[2], 0), netOver = overdue.reduce((n, f) => n + f[2], 0);
+  bar.append(action("خروجی اکسل", () => finDownload("گزارش-خزانه", [{ name: "موجودی", headers: ["نوع", "حساب", "مانده"], rows: cash }, { name: "معوق", headers: ["نوع", "تاریخ", "مبلغ", "طرف حساب"], rows: overdue.map(f => [f[0], sheetDate(f[1]), f[2], f[3]]) }, { name: "جریان ۳۰ روز", headers: ["نوع", "تاریخ", "مبلغ", "طرف حساب"], rows: future.map(f => [f[0], f[1] ? sheetDate(f[1]) : "", f[2], f[3]]) }, { name: "چک‌ها", headers: ["جهت", "شماره", "بانک", "طرف حساب", "مبلغ", "سررسید", "دوره", "تصویر"], rows: [...inC, ...outC].map(c => [c.direction === "in" ? "دریافتی" : "پرداختی", c.no, c.bank, partyName(c.partyId), c.amount, c.dueDate ? sheetDate(c.dueDate) : "", bucket(c.dueDate), (c.files || []).length]) }])));
+  frCards(root, [["موجودی نقد و بانک", frMoney(cashTotal), "ریال؛ صندوق، تنخواه، بانک و ریال نزد صرافی"], ["ارز و طلا (معادل ریالی دفتری)", frMoney(fx + gold), `ارز ${frMoney(fx)} · طلا ${frMoney(gold)}`], ["چک دریافتی باز", faDigits(inC.length), `${frMoney(inC.reduce((n, c) => n + c.amount, 0))} ریال`], ["خالص جریان ۳۰ روز آینده", frMoney(net30), "از امروز؛ چک، قسط و حقوق پرداختنی"], ["معوق (تاریخ گذشته)", faDigits(overdue.length), `${frMoney(netOver)} ریال؛ جدا از جریان آینده`]]);
   root.append(el("p", `مانده‌ها تا امروز ${jalaliText(to)}؛ ارز و طلا به بهای دفتری‌اند، نه نرخ روز.`, "muted"));
   frTable(root, "موجودی هر حساب", ["نوع", "حساب", "مانده"], cash.map(r => ({ cells: [r[0], r[1], tagOrMoney(r[2])] })), "");
   frTable(root, "چک‌ها به تفکیک سررسید", ["دوره", "دریافتی", "پرداختی"], ["سررسیدگذشته", "۳۰ روز آینده", "بعد از ۳۰ روز", "بدون سررسید"].map(b => ({ cells: [b, frMoney(inC.filter(c => bucket(c.dueDate) === b).reduce((n, c) => n + c.amount, 0)), frMoney(outC.filter(c => bucket(c.dueDate) === b).reduce((n, c) => n + c.amount, 0))] })), "");
-  frTable(root, "جریان نقد ۳۰ روز آینده", ["نوع", "تاریخ", "مبلغ", "طرف حساب"], flows.map(f => ({ cells: [f[0], f[1] ? jalaliText(f[1]) : "بدون تاریخ", frMoney(f[2]), f[3]] })), "دریافت یا پرداخت سررسیددار در ۳۰ روز آینده نیست.");
+  frTable(root, "معوق: چک و قسط سررسیدگذشته", ["نوع", "تاریخ", "مبلغ", "طرف حساب"], overdue.map(f => ({ cells: [f[0], jalaliText(f[1]), frMoney(f[2]), f[3]] })), "موردی معوق نیست.");
+  frTable(root, "جریان نقد ۳۰ روز آینده (از امروز)", ["نوع", "تاریخ", "مبلغ", "طرف حساب"], future.map(f => ({ cells: [f[0], f[1] ? jalaliText(f[1]) : "بدون تاریخ", frMoney(f[2]), f[3]] })), "دریافت یا پرداخت سررسیددار در ۳۰ روز آینده نیست.");
 }
 const tagOrMoney = n => n < 0 ? tagOf([frMoney(n), "map-missing"]) : frMoney(n);
 

@@ -28,7 +28,7 @@ const assert = require('node:assert/strict');
     // Clinic day «حضور» → reception → save.
     await run(`navigateToView('clinicday')`); await wait(40);
     await run(`Array.from(Array.from(document.querySelectorAll('#demo-clinic-day-list .clinic-row')).find(r=>r.textContent.includes(${JSON.stringify(target)})).querySelectorAll('button')).find(b=>b.textContent==='حضور').click()`); await wait(80);
-    await run(`document.querySelector('#demo-reception-form').requestSubmit()`); await wait(80);
+    await run(`(document.getElementById('demo-reception-no-history').checked=true,document.querySelector('#demo-reception-form .rec-items .minutes-row')||(document.getElementById('demo-reception-no-items').checked=true),document.querySelector('#demo-reception-form').requestSubmit())`); await wait(80);
     const caseId = await run(`demo.state.cases.filter(c=>person(c.personId)===${JSON.stringify(target)}).at(-1).id`);
     // Ghouti's room books the surgery (real form).
     await run(`openUnifiedRoom(${JSON.stringify(caseId)})`); await wait(60);

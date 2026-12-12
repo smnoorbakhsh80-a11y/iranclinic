@@ -88,11 +88,11 @@ test("call-center results: duplicate results do not duplicate work; nutrition go
   assert.equal(p.consultFromCallResult(lead, "بی پاسخ", ""), null);
 });
 
-test("finance consultation referred to Ghouti's remote consultation and to support, each with a note", () => {
+test("Ghouti's finance and remote consultations never refer to each other; referral to another unit needs a note", () => {
   const { d, p } = setup(), c = p.openConsult(d.people[3].id, "", "finance", "کال‌سنتر");
-  p.resolveConsult(c.id, "refer", { target: "remote", note: "بیمار شهرستان" });
-  assert.equal(d.state.consults.filter(x => x.type === "remote" && x.status === "open").length, 1);
-  const c2 = d.state.consults.find(x => x.type === "remote");
+  assert.throws(() => p.resolveConsult(c.id, "refer", { target: "remote", note: "بیمار شهرستان" }), /مقصد ارجاع/);
+  assert.ok(!p.referTargetsFor("remote").includes("finance") && !p.referTargetsFor("finance").includes("remote"));
+  const c2 = p.openConsult(d.people[3].id, "", "remote", "کال‌سنتر");
   p.resolveConsult(c2.id, "refer", { target: "support", note: "سؤال بعد عمل قبلی" });
   assert.ok(d.state.referrals.some(r => r.personId === d.people[3].id && r.to === "support"));
   assert.throws(() => p.resolveConsult(c2.id, "done"), /بسته/);

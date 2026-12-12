@@ -231,8 +231,9 @@ test("F5 issue to a cost center lowers stock and posts one balanced expense vouc
 });
 test("discount above 10% needs a manager approval; within the cap it does not", () => {
   const { d, f } = setup(), p = P(d), base = { date: DAY, patientId: p, lines: [{ serviceId: "sv-visit" }], acceptDebt: true };
-  assert.throws(() => f.saveBill({ ...base, discounts: { center: 2_000_000 } }), /تأیید مدیر/);
-  assert.ok(f.saveBill({ ...base, discounts: { center: 1_500_000 } }));
+  // ویزیت جراحی ۸۰۰ هزار تومان = ۸ میلیون ریال؛ سقف ۱۰٪ = ۸۰۰ هزار ریال.
+  assert.throws(() => f.saveBill({ ...base, discounts: { center: 1_000_000 } }), /تأیید مدیر/);
+  assert.ok(f.saveBill({ ...base, discounts: { center: 800_000 } }));
   const b = f.saveBill({ ...base, discounts: { center: 3_000_000 }, approvedBy: "مدیر" }); assert.equal(b.discountApprovedBy, "مدیر");
 });
 test("cheque image, standard use and per-person payroll with payment", () => {
@@ -338,4 +339,22 @@ test("custom service gets a code and links one warehouse item only once",()=>{
   const stock=f.stock("p-tube","wh-beauty");
   f.saveBill({date:DAY,patientId:P(d),lines:[{serviceId:service.id}],acceptDebt:true});
   assert.equal(f.stock("p-tube","wh-beauty"),stock-1);
+});
+test("manual voucher requires the specific box, bank, patient or party and refuses stock and cheque accounts", () => {
+  const { d, f } = setup(), line = (moein, tafsili, debit, credit) => ({ moein, tafsili, debit, credit });
+  assert.throws(() => f.manualVoucher({ date: DAY, desc: "x", lines: [line("010201", "", 1000, 0), line("050101", "", 0, 1000)] }), /حساب بانکی/);
+  assert.throws(() => f.manualVoucher({ date: DAY, desc: "x", lines: [line("010303", "", 1000, 0), line("050101", "", 0, 1000)] }), /بیمار/);
+  assert.throws(() => f.manualVoucher({ date: DAY, desc: "x", lines: [line("010501", "", 1000, 0), line("050101", "", 0, 1000)] }), /انبارگردانی/);
+  assert.ok(f.manualVoucher({ date: DAY, desc: "x", lines: [line("010201", "bank:bank-a", 1000, 0), line("010303", `party:${P(d)}`, 0, 1000)] }));
+});
+test("reception catalog: spartina deducts its dose in mg, mounjaro one pen of its own dose, prices in rial", () => {
+  const { d, f } = setup(), c = { id: "c-amp", personId: d.people[1].id, service: "ampoule", history: [] }; d.state.cases.push(c);
+  assert.equal(f.services.find(s => s.id === "sv-spartina-375").priceFree, 39_500_000);
+  assert.equal(JSON.stringify(f.serviceMaterials("sv-spartina-375").map(x => [x.productId, x.qty])), JSON.stringify([["p-spartina-cc", 3.75]]));
+  assert.equal(f.products.find(p => p.id === "p-spartina-cc").unit, "میلی‌گرم");
+  const before = f.stock("p-spartina-cc", "wh-central"), m75 = f.stock("p-mounjaro-75", "wh-central");
+  c.doses = [{ id: "dz-a", date: DAY, medicine: "اسپارتینا", dose: 5 }, { id: "dz-b", date: DAY, medicine: "مونجارو", dose: 7.5 }];
+  f.sync();
+  assert.equal(f.stock("p-spartina-cc", "wh-central"), before - 5);
+  assert.equal(f.stock("p-mounjaro-75", "wh-central"), m75 - 1);
 });

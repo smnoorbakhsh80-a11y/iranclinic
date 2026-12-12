@@ -113,7 +113,7 @@ async function storeReceptionCorrection(input) {
 function storeIndicator() {
   let b = byId("store-status"); if (!b) { b = el("div", "", "store-status"); b.id = "store-status"; b.setAttribute("role", "status"); document.body.append(b); }
   b.classList.toggle("warning", !!storeState.error);
-  b.replaceChildren(el("span", storeState.error ? `ذخیره نشد: ${storeState.error}` : storeState.lastSaved ? `ذخیره شد · ${new Date(storeState.lastSaved).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}` : "ذخیرهٔ دائمی فعال است"));
+  b.replaceChildren(el("span", storeState.error ? `ذخیره نشد: ${storeState.error}` : storeState.lastSaved ? `ذخیره شد · ${new Date(storeState.lastSaved).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}` : "ثبت‌ها روی سرور ذخیره می‌شود"));
   if (storeState.expired) b.append(action("ورود دوباره", () => location.reload(), "text-button"));
   else if (storeState.error && !storeState.ready) b.append(action("بارگذاری دوباره", () => location.reload(), "text-button"));
   if (storeState.pendingRemote) b.append(action("ثبت تازهٔ همکاران رسید؛ نمایش", () => { storeState.pendingRemote = false; storeRerender(true); }, "text-button"));
