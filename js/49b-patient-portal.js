@@ -1,0 +1,101 @@
+"use strict";
+// پنل بیماران (/patient): بیمار با موبایل + کد ملیِ ثبت‌شده وارد می‌شود. این فایل سمت کارکنان است:
+// ۱) فهرست بیماران را به‌صورت «نمای حداقلی» به سرور می‌فرستد (سرور موبایل و کد ملی را فقط هش‌شده نگه می‌دارد)؛
+// ۲) تب «درخواست‌های پنل بیمار» در صفحهٔ مدارک: درخواست نوبت و مدرک بارگذاری‌شده.
+// نما هیچ دادهٔ پزشکی ندارد: نام کوچک، نوبت‌های آینده، باشگاه و وضعیت مدارک.
+
+const patientPortal = { syncing: false, lastSync: 0, status: "new", rows: null, error: "" };
+const ppStaff = () => !session.demo && session.user && !session.user.mustChange && (can("reception") || can("booking"));
+
+function ppDirectory() {
+  const nid = new Map(), appts = new Map(), docs = new Map(), today = todayISO;
+  for (const c of demo.state.cases) { const v = c.emr?.identity?.nationalCode; if (v && !nid.has(c.personId)) nid.set(c.personId, v); }
+  for (const a of demo.state.appointments) if (a.date >= today && a.status === "booked") (appts.get(a.personId) || appts.set(a.personId, []).get(a.personId)).push(a);
+  for (const x of intake.data.docs) if (x.personId) (docs.get(x.personId) || docs.set(x.personId, []).get(x.personId)).push(x);
+  const out = [];
+  for (const p of demo.people) {
+    const code = p.nationalCode || nid.get(p.id);
+    if (!p.phone || !code) continue;
+    const m = typeof club === "object" ? club.data.members[p.id] : null;
+    const view = {
+      name: String(p.name || "").trim().split(/\s+/)[0] || "",
+      appointments: (appts.get(p.id) || []).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 5)
+        .map(a => ({ date: a.date, time: a.time || "", service: demo.services[a.service] || "", department: a.department || "" })),
+      club: m ? { points: club.balance(p.id), tier: club.tiers.find(t => t.id === m.tier)?.name || "", code: m.code } : null,
+      docs: (docs.get(p.id) || []).slice(-10).map(x => ({ type: intake.docTypes.find(t => t.id === x.docType)?.name || "", status: intake.statusNames[x.status] || "", note: x.status === "rejected" ? x.note || "" : "" })),
+    };
+    out.push({ id: p.id, phone: normalizeDigits(String(p.phone)), nid: normalizeDigits(String(code)), view });
+  }
+  return out;
+}
+
+async function ppDigest(entry) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(entry)));
+  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+const ppPost = (path, body) => fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Error(j.error || "ارتباط با سرور برقرار نشد."); return j; });
+
+async function patientSync() {
+  if (!ppStaff() || patientPortal.syncing || !crypto.subtle) return null;
+  patientPortal.syncing = true;
+  try {
+    const r = await fetch("/api/patient/sync-state", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return null;
+    const known = await r.json(), changed = [], local = new Set();
+    for (const e of ppDirectory()) { local.add(e.id); e.digest = await ppDigest(e); if (known[e.id] !== e.digest) changed.push(e); }
+    const remove = Object.keys(known).filter(id => !local.has(id));
+    for (let i = 0; i < changed.length || (i === 0 && remove.length); i += 1000) await ppPost("/api/patient/sync", { entries: changed.slice(i, i + 1000), remove: i === 0 ? remove : [] });
+    patientPortal.lastSync = Date.now();
+    return { changed: changed.length, removed: remove.length };
+  } catch { return null; } finally { patientPortal.syncing = false; }
+}
+// بعد از آماده شدن دادهٔ ذخیره‌شده یک بار، بعد هر ۱۰ دقیقه.
+(function ppSchedule() {
+  const ready = () => typeof storeState === "object" && storeState.ready;
+  const wait = setInterval(() => { if (!ready()) return; clearInterval(wait); patientSync(); setInterval(patientSync, 10 * 60 * 1000); }, 3000);
+})();
+
+async function ppLoad() {
+  if (session.demo) { patientPortal.rows = []; patientPortal.error = "در اجرای دمو پنل بیمار به سرور وصل نیست."; return; }
+  try {
+    const r = await fetch(`/api/patient/requests?status=${patientPortal.status}`, { credentials: "same-origin", cache: "no-store" }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(j.error || "خواندن درخواست‌ها ناموفق بود.");
+    // مدرک تازه مستقیم به صف «مدارک» می‌رود و درخواستش بسته می‌شود.
+    let moved = 0;
+    for (const x of j.filter(x => x.kind === "doc" && x.status === "new")) {
+      try { if (intake.receive({ id: `pp-${x.id}`, portalPerson: x.personId, fileId: x.fileId, docType: x.docType, mime: x.mime, size: x.size, fileName: x.fileName, receivedAt: new Date(x.created * 1000).toISOString() })) moved++; await ppPost("/api/patient/requests/update", { id: x.id, status: "done", reply: "رسید؛ پس از بررسی نتیجه همین‌جا دیده می‌شود." }); x.status = "done"; }
+      catch (e) { x.error = e.message; }
+    }
+    if (moved) document.dispatchEvent(new Event("change"));
+    patientPortal.rows = j; patientPortal.error = moved ? `${faDigits(moved)} مدرک تازه به صف «مدارک سایت» رفت.` : "";
+  } catch (e) { patientPortal.rows = []; patientPortal.error = session.demo ? "در اجرای دمو پنل بیمار به سرور وصل نیست." : e.message; }
+  if (intakeState.tab === "portal") renderIntake();
+}
+
+function renderPatientRequests(root) {
+  if (patientPortal.rows === null) ppLoad(); // در دمو همین‌جا و بی‌درنگ پر می‌شود
+  const bar = el("div", undefined, "panel list-filters");
+  bar.append(selectFilter("وضعیت", [["new", "تازه"], ["done", "انجام‌شده"], ["rejected", "ردشده"], ["all", "همه"]], patientPortal.status, v => { patientPortal.status = v; patientPortal.rows = null; renderIntake(); }),
+    action("به‌روزرسانی", () => { patientPortal.rows = null; renderIntake(); }));
+  root.append(bar, el("p", "بیمار با موبایل و کد ملیِ ثبت‌شده در پرونده وارد پنل بیمار می‌شود. درخواست نوبت را این‌جا ببینید؛ مدرک‌ها خودکار به صف «مدارک سایت» می‌روند.", "muted"));
+  if (patientPortal.error) root.append(el("p", patientPortal.error, "data-message"));
+  if (patientPortal.rows === null) { root.append(el("p", "در حال خواندن…", "muted")); return; }
+  const rows = patientPortal.rows.filter(x => x.kind === "booking" || patientPortal.status !== "new");
+  const body = finTable(root, ["بیمار", "درخواست", "جزئیات", "ثبت", "وضعیت", "اقدام"], [], ""); body.replaceChildren();
+  const names = { new: "تازه", done: "انجام‌شده", rejected: "ردشده" };
+  for (const x of rows) {
+    const tr = el("tr"), when = [x.day ? jalaliText(x.day) : "", x.part].filter(Boolean).join(" · ");
+    const detail = x.kind === "booking" ? [when || "روز آزاد", x.note].filter(Boolean).join(" · ") : `${intake.docTypes.find(t => t.id === x.docType)?.name || "مدرک"} · ${x.fileName || ""}`;
+    for (const c of [person(x.personId), x.kind === "booking" ? `نوبت ${({ surgery: "جراحی چاقی", therapy: "جراحی درمانی", ampoule: "آمپول لاغری", nutrition: "تغذیه", beauty: "زیبایی", postop: "ویزیت بعد از عمل" })[x.service] || ""}` : "مدرک",
+      detail, timestamp(new Date(x.created * 1000).toISOString()), `${names[x.status] || x.status}${x.reply ? ` · ${x.reply}` : ""}${x.error ? ` · ${x.error}` : ""}`]) tr.append(el("td", c));
+    const td = el("td"); tr.append(td); body.append(tr);
+    if (x.status === "new") {
+      const reply = textInput("", 120); reply.placeholder = "پاسخ کوتاه به بیمار"; reply.setAttribute("aria-label", "پاسخ به بیمار");
+      const done = async status => { try { await ppPost("/api/patient/requests/update", { id: x.id, status, reply: reply.value }); patientPortal.rows = null; renderIntake(); message("intake-status", status === "done" ? "ثبت شد؛ بیمار در پنل خودش می‌بیند." : "رد شد."); } catch (e) { message("intake-status", e.message, true); } };
+      td.append(action("ثبت نوبت", () => { navigateToView("appointments"); const sel = byId("demo-person"); if (sel) { sel.value = x.personId; sel.dispatchEvent(new Event("change", { bubbles: true })); } }, "text-button"), reply,
+        action("نوبت داده شد", () => done("done"), "text-button"), action("رد", () => done("rejected"), "text-button"));
+    }
+  }
+  if (!rows.length) emptyRow(body, patientPortal.status === "new" ? "درخواست تازه‌ای نیست." : "موردی با این وضعیت نیست.", 6);
+}

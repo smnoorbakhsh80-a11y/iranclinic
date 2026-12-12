@@ -26,6 +26,7 @@ const titles = {
   ccmohseni:"ثبت لید خانم محسنی‌پور",
   ccampoule:"ثبت لید آمپول",
   surgeryleads:"لیدهای تقسیم‌شده جراحی",
+  salesdash:"داشبورد فروش",
   admitted:"پذیرش‌شده‌های امروز",
   overview: "نمای کلی",
   demowalkthrough: "تمرین مسیر بیمار",

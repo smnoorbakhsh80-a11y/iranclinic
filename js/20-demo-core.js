@@ -30,15 +30,22 @@ function options(select, values, selected) {
 }
 let peopleIndex=null,peopleIndexHead=null;
 function person(id){if(!peopleIndex||peopleIndex.size!==demo.people.length||peopleIndexHead!==demo.people[0]){peopleIndex=new Map(demo.people.map(p=>[p.id,p]));peopleIndexHead=demo.people[0];}return peopleIndex.get(id)?.name||'نام ثبت نشده';}
+// جست‌وجوی لید با شناسه از نمایه (نه پیمایش همهٔ لیدها برای هر ردیف).
+let leadIndex = null, leadIndexArr = null, leadIndexN = -1;
+function leadById(id) { const a = demo.state.leads; if (leadIndexArr !== a || leadIndexN !== a.length) { leadIndex = new Map(a.map(l => [l.id, l])); leadIndexArr = a; leadIndexN = a.length; } return leadIndex.get(id); }
+// قالب‌بندی تاریخ یک‌بار ساخته می‌شود؛ ساختن Intl برای هر ردیف در فهرست‌های هزارتایی کند است.
+const FMT_DAY = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeZone: "Asia/Tehran" });
+const FMT_CLOCK = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
+const FMT_STAMP = new Intl.DateTimeFormat("fa-IR", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tehran" });
 function dateLabel(date, time) {
-  const formatted = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeZone: "Asia/Tehran" }).format(new Date(`${date}T12:00:00Z`));
+  const formatted = FMT_DAY.format(new Date(`${date}T12:00:00Z`));
   return `${formatted}، ساعت ${time}`;
 }
 // ساعت تهران یک لحظهٔ ثبت‌شده (ISO)، مثل «۱۰:۲۵».
-function clockTime(iso) { return iso ? new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" }).format(new Date(iso)) : ""; }
+function clockTime(iso) { return iso ? FMT_CLOCK.format(new Date(iso)) : ""; }
 // زمان نوبت برای فهرست‌ها: ساعت نوبت، وگرنه ساعت ثبت حضور؛ هیچ‌وقت «ساعت» خالی.
 function appointmentWhen(a) { const day = dateLabel(a.date, "").replace(/،\s*ساعت\s*$/, ""); return a.time ? `${day}، ساعت ${faDigits(a.time)}` : a.arrivedAt ? `${day}، حضور ${clockTime(a.arrivedAt)}` : `${day}، بدون ساعت`; }
-function timestamp(iso) { return new Intl.DateTimeFormat("fa-IR", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tehran" }).format(new Date(iso)); }
+function timestamp(iso) { return FMT_STAMP.format(new Date(iso)); }
 function message(id, text, error = false) {
   const node = byId(id); node.textContent = text; node.classList.toggle("warning", error);
 }
@@ -171,7 +178,7 @@ function makeExcelWorkbook(sheets){
 }
 const dataToolState=new Map();
 function enhanceActiveLists(){
- const view=document.querySelector('.view.active');if(!view)return;
+ const view=document.querySelector('.view.active');if(!view||view.id==='view-salesdash')return; // داشبورد فهرست جست‌وجوپذیر ندارد
  const normal=value=>normalizeDigits(String(value??'')).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
  const cellValue=cell=>{const copy=cell.cloneNode(true);for(const control of copy.querySelectorAll('input,select,textarea'))control.replaceWith(document.createTextNode(control.type==='checkbox'?(control.checked?'بله':'خیر'):control.tagName==='SELECT'?Array.from(control.selectedOptions).map(o=>o.textContent).join('، '):control.value));for(const n of copy.querySelectorAll('button:not(.row-open),.data-tools,details:not([open])'))n.remove();return copy.textContent.trim();};
  const visible=node=>{for(let p=node;p&&p!==view;p=p.parentElement)if(p.hidden||(p.tagName==='DETAILS'&&!p.open))return false;return true;};

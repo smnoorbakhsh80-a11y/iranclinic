@@ -33,6 +33,14 @@ class Model(unittest.TestCase):
         self.s.update("tester", active=False); self.assertIsNone(self.s.session(token, "c"))
         with self.assertRaises(auth.AuthError): self.s.login("nobody", "x", "c")
 
+    def test_ip_spraying_is_blocked(self):
+        pw = self.s.create("tester2", "آزمون", "tester2", "support")
+        for i in range(auth.MAX_IP_FAILURES):
+            with self.assertRaises(auth.AuthError): self.s.login(f"guess{i}", "wrong-password", "sprayer")
+        with self.assertRaises(auth.AuthError) as e: self.s.login("tester2", pw, "sprayer")
+        self.assertEqual(e.exception.status, 429)
+        self.assertTrue(self.s.login("tester2", pw, "office")[0], "other addresses still log in")
+
     def test_roles_follow_job_descriptions(self):
         p = {r: auth.perms_of(r) for r in auth.ROLES}
         self.assertEqual(p["manager"], ["*"])

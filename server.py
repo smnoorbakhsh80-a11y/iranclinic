@@ -35,6 +35,7 @@ import finance_uploads
 import store as portal_store
 import integrations
 import auth
+import patient_portal
 
 
 FILES = {
@@ -58,6 +59,7 @@ FINANCE_FILES = {
 }
 MANAGER_COOKIE = "icos_manager_session"
 USER_COOKIE = "icos_user_session"
+PATIENT_COOKIE = "icos_patient_session"
 MANAGER_SESSION_SECONDS = 30 * 60
 MANAGER_LOCKOUT_SECONDS = 15 * 60
 MANAGER_MAX_FAILURES = 5
@@ -74,6 +76,9 @@ ASSET_TYPES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/patient": ("patient.html", "text/html; charset=utf-8"),
+    "/patient.js": ("patient.js", "text/javascript; charset=utf-8"),
+    "/patient.css": ("patient.css", "text/css; charset=utf-8"),
     "/fonts/Vazirmatn-Regular.woff2": ("fonts/Vazirmatn-Regular.woff2", "font/woff2"),
     "/fonts/Vazirmatn-SemiBold.woff2": ("fonts/Vazirmatn-SemiBold.woff2", "font/woff2"),
     "/fonts/Vazirmatn-Bold.woff2": ("fonts/Vazirmatn-Bold.woff2", "font/woff2"),
@@ -89,6 +94,7 @@ SCRIPT_FILES = (
     "js/20-demo-core.js",
     "js/21-sales-booking.js",
     "js/22-callcenter.js",
+    "js/22-lead-warmth.js",
     "js/23-referrals-overview.js",
     "js/24-journey-context.js",
     "js/25-appointments.js",
@@ -107,6 +113,7 @@ SCRIPT_FILES = (
     "js/47-club.js",
     "js/48-voip.js",
     "js/49-intake.js",
+    "js/49b-patient-portal.js",
     "js/50-beauty.js",
     "js/51-inbox.js",
     "js/52-reports.js",
@@ -124,6 +131,7 @@ SCRIPT_FILES = (
     "js/65-schedule.js",
     "js/66-ux.js",
     "js/67-overview.js",
+    "js/67b-dashboards.js",
     "js/68-reports-plus.js",
     "js/69-doctor-forms.js",
     "js/70-beauty-repeat.js",
@@ -160,6 +168,71 @@ SCRIPT_FILES = (
     "js/90-polish.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
+# نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
+# با هر تغییر کد، هش و نشانی عوض می‌شود. خود index.html هرگز کش نمی‌شود.
+_ASSET_VERSIONS = {}
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def _asset_version(name):
+    path = ROOT / name
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        return ""
+    cached = _ASSET_VERSIONS.get(name)
+    if cached and cached[0] == mtime:
+        return cached[1]
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    _ASSET_VERSIONS[name] = (mtime, digest)
+    return digest
+
+
+def _versioned_index(body):
+    text = body.decode("utf-8")
+    text = re.sub(r'(src|href)="((?:js/[\w.-]+\.js)|styles\.css|patient\.(?:js|css))"', lambda m: f'{m.group(1)}="{m.group(2)}?v={_asset_version(m.group(2))}"', text)
+    return text.encode("utf-8")
+
+
+UPLOAD_MIMES = {
+    "application/pdf": lambda c: c[:5] == b"%PDF-",
+    "image/jpeg": lambda c: c[:3] == b"\xff\xd8\xff",
+    "image/png": lambda c: c[:8] == b"\x89PNG\r\n\x1a\n",
+    "image/webp": lambda c: c[:4] == b"RIFF" and c[8:12] == b"WEBP",
+    "image/heic": lambda c: c[4:8] == b"ftyp",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": lambda c: c[:4] == b"PK\x03\x04",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": lambda c: c[:4] == b"PK\x03\x04",
+}
+PATIENT_MIMES = ("application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic")
+
+
+def save_upload(payload, by, mimes=tuple(UPLOAD_MIMES)):
+    """فایل بارگذاری‌شده را بعد از بررسی نوع، اندازه و امضای محتوا بیرون از پوشهٔ کد ذخیره می‌کند؛ (شناسه، خطا)."""
+    mime = str(payload.get("mime") or "")
+    if mime not in mimes:
+        return None, "فقط PDF یا عکس." if mimes == PATIENT_MIMES else "فقط PDF، عکس، Word یا Excel."
+    try:
+        content = base64.b64decode(str(payload.get("contentBase64") or ""), validate=True)
+    except (ValueError, base64.binascii.Error):
+        content = b""
+    if not 0 < len(content) <= 10 * 1024 * 1024:
+        return None, "فایل خالی یا بزرگ‌تر از ۱۰ مگابایت است."
+    # محتوای واقعی فایل باید با نوع اعلام‌شده بخواند (فایل اجرایی یا HTML با پسوند عکس پذیرفته نمی‌شود).
+    if not UPLOAD_MIMES[mime](content):
+        return None, "محتوای فایل با نوعش نمی‌خواند."
+    folder = Path(os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal") / "files"
+    folder.mkdir(parents=True, exist_ok=True)
+    os.chmod(folder, 0o700)
+    fid = secrets.token_hex(12)
+    (folder / f"{fid}.bin").write_bytes(content)
+    os.chmod(folder / f"{fid}.bin", 0o600)
+    meta = {"mime": mime, "name": re.sub(r"[\x00-\x1f\x7f/\\]", "_", str(payload.get("fileName") or ""))[:120], "by": by, "size": len(content),
+            "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+    (folder / f"{fid}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    os.chmod(folder / f"{fid}.json", 0o600)
+    return {"id": fid, "mime": mime, "size": len(content), "name": meta["name"]}, None
+
+
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": (
@@ -168,6 +241,9 @@ SECURITY_HEADERS = {
         "base-uri 'none'; frame-ancestors 'none'"
     ),
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
 }
@@ -1293,6 +1369,7 @@ class PortalHandler(BaseHTTPRequestHandler):
     manager_auth = None
     users = None
     store = None
+    patients = None
 
     def _send(self, status, body, content_type, extra_headers=None):
         payload = body if isinstance(body, bytes) else body.encode("utf-8")
@@ -1300,6 +1377,8 @@ class PortalHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         for name, value in SECURITY_HEADERS.items():
+            if name == "Cache-Control" and extra_headers and "Cache-Control" in extra_headers:
+                continue
             if name == "Content-Security-Policy" and _nb_origin():
                 value = value + f"; frame-src {_nb_origin()}"
             self.send_header(name, value)
@@ -1537,6 +1616,9 @@ class PortalHandler(BaseHTTPRequestHandler):
             except DataUnavailable as exc:
                 self._send(503, json.dumps({"error": str(exc)}, ensure_ascii=False), "application/json; charset=utf-8")
             return
+        if path.startswith("/api/patient/"):
+            self._patient_get(path)
+            return
         if path == "/api/files/get":
             u = self._user()
             fid = dict(parse_qsl(urlsplit(self.path).query)).get("id", "")
@@ -1648,7 +1730,12 @@ class PortalHandler(BaseHTTPRequestHandler):
         except OSError:
             self._send(500, "فایل رابط کاربری خوانده نشد.", "text/plain; charset=utf-8")
             return
-        self._send(200, body, content_type)
+        if name in ("index.html", "patient.html"):
+            self._send(200, _versioned_index(body), content_type)
+            return
+        version = dict(parse_qsl(urlsplit(self.path).query)).get("v", "")
+        cache = IMMUTABLE if (version and version == _asset_version(name)) or name.startswith("fonts/") else "no-cache"
+        self._send(200, body, content_type, {"Cache-Control": cache})
 
     def do_POST(self):
         if not self._strict_same_origin():
@@ -1666,6 +1753,8 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/auth/login", "/api/auth/logout", "/api/auth/password",
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
+            "/api/patient/login", "/api/patient/logout", "/api/patient/request", "/api/patient/upload",
+            "/api/patient/sync", "/api/patient/requests/update",
         }
         if path not in allowed_paths:
             self._send(404, "یافت نشد.", "text/plain; charset=utf-8")
@@ -1694,7 +1783,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        maximum_length = 16 * 1024 * 1024 if path.startswith("/api/crm/") or path in ("/api/finance/upload", "/api/store/push", "/api/files/upload") else 2048
+        maximum_length = 16 * 1024 * 1024 if path.startswith("/api/crm/") or path in ("/api/finance/upload", "/api/store/push", "/api/files/upload", "/api/patient/upload", "/api/patient/sync") else 2048
         if not 1 <= length <= maximum_length:
             self._send(
                 413,
@@ -1716,6 +1805,10 @@ class PortalHandler(BaseHTTPRequestHandler):
             self._auth_post(path, payload)
             return
 
+        if path.startswith("/api/patient/"):
+            self._patient_post(path, payload if isinstance(payload, dict) else {})
+            return
+
         if path in ("/api/integrations/sms/send", "/api/integrations/bale/send"):
             key = payload.get("id") if isinstance(payload, dict) else None
             if key and getattr(self, "store", None) and not self.store.mark_sent(f"{path}:{key}"):
@@ -1735,30 +1828,11 @@ class PortalHandler(BaseHTTPRequestHandler):
             if not u or u.get("mustChange"):
                 self._send(401, json.dumps({"error": "وارد شوید."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
-            mime = str(payload.get("mime") or "")
-            docx, xlsx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            if mime not in ("application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", docx, xlsx):
-                self._send(400, json.dumps({"error": "فقط PDF، عکس، Word یا Excel."}, ensure_ascii=False), "application/json; charset=utf-8")
+            saved, error = save_upload(payload, u["username"])
+            if error:
+                self._send(400, json.dumps({"error": error}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
-            try:
-                content = base64.b64decode(str(payload.get("contentBase64") or ""), validate=True)
-            except (ValueError, base64.binascii.Error):
-                content = b""
-            if not 0 < len(content) <= 10 * 1024 * 1024:
-                self._send(400, json.dumps({"error": "فایل خالی یا بزرگ‌تر از ۱۰ مگابایت است."}, ensure_ascii=False), "application/json; charset=utf-8")
-                return
-            # محتوای واقعی فایل باید با نوع اعلام‌شده بخواند (فایل اجرایی یا HTML با پسوند عکس پذیرفته نمی‌شود).
-            magic = {"application/pdf": content[:5] == b"%PDF-", "image/jpeg": content[:3] == b"\xff\xd8\xff", "image/png": content[:8] == b"\x89PNG\r\n\x1a\n",
-                     "image/webp": content[:4] == b"RIFF" and content[8:12] == b"WEBP", "image/heic": content[4:8] == b"ftyp", docx: content[:4] == b"PK\x03\x04", xlsx: content[:4] == b"PK\x03\x04"}
-            if not magic.get(mime):
-                self._send(400, json.dumps({"error": "محتوای فایل با نوعش نمی‌خواند."}, ensure_ascii=False), "application/json; charset=utf-8")
-                return
-            folder = Path(os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal") / "files"
-            folder.mkdir(parents=True, exist_ok=True); os.chmod(folder, 0o700)
-            fid = secrets.token_hex(12)
-            (folder / f"{fid}.bin").write_bytes(content); os.chmod(folder / f"{fid}.bin", 0o600)
-            (folder / f"{fid}.json").write_text(json.dumps({"mime": mime, "name": str(payload.get("fileName") or "")[:120], "by": u["username"], "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}, ensure_ascii=False), encoding="utf-8"); os.chmod(folder / f"{fid}.json", 0o600)
-            self._send(200, json.dumps({"id": fid}, ensure_ascii=False), "application/json; charset=utf-8")
+            self._send(200, json.dumps({"id": saved["id"]}, ensure_ascii=False), "application/json; charset=utf-8")
             return
 
         if path == "/api/store/push":
@@ -1972,6 +2046,79 @@ class PortalHandler(BaseHTTPRequestHandler):
         except auth.AuthError as exc:
             self._send(exc.status, json.dumps({"error": str(exc)}, ensure_ascii=False), js)
 
+    # ── پنل بیماران ─────────────────────────────────────────
+    def _patient_staff(self):
+        """همگام‌سازی فهرست و رسیدگی به درخواست‌ها: مدیر، پذیرش و نوبت‌دهی."""
+        return self._is_manager() or self._can("reception") or self._can("booking")
+
+    def _patient_cookie(self, token, age):
+        secure = "; Secure" if (self.headers.get("X-Forwarded-Proto", "") == "https" or os.environ.get("CLINIC_PUBLIC_HOSTS")) else ""
+        return {"Set-Cookie": f"{PATIENT_COOKIE}={token}; Path=/api/patient/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}"}
+
+    def _patient_get(self, path):
+        js = "application/json; charset=utf-8"
+        portal = self.patients
+        if portal is None:
+            self._send(503, json.dumps({"error": "پنل بیماران فعال نیست."}, ensure_ascii=False), js)
+            return
+        if path == "/api/patient/me":
+            pid = portal.session(self._cookie(PATIENT_COOKIE))
+            if not pid:
+                self._send(401, json.dumps({"error": "وارد شوید."}, ensure_ascii=False), js)
+                return
+            self._send(200, json.dumps(portal.me(pid), ensure_ascii=False), js)
+            return
+        if not self._patient_staff():
+            self._send(403, json.dumps({"error": "دسترسی ندارید."}, ensure_ascii=False), js)
+            return
+        if path == "/api/patient/sync-state":
+            self._send(200, json.dumps(portal.sync_state()), js)
+        elif path == "/api/patient/requests":
+            status = dict(parse_qsl(urlsplit(self.path).query)).get("status", "new")
+            self._send(200, json.dumps(portal.requests(status), ensure_ascii=False), js)
+        else:
+            self._send(404, "یافت نشد.", "text/plain; charset=utf-8")
+
+    def _patient_post(self, path, payload):
+        js = "application/json; charset=utf-8"
+        portal = self.patients
+        if portal is None:
+            self._send(503, json.dumps({"error": "پنل بیماران فعال نیست."}, ensure_ascii=False), js)
+            return
+        try:
+            if path == "/api/patient/login":
+                token = portal.login(payload.get("phone"), payload.get("nid"), self._client())
+                self._send(200, json.dumps({"ok": True}), js, self._patient_cookie(token, patient_portal.MAX_SESSION_SECONDS))
+                return
+            if path == "/api/patient/logout":
+                portal.logout(self._cookie(PATIENT_COOKIE))
+                self._send(200, json.dumps({"ok": True}), js, self._patient_cookie("", 0))
+                return
+            if path in ("/api/patient/request", "/api/patient/upload"):
+                pid = portal.session(self._cookie(PATIENT_COOKIE))
+                if not pid:
+                    raise patient_portal.PortalError("زمان ورود تمام شده؛ دوباره وارد شوید.", 401)
+                if path == "/api/patient/request":
+                    rid = portal.add_request(pid, "booking", payload)
+                else:
+                    portal.check_quota(pid)  # سقف درخواست باز، پیش از نوشتن فایل روی دیسک
+                    saved, error = save_upload(payload, f"patient:{pid}", PATIENT_MIMES)
+                    if error:
+                        raise patient_portal.PortalError(error)
+                    rid = portal.add_request(pid, "doc", {"fileId": saved["id"], "mime": saved["mime"], "size": saved["size"], "fileName": saved["name"], "docType": payload.get("docType")})
+                self._send(200, json.dumps({"id": rid}), js)
+                return
+            if not self._patient_staff():
+                raise patient_portal.PortalError("دسترسی ندارید.", 403)
+            if path == "/api/patient/sync":
+                self._send(200, json.dumps(portal.sync(payload.get("entries") or [], payload.get("remove") or []), ensure_ascii=False), js)
+            elif path == "/api/patient/requests/update":
+                u = self._user()
+                portal.update_request(payload.get("id"), payload.get("status"), (u or {}).get("username", "manager"), payload.get("reply", ""))
+                self._send(200, json.dumps({"ok": True}), js)
+        except patient_portal.PortalError as exc:
+            self._send(exc.status, json.dumps({"error": str(exc)}, ensure_ascii=False), js)
+
     def _integration_get(self, path):
         """VoIP CDR, website uploads and files; manager only; tokens come from environment variables."""
         js = "application/json; charset=utf-8"
@@ -2063,6 +2210,7 @@ def main():
     if not args.demo:
         PortalHandler.users = auth.UserStore()
         PortalHandler.store = portal_store.Store()
+        PortalHandler.patients = patient_portal.PatientPortal()
     if not args.demo and not PortalHandler.users.users:
         manager_password = os.environ.get("ICOS_MANAGER_PASSWORD")
         if not manager_password:

@@ -1,0 +1,92 @@
+"use strict";
+// پنل بیمار: فقط دادهٔ خود بیمار و فقط از /api/patient/*؛ هیچ کد یا دادهٔ کارکنان این‌جا بارگذاری نمی‌شود.
+(() => {
+  const $ = id => document.getElementById(id);
+  const fa = v => String(v).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
+  const en = v => String(v || "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  const dayFmt = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+  const stampFmt = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const dayLabel = iso => dayFmt.format(new Date(`${iso}T12:00:00Z`));
+  const statusNames = { new: "در انتظار پذیرش", done: "انجام شد", rejected: "انجام نشد" };
+  const li = (text, sub, cls) => { const x = document.createElement("li"); if (cls) x.className = cls; const s = document.createElement("span"); s.textContent = text; x.append(s); if (sub) { const m = document.createElement("small"); m.textContent = sub; x.append(m); } return x; };
+  const empty = (ul, text) => { if (!ul.children.length) ul.append(li(text, "", "pp-empty")); };
+  const say = (id, text, bad) => { const m = $(id); m.textContent = text; m.classList.toggle("pp-bad", !!bad); };
+  let idle;
+
+  async function api(path, body) {
+    const r = await fetch(path, body === undefined ? { credentials: "same-origin", cache: "no-store" } : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && path !== "/api/patient/login") { show(null); throw Error("زمان ورود تمام شده؛ دوباره وارد شوید."); }
+    if (!r.ok) throw Error(j.error || "ارتباط برقرار نشد؛ دوباره امتحان کنید.");
+    return j;
+  }
+
+  function show(me) {
+    $("pp-login").hidden = !!me; $("pp-app").hidden = !me; $("pp-logout").hidden = !me;
+    if (!me) { $("pp-nid").value = ""; return; }
+    $("pp-hello").textContent = me.name ? `${me.name} عزیز، خوش آمدید` : "خوش آمدید";
+    const appts = $("pp-appts"); appts.replaceChildren();
+    for (const a of me.appointments || []) appts.append(li(`${dayLabel(a.date)}${a.time ? ` · ساعت ${fa(a.time)}` : ""}`, [a.service, a.department].filter(Boolean).join(" · ")));
+    empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
+    const svc = $("pp-service"); if (!svc.options.length) for (const [k, v] of Object.entries(me.services || {})) svc.append(new Option(v, k));
+    const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
+    const docs = $("pp-docs"); docs.replaceChildren();
+    for (const d of me.docs || []) docs.append(li(`${d.type} · ${d.status}`, d.note ? `علت: ${d.note}` : ""));
+    const club = $("pp-club"); club.replaceChildren();
+    if (me.club) {
+      const g = document.createElement("dl"); g.className = "pp-club";
+      for (const [k, v] of [["امتیاز", Number(me.club.points || 0).toLocaleString("fa-IR")], ["سطح", me.club.tier || "هنوز سطحی ندارید"], ["کد معرف", me.club.code]]) { const w = document.createElement("div"), dt2 = document.createElement("dt"), dd = document.createElement("dd"); dt2.textContent = k; dd.textContent = v; w.append(dt2, dd); g.append(w); }
+      club.append(g);
+      const p = document.createElement("p"); p.className = "pp-muted pp-small"; p.textContent = "با معرفی دوستانتان با همین کد، امتیاز می‌گیرید."; club.append(p);
+    } else { const p = document.createElement("p"); p.className = "pp-muted"; p.textContent = "هنوز عضو باشگاه نیستید؛ پس از اولین خدمت عضو می‌شوید."; club.append(p); }
+    const reqs = $("pp-reqs"); reqs.replaceChildren();
+    for (const r of me.requests || []) {
+      const what = r.kind === "booking" ? `نوبت ${me.services?.[r.service] || ""}` : `مدرک ${me.docTypes?.[r.docType] || ""}`;
+      reqs.append(li(`${what} · ${statusNames[r.status] || ""}`, [stampFmt.format(new Date(r.created * 1000)), r.reply].filter(Boolean).join(" · ")));
+    }
+    empty(reqs, "درخواستی ثبت نکرده‌اید.");
+    clearTimeout(idle); idle = setTimeout(logout, 25 * 60 * 1000); // پیش از پایان نشست سرور، خودکار خارج می‌شود
+  }
+
+  const refresh = () => api("/api/patient/me").then(show).catch(() => show(null));
+  async function logout() { clearTimeout(idle); try { await api("/api/patient/logout", {}); } catch { /* نشست از قبل بسته است */ } show(null); }
+
+  // روزهای پیشنهادی: ۲۱ روز آینده به‌جز جمعه، به تقویم شمسی.
+  const tehranToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(new Date());
+  const days = $("pp-day"); days.append(new Option("نزدیک‌ترین روز خالی", ""));
+  for (let i = 1, t = new Date(`${tehranToday}T12:00:00Z`); i <= 21; i++) { t.setUTCDate(t.getUTCDate() + 1); if (t.getUTCDay() === 5) continue; const iso = t.toISOString().slice(0, 10); days.append(new Option(dayLabel(iso), iso)); }
+
+  $("pp-login-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const phone = en($("pp-phone").value).replace(/\D/g, ""), nid = en($("pp-nid").value).replace(/\D/g, "");
+    if (!/^(0?9\d{9}|989\d{9})$/.test(phone)) return say("pp-login-msg", "شماره موبایل را کامل بنویسید.", true);
+    if (nid.length !== 10) return say("pp-login-msg", "کد ملی ۱۰ رقم است.", true);
+    const btn = e.submitter; btn.disabled = true; say("pp-login-msg", "");
+    try { await api("/api/patient/login", { phone, nid }); await refresh(); }
+    catch (err) { say("pp-login-msg", err.message, true); }
+    finally { btn.disabled = false; }
+  });
+
+  $("pp-book").addEventListener("submit", async e => {
+    e.preventDefault(); const btn = e.submitter; btn.disabled = true;
+    try { await api("/api/patient/request", { service: $("pp-service").value, day: $("pp-day").value, part: $("pp-part").value, note: $("pp-note").value }); $("pp-note").value = ""; say("pp-book-msg", "درخواست ثبت شد. پذیرش با شما تماس می‌گیرد."); await refresh(); }
+    catch (err) { say("pp-book-msg", err.message, true); }
+    finally { btn.disabled = false; }
+  });
+
+  $("pp-upload").addEventListener("submit", async e => {
+    e.preventDefault(); const file = $("pp-file").files[0], btn = e.submitter;
+    if (!file) return say("pp-upload-msg", "فایل را انتخاب کنید.", true);
+    if (file.size > 10 * 1024 * 1024) return say("pp-upload-msg", "حجم فایل بیشتر از ۱۰ مگابایت است.", true);
+    btn.disabled = true; say("pp-upload-msg", "در حال ارسال…");
+    try {
+      const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => bad(Error("فایل خوانده نشد.")); r.readAsDataURL(file); });
+      await api("/api/patient/upload", { docType: $("pp-doctype").value, mime: file.type, fileName: file.name, contentBase64: b64 });
+      $("pp-file").value = ""; say("pp-upload-msg", "مدرک رسید و در صف بررسی است."); await refresh();
+    } catch (err) { say("pp-upload-msg", err.message, true); }
+    finally { btn.disabled = false; }
+  });
+
+  $("pp-logout").addEventListener("click", logout);
+  refresh();
+})();

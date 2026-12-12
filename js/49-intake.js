@@ -39,6 +39,14 @@ function createIntake(d, today) {
   const caseOf = personId => { const cs = st.cases.filter(c => c.personId === personId); return cs.find(c => c.service === "surgery") || cs.at(-1) || null; };
   function receive(row) {
     if (row.id && I.docs.some(x => x.remoteId === row.id)) return null;
+    if (row.portalPerson) {
+      // از پنل بیمار: بیمار با موبایل + کد ملی وارد شده؛ شخص معلوم است و فایل روی همین سرور است.
+      const p = d.people.find(x => x.id === row.portalPerson) || fail("بیمار پنل پیدا نشد."), t = docTypes.find(x => x.id === row.docType) || docTypes.at(-1);
+      if (!/^[0-9a-f]{24}$/.test(String(row.fileId || ""))) fail("شناسهٔ فایل معتبر نیست.");
+      if (!mimes.includes(row.mime)) fail("فقط PDF یا عکس پذیرفته می‌شود."); const size = Number(row.size); if (!(size > 0 && size <= MAX)) fail("حجم فایل باید کمتر از ۱۰ مگابایت باشد.");
+      const c = caseOf(p.id), doc = { id: `doc-${globalThis.clinicId ? globalThis.clinicId(() => ++I.seq) : ++I.seq}`, remoteId: String(row.id || ""), fileId: row.fileId, source: "portal", caseId: c?.id || null, personId: p.id, docType: t.id, fileName: String(row.fileName || "فایل").replace(/[^\p{L}\p{N}._ -]/gu, "").slice(0, 120), mime: row.mime, size, receivedAt: String(row.receivedAt || d.now()), status: c ? "pending" : "unmatched" };
+      I.docs.push(doc); if (c) c.history.push({ at: d.now(), text: `مدرک «${t.name}» از پنل بیمار رسید؛ منتظر بررسی` }); return doc;
+    }
     if (!row.token) {
       const t = docTypes.find(x => x.id === row.docType) || fail("نوع مدرک معتبر نیست.");
       if (!mimes.includes(row.mime)) fail("فقط PDF یا عکس پذیرفته می‌شود."); const size = Number(row.size); if (!(size > 0 && size <= MAX)) fail("حجم فایل باید کمتر از ۱۰ مگابایت باشد.");
@@ -87,7 +95,7 @@ function sendUploadLink(caseId) {
 }
 function renderIntake() {
   const root = byId("intake-root"); if (!root) return; root.replaceChildren();
-  clubTabs(root, { queue: "مدارک سایت", links: "لینک بیماران", setup: "اتصال سایت" }, intakeState.tab, k => { intakeState.tab = k; renderIntake(); });
+  clubTabs(root, { queue: "مدارک سایت", portal: "درخواست‌های پنل بیمار", links: "لینک بیماران", setup: "اتصال سایت" }, intakeState.tab, k => { intakeState.tab = k; renderIntake(); });
   if (intakeState.tab === "queue") {
     if (!intakeState.status) intakeState.status = intake.data.docs.some(x => x.status === "unmatched") ? "unmatched" : "pending";
     const bar = el("div", undefined, "panel list-filters"); bar.append(selectFilter("وضعیت", [["unmatched", "بدون پرونده (وصل دستی)"], ["pending", "منتظر بررسی"], ["approved", "تأییدشده"], ["rejected", "ردشده"], ["all", "همه"]], intakeState.status, v => { intakeState.status = v; renderIntake(); }), action("دریافت مدارک تازه از سایت", pullSite)); root.append(bar);
@@ -97,7 +105,8 @@ function renderIntake() {
       const tr = el("tr"), t = intake.docTypes.find(x => x.id === doc.docType);
       for (const c of [doc.personId ? person(doc.personId) : "بدون پرونده", `${t.name}${t.check !== null ? " · تیک چک‌لیست" : ""}`, `${doc.fileName} (${faDigits(Math.ceil(doc.size / 1024))} ک.ب)`, jalaliText(String(doc.receivedAt).slice(0, 10)), `${intake.statusNames[doc.status]}${doc.note ? ` · ${doc.note}` : ""}`]) tr.append(el("td", c));
       const td = el("td"); tr.append(td); body.append(tr);
-      if (doc.remoteId) td.append(action("دیدن فایل", () => window.open(`/api/integrations/site/file?id=${encodeURIComponent(doc.remoteId)}`, "_blank", "noopener"), "text-button"));
+      if (doc.fileId) td.append(action("دیدن فایل", () => window.open(`/api/files/get?id=${encodeURIComponent(doc.fileId)}`, "_blank", "noopener"), "text-button"));
+      else if (doc.remoteId) td.append(action("دیدن فایل", () => window.open(`/api/integrations/site/file?id=${encodeURIComponent(doc.remoteId)}`, "_blank", "noopener"), "text-button"));
       if (doc.status === "unmatched") {
         // پیدا کردن بیمار با نام یا موبایل و وصل کردن مدرک به پرونده‌اش
         const q = textInput(doc.claimed?.phone || "", 40), pick = el("select"); q.placeholder = "نام یا موبایل بیمار"; q.setAttribute("aria-label", "جست‌وجوی بیمار"); options(pick, [{ id: "", name: "اول جست‌وجو کنید" }]);
@@ -114,6 +123,7 @@ function renderIntake() {
     }
     if (!docs.length) emptyRow(body, "مدرکی با این وضعیت نیست. بعد از بارگذاری بیمار در سایت، اینجا می‌نشیند.", 6);
   }
+  if (intakeState.tab === "portal" && typeof renderPatientRequests === "function") renderPatientRequests(root);
   if (intakeState.tab === "links") {
     const cases = demo.state.cases.filter(c => c.service === "surgery");
     finTable(root, ["بیمار", "لینک فعال", "مدارک", ""], cases.map(c => { const l = intake.data.links.find(x => x.caseId === c.id && x.active), ds = intake.docsFor(c.id); return [person(c.personId), l ? `تا ${jalaliText(l.expires)}` : "—", ds.length ? ds.map(x => `${intake.docTypes.find(t => t.id === x.docType).name}: ${intake.statusNames[x.status]}`).join("، ") : "—", action(l ? "لینک تازه و پیامک" : "ساخت لینک و پیامک", () => guarded("intake-status", () => { const r = sendUploadLink(c.id); renderIntake(); message("intake-status", `لینک ساخته شد${r.s ? (r.s.status === "blocked" ? ` (پیامک متوقف: ${r.s.reason})` : " و پیامک در صف رفت") : ""}.`); }), "text-button")]; }), "پروندهٔ جراحی نیست.");

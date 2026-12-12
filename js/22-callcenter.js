@@ -98,7 +98,22 @@ const ccQueueHints = {
   docs: "لیدهای دریافت‌شده در بازه با نتیجهٔ «تکمیل مدارک»", booked: "نوبت مطب در بازه",
   noshow: "نوبتِ بدون حضور یا پذیرش در بازه؛ هر نفر تا یک هفته پس از تاریخ نوبت", waiting: "برنامهٔ عمل در بازه، به ترتیب تاریخ عمل", operated: "عمل‌های تأییدشده در بازه",
 };
-const tehranDay = iso => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+const TEHRAN_DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" });
+const tehranDay = iso => TEHRAN_DAY_FMT.format(new Date(iso));
+// نمایهٔ ساختاری برای وضعیت لید (نوبت، پرونده، عمل، پیگیری)؛ وضعیت‌ها هنگام خواندن روی فهرست کوچک هر لید سنجیده می‌شوند.
+let ccIdx = { key: "", v: null };
+function ccIndex() {
+  const st = demo.state, key = `${st.appointments.length}:${st.cases.length}:${st.surgeries.length}:${st.salesFollowups.length}`;
+  if (ccIdx.key === key) return ccIdx.v;
+  const push = (m, k, x) => { const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); };
+  const apLead = new Map(), apPerson = new Map(), caseBy = new Map(), surg = new Map(), fus = new Map(), pos = new Map();
+  st.appointments.forEach((a, i) => pos.set(a, i));
+  for (const a of st.appointments) { if (a.leadId) push(apLead, a.leadId, a); push(apPerson, `${a.personId}|${a.service}`, a); }
+  for (const c of st.cases) { const k = `${c.personId}|${c.service}`; if (!caseBy.has(k)) caseBy.set(k, c); }
+  for (const s of st.surgeries) push(surg, s.caseId, s);
+  for (const f of st.salesFollowups) push(fus, f.leadId, f);
+  return (ccIdx = { key, v: { apLead, apPerson, caseBy, surg, fus, pos } }).v;
+}
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / 86400000);
 // A result counts as recorded whether it came from this page (sheetResult) or from a consult saved elsewhere.
 function ccResult(l) {
@@ -108,10 +123,11 @@ function ccResult(l) {
 }
 function ccState(l) {
   const result = ccResult(l);
-  const open = demo.state.salesFollowups.filter(f => f.leadId === l.id && f.status === "open").sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0];
-  const a = demo.state.appointments.filter(a => a.leadId === l.id || (a.personId === l.personId && a.service === l.service)).sort((x, y) => x.date.localeCompare(y.date)).at(-1);
-  const c = demo.state.cases.find(c => c.personId === l.personId && c.service === l.service);
-  const surgeries = c ? demo.state.surgeries.filter(s => s.caseId === c.id) : [];
+  const ix = ccIndex();
+  const open = (ix.fus.get(l.id) || []).filter(f => f.status === "open").sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0];
+  const a = [...new Set([...(ix.apLead.get(l.id) || []), ...(ix.apPerson.get(`${l.personId}|${l.service}`) || [])])].sort((x, y) => x.date.localeCompare(y.date) || ix.pos.get(x) - ix.pos.get(y)).at(-1);
+  const c = ix.caseBy.get(`${l.personId}|${l.service}`);
+  const surgeries = c ? ix.surg.get(c.id) || [] : [];
   const done = surgeries.find(s => s.status === "completed"), planned = surgeries.find(s => s.status === "planned");
   const missed = a && (a.status === "no_show" || (a.status === "booked" && a.date < todayISO)) && dayDiff(todayISO, a.date) <= 7;
   const received = l.receivedDate || tehranDay(l.history[0].at);
@@ -277,29 +293,38 @@ function renderOperatorSheets() {
     const allSources = [...new Set([...known, ...demo.sources, ...leads.map(l => l.source)])];
     options(source, [{ id: "all", name: "همهٔ منابع" }, ...allSources.map(name => ({ id: name, name }))], state.source); sourceLabel.append(source);
     source.addEventListener("change", () => { state.source = source.value; renderOperatorSheets(); });
-    bar.append(queueLabel, sourceLabel);
+    // گرمی لید: فیلتر «داغ / گرم / سرد» و ترتیب (پیش‌فرض: داغ‌ها بالا، بعد موعد).
+    const warmLabel = el("label", "گرمی"), warm = el("select");
+    const warmOf = new Map(rows.map(r => [r.l.id, leadWarmth(r.l, r.s).level]));
+    options(warm, [{ id: "all", name: "همه" }, ...["hot", "warm", "cold"].map(k => ({ id: k, name: `${LW_LABEL[k]} (${[...warmOf.values()].filter(x => x === k).length.toLocaleString("fa-IR")})` }))], state.warm || "all"); warmLabel.append(warm);
+    warm.addEventListener("change", () => { state.warm = warm.value; renderOperatorSheets(); });
+    bar.append(queueLabel, sourceLabel, warmLabel);
     // نمای ستونی (کانبان): هر لید فقط در ستون مرحلهٔ فعلی‌اش؛ ستون‌ها به ترتیب مسیر کار. انتخاب در همین مرورگر می‌ماند.
     let layout = "table"; try { layout = localStorage.getItem("cc-layout") || "table"; } catch {}
     const lay = el("div", undefined, "booking-period cc-layout"); for (const [k, t] of [["table", "فهرست"], ["board", "ستونی"]]) { const b = action(t, () => { try { localStorage.setItem("cc-layout", k); } catch {} renderOperatorSheets(); }, `sched-weekday${layout === k ? " active" : ""}`); b.setAttribute("aria-pressed", String(layout === k)); lay.append(b); }
     bar.append(lay); queueLabel.hidden = layout === "board";
     if (layout === "board") { root.append(bar, ccBoard(rows.filter(r => state.source === "all" || r.l.source === state.source), queues, state, l => { state.open = l.id; renderOperatorSheets(); window.scrollTo({ top: 0 }); })); continue; }
     root.append(bar, el("p", ccQueueHints[state.queue], "data-message"));
-    let shown = rows.filter(r => ccMatches(r.s, state.queue, state) && (state.source === "all" || r.l.source === state.source));
+    let shown = rows.filter(r => ccMatches(r.s, state.queue, state) && (state.source === "all" || r.l.source === state.source) && (!state.warm || state.warm === "all" || warmOf.get(r.l.id) === state.warm));
     const lastAct = l => String(l.history?.at(-1)?.at || l.receivedDate || "");
-    shown.sort((x, y) => state.queue === "waiting" ? x.s.planned.date.localeCompare(y.s.planned.date) : state.queue === "all" ? lastAct(y.l).localeCompare(lastAct(x.l)) : (x.s.open?.dueAt || x.s.received || "").localeCompare(y.s.open?.dueAt || y.s.received || "")); // «همه»: آخرین فعالیت بالا
+    const warmRank = { hot: 0, warm: 1, cold: 2, done: 3 };
+    shown.sort((x, y) => (state.queue === "waiting" || state.queue === "operated" ? 0 : warmRank[warmOf.get(x.l.id)] - warmRank[warmOf.get(y.l.id)]) || (state.queue === "waiting" ? x.s.planned.date.localeCompare(y.s.planned.date) : state.queue === "all" ? lastAct(y.l).localeCompare(lastAct(x.l)) : (x.s.open?.dueAt || x.s.received || "").localeCompare(y.s.open?.dueAt || y.s.received || ""))); // «همه»: آخرین فعالیت بالا
     const wrap = el("div", undefined, "panel list-table"), table = el("table", undefined, "bt-table"), head = el("tr"), body = el("tbody");
-    for (const h of ["نام", "خدمت", "منبع", "وضعیت", "تاریخ مرتبط", "نتیجهٔ تماس"]) { const th = el("th", h); th.scope = "col"; head.append(th); }
+    for (const h of ["نام", "گرمی", "خدمت", "منبع", "وضعیت", "تاریخ مرتبط", "نتیجهٔ تماس"]) { const th = el("th", h); th.scope = "col"; head.append(th); }
     const thead = el("thead"); thead.append(head); table.append(thead, body); wrap.append(table);
-    for (const { l, s } of shown) {
+    const drawLead = ({ l, s }) => {
       const tr = el("tr"); tr.dataset.leadId = l.id; tr.dataset.personId = l.personId;
       const name = el("td"), open = action(person(l.personId), () => { state.open = l.id; renderOperatorSheets(); window.scrollTo({ top: 0 }); }, "row-open");
       name.append(open);
       const status = el("td"); status.append(ccStatusTag(s));
-      tr.append(name, el("td", demo.services[l.service]), el("td", l.source), status, el("td", ccWhen(s, state.queue) || "—"), el("td", s.result ? `${s.result}${l.history?.at(-1)?.at ? ` · ${timestamp(l.history.at(-1).at)}` : ""}` : "—", "cc-result-cell"));
+      const heat = el("td"); heat.append(leadWarmthTag(leadWarmth(l, s)));
+      tr.append(name, heat, el("td", demo.services[l.service]), el("td", l.source), status, el("td", ccWhen(s, state.queue) || "—"), el("td", s.result ? `${s.result}${l.history?.at(-1)?.at ? ` · ${timestamp(l.history.at(-1).at)}` : ""}` : "—", "cc-result-cell"));
       tr.addEventListener("click", event => { if (event.target === tr || event.target.tagName === "TD") open.click(); });
       body.append(tr);
-    }
-    if (!shown.length) { const tr = el("tr"), td = el("td", leads.length ? "در این صف و تاریخ موردی نیست." : "لیدی برای این کارشناس نیست؛ از فهرست لیدها بردارید یا لید جدید ثبت کنید.", "bt-empty"); td.colSpan = 6; tr.append(td); body.append(tr); }
+    };
+    shown.slice(0, TABLE_PAGE).forEach(drawLead);
+    if (shown.length > TABLE_PAGE) moreButton(wrap, shown.length, TABLE_PAGE, (from, to) => shown.slice(from, to).forEach(drawLead));
+    if (!shown.length) { const tr = el("tr"), td = el("td", leads.length ? "در این صف و تاریخ موردی نیست." : "لیدی برای این کارشناس نیست؛ از فهرست لیدها بردارید یا لید جدید ثبت کنید.", "bt-empty"); td.colSpan = 7; tr.append(td); body.append(tr); }
     root.append(wrap);
     root.classList.toggle("show-automatic", showAuto);
   }

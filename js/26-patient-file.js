@@ -9,17 +9,29 @@ const emrTabRows = [
 const emrInactive = new Set(["documents", "pen", "printform", "printfile", "laser", "groupforms"]);
 // به ردیف‌های جدول، شناسهٔ پرونده می‌دهد (به ترتیب ردیف‌ها) تا کلیک روی ردیف کارت جزئیات بیمار را باز کند.
 function tagCaseRows(caseIds, wrap) { const rows = wrap.querySelectorAll("tbody tr"); caseIds.forEach((id, i) => { if (rows[i] && id && !rows[i].querySelector(".bt-empty")) rows[i].dataset.caseId = id; }); return wrap; }
+const TABLE_PAGE = 300;
+// دکمهٔ «نمایش بیشتر» زیر جدول؛ جست‌وجوی صفحه (data-query) همهٔ ردیف‌ها را باز می‌کند.
+function moreButton(wrap, total, shown, drawRange) {
+  const b = action("", () => { const next = Math.min(total, shown + TABLE_PAGE); drawRange(shown, next); shown = next; if (shown >= total) b.remove(); else label(); }, "text-button table-more");
+  const label = () => { b.textContent = `نمایش ردیف‌های بیشتر (${faDigits(shown)} از ${faDigits(total)})`; };
+  b.showAll = () => { drawRange(shown, total); shown = total; b.remove(); };
+  label(); wrap.append(b);
+}
+document.addEventListener("input", e => { if (!e.target.closest?.(".data-tools")) return; for (const b of (e.target.closest(".view") || document).querySelectorAll(".table-more")) b.showAll?.(); }, true);
 function dataTable(headers, rows, emptyText) {
   const wrap = el("div", undefined, "bt-table-scroll"), table = el("table", undefined, "bt-table"), head = el("tr"), thead = el("thead"), body = el("tbody");
   for (const h of headers) { const th = el("th", h); th.scope = "col"; head.append(th); }
   thead.append(head); table.append(thead);
   if (!rows.length) { const tr = el("tr"), td = el("td", emptyText, "bt-empty"); td.colSpan = headers.length; tr.append(td); body.append(tr); }
-  for (const row of rows) {
+  // فهرست‌های بلند: ۳۰۰ ردیف اول ساخته می‌شود، بقیه با «نمایش بیشتر» یا با شروع جست‌وجو.
+  const draw = list => { for (const row of list) {
     const tr = el("tr");
     for (const cell of row) { const td = el("td"); if (cell instanceof Node) td.append(cell); else td.textContent = cell === "" || cell == null ? "—" : String(cell); tr.append(td); }
     body.append(tr);
-  }
-  table.append(body); wrap.append(table); return wrap;
+  } };
+  draw(rows.slice(0, TABLE_PAGE)); table.append(body); wrap.append(table);
+  if (rows.length > TABLE_PAGE) moreButton(wrap, rows.length, TABLE_PAGE, (from, to) => draw(rows.slice(from, to)));
+  return wrap;
 }
 function labelled(label, control, wide) {
   const node = el("label", undefined, `bt-field${wide ? " bt-wide bt-area" : ""}`);

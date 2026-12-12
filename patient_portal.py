@@ -1,0 +1,253 @@
+"""پنل بیماران: ورود با شمارهٔ موبایل + کد ملی ثبت‌شده در سیستم، دیدن نوبت‌ها و باشگاه، درخواست نوبت و بارگذاری مدرک.
+
+اصول امنیتی:
+- موبایل و کد ملی فقط به‌صورت HMAC با کلید مخفی همین سرور ذخیره می‌شوند (متن خام در دیتابیس نیست).
+- دادهٔ هر بیمار یک «نمای حداقلی» است که پنل کارکنان می‌سازد (نام کوچک، نوبت‌های آینده، باشگاه، وضعیت مدارک)؛ پرونده پزشکی نیست.
+- ورود ناموفق: قفل ۱۵ دقیقه‌ای برای هر شماره بعد از ۵ خطا و برای هر نشانی IP بعد از ۲۰ خطا.
+- نشست جدا از کارکنان (کوکی دیگر)؛ ۳۰ دقیقه بی‌کاری، حداکثر ۴ ساعت؛ فقط هش توکن ذخیره می‌شود.
+"""
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+MAX_FAILURES_PHONE = 5
+MAX_FAILURES_IP = 20
+LOCK_SECONDS = 15 * 60
+IDLE_SECONDS = 30 * 60
+MAX_SESSION_SECONDS = 4 * 3600
+MAX_VIEW_BYTES = 8 * 1024
+MAX_OPEN_REQUESTS = 10
+REQUEST_KINDS = {"booking", "doc"}
+SERVICES = {"surgery": "جراحی چاقی", "therapy": "جراحی درمانی (فتق، کیسه صفرا)", "ampoule": "آمپول لاغری", "nutrition": "تغذیه", "beauty": "زیبایی", "postop": "ویزیت بعد از عمل"}
+DOC_TYPES = {"endoscopy": "اندوسکوپی", "sono": "سونوگرافی", "blood": "آزمایش خون", "echo": "اکو / قلب", "body": "بادی‌آنالیز", "selfie": "سلفی", "endo-ok": "تأییدیهٔ اندو", "other": "سایر مدارک"}
+PHONE = re.compile(r"^09\d{9}$")
+NID = re.compile(r"^\d{10}$")
+_FA = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+class PortalError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+def norm_phone(value):
+    p = re.sub(r"[\s()\-]", "", str(value or "").translate(_FA))
+    if p.startswith("+98"):
+        p = "0" + p[3:]
+    elif p.startswith("0098"):
+        p = "0" + p[4:]
+    elif p.startswith("9") and len(p) == 10:
+        p = "0" + p
+    return p
+
+
+def norm_nid(value):
+    return re.sub(r"\D", "", str(value or "").translate(_FA))
+
+
+def valid_nid(nid):
+    """الگوریتم رقم کنترل کد ملی؛ کد ساختگی یا اشتباه تایپی پیش از جست‌وجو رد می‌شود."""
+    if not NID.match(nid) or len(set(nid)) == 1:
+        return False
+    s = sum(int(nid[i]) * (10 - i) for i in range(9)) % 11
+    return int(nid[9]) == (s if s < 2 else 11 - s)
+
+
+class PatientPortal:
+    def __init__(self, folder=None):
+        self.folder = Path(folder or os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal")
+        self.folder.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.folder, 0o700)
+        key_path = self.folder / "patient_portal.key"
+        if not key_path.exists():
+            key_path.write_bytes(secrets.token_bytes(32))
+            os.chmod(key_path, 0o600)
+        self._key = key_path.read_bytes()
+        self.path = self.folder / "patient_portal.sqlite3"
+        self._lock = threading.Lock()
+        self.db = sqlite3.connect(self.path, check_same_thread=False)
+        os.chmod(self.path, 0o600)
+        self.db.executescript(
+            """
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS directory (person_id TEXT PRIMARY KEY, phone_h TEXT NOT NULL, nid_h TEXT NOT NULL, view TEXT NOT NULL, digest TEXT NOT NULL, updated REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS directory_phone ON directory(phone_h);
+            CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, failures INTEGER NOT NULL, locked_until REAL NOT NULL, first REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS sessions (token_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, start REAL NOT NULL, seen REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, person_id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, status TEXT NOT NULL, created REAL NOT NULL, handled_by TEXT, handled_at REAL, note TEXT);
+            CREATE INDEX IF NOT EXISTS requests_status ON requests(status, created);
+            """
+        )
+
+    def _h(self, kind, value):
+        return hmac.new(self._key, f"{kind}:{value}".encode(), hashlib.sha256).hexdigest()
+
+    # ── همگام‌سازی از پنل کارکنان ─────────────────────────────
+    def sync_state(self):
+        with self._lock:
+            return {pid: digest for pid, digest in self.db.execute("SELECT person_id, digest FROM directory")}
+
+    def sync(self, entries, remove=()):
+        if not isinstance(entries, list) or len(entries) > 20000:
+            raise PortalError("فهرست بیماران معتبر نیست.")
+        rows, skipped = [], 0
+        for e in entries:
+            if not isinstance(e, dict):
+                skipped += 1
+                continue
+            pid, phone, nid, view = str(e.get("id") or "")[:64], norm_phone(e.get("phone")), norm_nid(e.get("nid")), e.get("view")
+            if not pid or not PHONE.match(phone) or not valid_nid(nid) or not isinstance(view, dict):
+                skipped += 1
+                continue
+            text = json.dumps(view, ensure_ascii=False, sort_keys=True)
+            if len(text.encode()) > MAX_VIEW_BYTES:
+                skipped += 1
+                continue
+            digest = str(e.get("digest") or hashlib.sha256(text.encode()).hexdigest())[:64]
+            rows.append((pid, self._h("phone", phone), self._h("nid", nid), text, digest, time.time()))
+        with self._lock, self.db:
+            self.db.executemany("INSERT OR REPLACE INTO directory VALUES (?,?,?,?,?,?)", rows)
+            for pid in list(remove or [])[:20000]:
+                self.db.execute("DELETE FROM directory WHERE person_id=?", (str(pid)[:64],))
+        return {"saved": len(rows), "skipped": skipped}
+
+    # ── ورود و نشست بیمار ──────────────────────────────────────
+    def _locked(self, key, now):
+        row = self.db.execute("SELECT failures, locked_until FROM attempts WHERE k=?", (key,)).fetchone()
+        return row and row[1] > now
+
+    def _fail(self, key, limit, now):
+        row = self.db.execute("SELECT failures, locked_until, first FROM attempts WHERE k=?", (key,)).fetchone()
+        failures, first = (row[0], row[2]) if row and now - row[2] < LOCK_SECONDS else (0, now)
+        failures += 1
+        locked = now + LOCK_SECONDS if failures >= limit else 0
+        self.db.execute("INSERT OR REPLACE INTO attempts VALUES (?,?,?,?)", (key, 0 if locked else failures, locked, first))
+
+    def login(self, phone, nid, client):
+        phone, nid, now = norm_phone(phone), norm_nid(nid), time.time()
+        ip_key, phone_key = self._h("ip", client or "-"), self._h("try", phone)
+        token = secrets.token_urlsafe(32)
+        with self._lock, self.db:
+            if self._locked(ip_key, now) or self._locked(phone_key, now):
+                raise PortalError("به‌خاطر ورودهای اشتباه، ورود ۱۵ دقیقه بسته است.", 429)
+            match = None
+            if PHONE.match(phone) and valid_nid(nid):
+                nid_h = self._h("nid", nid)
+                for pid, stored in self.db.execute("SELECT person_id, nid_h FROM directory WHERE phone_h=?", (self._h("phone", phone),)):
+                    if hmac.compare_digest(stored, nid_h):
+                        match = pid
+            if not match:
+                # خطا ثبت و ذخیره می‌شود؛ پیام بیرون از تراکنش داده می‌شود تا قفل برگشت نخورد.
+                self._fail(phone_key, MAX_FAILURES_PHONE, now)
+                self._fail(ip_key, MAX_FAILURES_IP, now)
+            else:
+                self.db.execute("DELETE FROM attempts WHERE k=?", (phone_key,))
+                self.db.execute("DELETE FROM sessions WHERE seen < ? OR start < ?", (now - IDLE_SECONDS, now - MAX_SESSION_SECONDS))
+                self.db.execute("INSERT INTO sessions VALUES (?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), match, now, now))
+        if not match:
+            # پیام یکسان: معلوم نمی‌شود شماره ثبت شده یا کد ملی اشتباه است.
+            raise PortalError("شماره موبایل یا کد ملی با پرونده‌ای در کلینیک نمی‌خواند.", 401)
+        return token
+
+    def session(self, token):
+        if not token or len(token) > 100:
+            return None
+        th, now = hashlib.sha256(token.encode()).hexdigest(), time.time()
+        with self._lock, self.db:
+            row = self.db.execute("SELECT person_id, start, seen FROM sessions WHERE token_h=?", (th,)).fetchone()
+            if not row:
+                return None
+            if now - row[2] > IDLE_SECONDS or now - row[1] > MAX_SESSION_SECONDS:
+                self.db.execute("DELETE FROM sessions WHERE token_h=?", (th,))
+                return None
+            if self.db.execute("SELECT 1 FROM directory WHERE person_id=?", (row[0],)).fetchone() is None:
+                self.db.execute("DELETE FROM sessions WHERE token_h=?", (th,))
+                return None
+            self.db.execute("UPDATE sessions SET seen=? WHERE token_h=?", (now, th))
+            return row[0]
+
+    def logout(self, token):
+        if token:
+            with self._lock, self.db:
+                self.db.execute("DELETE FROM sessions WHERE token_h=?", (hashlib.sha256(token.encode()).hexdigest(),))
+
+    def me(self, person_id):
+        with self._lock:
+            row = self.db.execute("SELECT view FROM directory WHERE person_id=?", (person_id,)).fetchone()
+            reqs = self.db.execute("SELECT id, kind, data, status, created, note FROM requests WHERE person_id=? ORDER BY created DESC LIMIT 20", (person_id,)).fetchall()
+        view = json.loads(row[0]) if row else {}
+        view["requests"] = [{"id": r[0], "kind": r[1], **_public_request(json.loads(r[2])), "status": r[3], "created": r[4], "reply": r[5] or ""} for r in reqs]
+        view["services"] = SERVICES
+        view["docTypes"] = DOC_TYPES
+        return view
+
+    # ── درخواست بیمار (نوبت یا مدرک) ──────────────────────────
+    def add_request(self, person_id, kind, data):
+        if kind not in REQUEST_KINDS:
+            raise PortalError("نوع درخواست معتبر نیست.")
+        clean = {}
+        if kind == "booking":
+            service = str(data.get("service") or "")
+            if service not in SERVICES:
+                raise PortalError("خدمت را انتخاب کنید.")
+            day = str(data.get("day") or "")
+            if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+                raise PortalError("روز پیشنهادی معتبر نیست.")
+            part = str(data.get("part") or "")
+            if part not in ("", "صبح", "عصر"):
+                raise PortalError("زمان پیشنهادی معتبر نیست.")
+            clean = {"service": service, "day": day, "part": part, "note": _text(data.get("note"), 300)}
+        else:
+            clean = {k: data[k] for k in ("fileId", "mime", "size") if k in data}
+            clean["docType"] = data.get("docType") if data.get("docType") in DOC_TYPES else "other"
+            clean["fileName"] = _text(data.get("fileName"), 120)
+        with self._lock, self.db:
+            self._quota(person_id)
+            rid = secrets.token_hex(8)
+            self.db.execute("INSERT INTO requests (id, person_id, kind, data, status, created) VALUES (?,?,?,?,?,?)", (rid, person_id, kind, json.dumps(clean, ensure_ascii=False), "new", time.time()))
+        return rid
+
+    def _quota(self, person_id):
+        open_count = self.db.execute("SELECT count(*) FROM requests WHERE person_id=? AND status='new'", (person_id,)).fetchone()[0]
+        if open_count >= MAX_OPEN_REQUESTS:
+            raise PortalError("درخواست‌های بررسی‌نشدهٔ شما زیاد است؛ کلینیک به‌زودی تماس می‌گیرد.", 429)
+
+    def check_quota(self, person_id):
+        with self._lock:
+            self._quota(person_id)
+
+    # ── سمت کارکنان ──────────────────────────────────────────
+    def requests(self, status="new", limit=500):
+        q = "SELECT id, person_id, kind, data, status, created, handled_by, handled_at, note FROM requests"
+        args = ()
+        if status in ("new", "done", "rejected"):
+            q += " WHERE status=?"
+            args = (status,)
+        with self._lock:
+            rows = self.db.execute(q + " ORDER BY created DESC LIMIT ?", (*args, int(limit))).fetchall()
+        return [{"id": r[0], "personId": r[1], "kind": r[2], **json.loads(r[3]), "status": r[4], "created": r[5], "handledBy": r[6] or "", "handledAt": r[7] or 0, "reply": r[8] or ""} for r in rows]
+
+    def update_request(self, rid, status, by, reply=""):
+        if status not in ("done", "rejected", "new"):
+            raise PortalError("وضعیت معتبر نیست.")
+        with self._lock, self.db:
+            cur = self.db.execute("UPDATE requests SET status=?, handled_by=?, handled_at=?, note=? WHERE id=?", (status, str(by)[:60], time.time(), _text(reply, 300), str(rid)[:32]))
+            if not cur.rowcount:
+                raise PortalError("درخواست پیدا نشد.", 404)
+
+
+def _text(value, limit):
+    return re.sub(r"[\x00-\x1f\x7f]", " ", str(value or "")).strip()[:limit]
+
+
+def _public_request(data):
+    # بیمار شناسهٔ فایل را نمی‌بیند؛ فقط نوع و نام.
+    return {k: v for k, v in data.items() if k != "fileId"}

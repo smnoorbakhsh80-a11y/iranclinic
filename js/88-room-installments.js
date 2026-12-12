@@ -43,7 +43,7 @@ function returnToCallCenter(c, from) {
   if (!demo.state.salesFollowups.some(f => f.leadId === l.id && f.status === "open" && String(f.dueAt).slice(0, 10) <= todayISO)) demo.addSalesFollowup(l.id, todayISO);
   if (typeof storeSoon === "function") storeSoon(); return l;
 }
-ccStatusTag = (orig => s => { const l = demo.state.leads.find(x => s.open && x.id === s.open.leadId); if (l?.backTag && s.open) return el("span", `برگشت از ${l.backTag}`, "tag cc-tag-due back-tag"); return orig(s); })(ccStatusTag);
+ccStatusTag = (orig => s => { const l = s.open ? leadById(s.open.leadId) : null; if (l?.backTag && s.open) return el("span", `برگشت از ${l.backTag}`, "tag cc-tag-due back-tag"); return orig(s); })(ccStatusTag);
 saveDoctorForm = (orig => (c, key, data) => { const r = orig(c, key, data); if (key === "surgeon" && /نوبت مطب/.test(data["نتیجه ویزیت جراح"] || "")) { const l = returnToCallCenter(c, "پزشک"); message("admitted-status", l ? `به کال‌سنتر (${l.owner}) برگشت: نیاز به نوبت مطب.` : "لیدی برای برگشت به کال‌سنتر پیدا نشد.", !l); } return r; })(saveDoctorForm);
 if (demo.saveRoom && !demo.saveRoom.__back) { const base2 = demo.saveRoom; demo.saveRoom = (caseId, data) => { const r = base2(caseId, data); if (/نوبت مطب/.test(data?.["وضعیت عمل"] || "")) { const c = demo.state.cases.find(x => x.id === caseId); if (c) returnToCallCenter(c, "قوتی"); } return r; }; demo.saveRoom.__back = true; demo.saveRoom.__inst = true; }
 

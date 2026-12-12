@@ -162,7 +162,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (!c) throw new Error("پرونده پیدا نشد.");
     return c;
   }
-  function hasLeadResult(id){const lead=state.leads.find(l=>l.id===id);return !!lead&&(!!String(lead.sheetResult||'').trim()||lead.history.some(h=>h.text.startsWith('نتیجهٔ تماس')));}
+  function hasLeadResult(id){const lead=typeof leadById==="function"?leadById(id):state.leads.find(l=>l.id===id);return !!lead&&(!!String(lead.sheetResult||'').trim()||lead.history.some(h=>h.text.startsWith('نتیجهٔ تماس')));}
   function createLead(personId, source, owner, service) {
     requireValue(personId, people.map(p => p.id), "مراجع نمایشی معتبر نیست.");
     requireValue(source, sources, "منبع معتبر نیست.");

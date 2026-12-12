@@ -97,7 +97,8 @@ function createClub(d, fin, today, opts = {}) {
     ["j-beauty-consult", "پس از مشاورهٔ زیبایی", "promo", "{نام} عزیز، پیشنهاد مشاورهٔ زیبایی شما آماده است؛ امتیاز باشگاه هم در خرید قابل استفاده است. لغو۱۱"],
     ["upload-link", "لینک بارگذاری مدارک", "clinical", "{نام} عزیز، مدارک قبل از عمل را از این لینک بارگذاری کنید: {لینک}"],
   ].map(([id, name, kind, text]) => ({ id, name, kind, text }));
-  const tehran = iso => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday: p.weekday }; };
+  const tehranFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });
+  const tehran = iso => { const p = Object.fromEntries(tehranFmt.formatToParts(new Date(iso)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday: p.weekday }; };
   const atTehran = (dateIso, h = 10, m = 0) => new Date(Date.UTC(...dateIso.split("-").map((v, i) => i === 1 ? v - 1 : +v), h, m) - 3.5 * 3600e3).toISOString();
   function allowedTime(iso, kind) {
     for (let i = 0; i < 10; i++) { const p = tehran(iso); if (p.hour < C.settings.startHour) iso = atTehran(p.date, C.settings.startHour); else if (p.hour >= C.settings.endHour) iso = atTehran(addDays(p.date, 1), C.settings.startHour); else if (kind === "promo" && p.weekday === "Fri") iso = atTehran(addDays(p.date, 1), C.settings.startHour); else return iso; }

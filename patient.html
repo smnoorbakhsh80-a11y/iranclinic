@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3a60">
+  <meta name="robots" content="noindex,nofollow">
+  <title>پنل بیمار · کلینیک دکتر ایرانمنش</title>
+  <link rel="stylesheet" href="patient.css">
+</head>
+<body>
+  <header class="pp-top">
+    <strong>کلینیک دکتر ایرانمنش</strong>
+    <button id="pp-logout" class="pp-link" type="button" hidden>خروج</button>
+  </header>
+
+  <main class="pp-main">
+    <section id="pp-login" class="pp-card pp-login" hidden>
+      <h1>ورود به پنل بیمار</h1>
+      <p class="pp-muted">با شماره موبایل و کد ملی‌ای که در کلینیک ثبت کرده‌اید وارد شوید.</p>
+      <form id="pp-login-form" novalidate>
+        <label>شماره موبایل
+          <input id="pp-phone" name="phone" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required>
+        </label>
+        <label>کد ملی
+          <input id="pp-nid" name="nid" type="password" inputmode="numeric" autocomplete="off" maxlength="10" required>
+        </label>
+        <button class="pp-primary" type="submit">ورود</button>
+        <p id="pp-login-msg" class="pp-msg" role="alert"></p>
+      </form>
+      <p class="pp-muted pp-small">بعد از ۵ ورود اشتباه، ورود ۱۵ دقیقه بسته می‌شود. اگر شماره یا کد ملی شما در کلینیک ثبت نشده، با پذیرش تماس بگیرید.</p>
+    </section>
+
+    <div id="pp-app" hidden>
+      <h1 id="pp-hello" class="pp-hello"></h1>
+
+      <section class="pp-card" aria-labelledby="pp-appts-title">
+        <h2 id="pp-appts-title">نوبت‌های پیش رو</h2>
+        <ul id="pp-appts" class="pp-list"></ul>
+      </section>
+
+      <section class="pp-card" aria-labelledby="pp-book-title">
+        <h2 id="pp-book-title">درخواست نوبت</h2>
+        <p class="pp-muted">درخواست شما به پذیرش می‌رسد و برای قطعی کردن زمان با شما تماس می‌گیرند.</p>
+        <form id="pp-book" class="pp-form">
+          <label>خدمت<select id="pp-service" required></select></label>
+          <label>روز پیشنهادی<select id="pp-day"></select></label>
+          <label>نوبت روز<select id="pp-part"><option value="">فرقی ندارد</option><option>صبح</option><option>عصر</option></select></label>
+          <label class="pp-wide">توضیح کوتاه<textarea id="pp-note" maxlength="300" rows="2"></textarea></label>
+          <button class="pp-primary" type="submit">ثبت درخواست</button>
+          <p id="pp-book-msg" class="pp-msg" role="status"></p>
+        </form>
+      </section>
+
+      <section class="pp-card" aria-labelledby="pp-doc-title">
+        <h2 id="pp-doc-title">بارگذاری مدرک</h2>
+        <p class="pp-muted">PDF یا عکس، حداکثر ۱۰ مگابایت. بعد از بررسی، نتیجه همین‌جا دیده می‌شود.</p>
+        <form id="pp-upload" class="pp-form">
+          <label>نوع مدرک<select id="pp-doctype"></select></label>
+          <label>فایل<input id="pp-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
+          <button class="pp-primary" type="submit">ارسال مدرک</button>
+          <p id="pp-upload-msg" class="pp-msg" role="status"></p>
+        </form>
+        <ul id="pp-docs" class="pp-list"></ul>
+      </section>
+
+      <section class="pp-card" aria-labelledby="pp-club-title">
+        <h2 id="pp-club-title">باشگاه مشتریان</h2>
+        <div id="pp-club"></div>
+      </section>
+
+      <section class="pp-card" aria-labelledby="pp-req-title">
+        <h2 id="pp-req-title">درخواست‌های من</h2>
+        <ul id="pp-reqs" class="pp-list"></ul>
+      </section>
+    </div>
+  </main>
+  <script src="patient.js"></script>
+</body>
+</html>

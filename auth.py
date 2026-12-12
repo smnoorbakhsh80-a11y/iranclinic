@@ -20,6 +20,7 @@ from pathlib import Path
 ITERATIONS = 310_000
 MAX_FAILURES = 5
 LOCK_SECONDS = 15 * 60
+MAX_IP_FAILURES = 20  # رمزپاشی روی چند نام کاربری از یک نشانی: بعد از ۲۰ خطا در ۱۵ دقیقه همان نشانی بسته می‌شود
 IDLE_SECONDS = 30 * 60
 MAX_SESSION_SECONDS = 10 * 3600
 MIN_PASSWORD = 12
@@ -107,6 +108,7 @@ class UserStore:
         self.folder = Path(folder or os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal")
         self.path = self.folder / "users.json"
         self._lock = threading.Lock()
+        self._ip_failures = {}
         self.sessions_path = self.folder / "sessions.json"
         self._sessions = self._load_sessions()
         self._persisted = time.time()
@@ -227,15 +229,22 @@ class UserStore:
         now = time.time()
         with self._lock:
             self._refresh()
+            hits = [t for t in self._ip_failures.get(client, []) if now - t < LOCK_SECONDS]
+            if len(hits) >= MAX_IP_FAILURES:
+                raise AuthError("ورودهای اشتباه از این اتصال زیاد بود؛ ۱۵ دقیقهٔ دیگر امتحان کنید.", 429)
             u = self.users.get(username)
             # پیام یکسان برای «کاربر نیست» و «رمز اشتباه» تا نام کاربری‌ها حدس زده نشوند.
             if not u or not u.get("active", True):
                 _hash(str(password or "x"), b"0" * 16)
+                self._ip_failures[client] = hits + [now]
                 raise AuthError("نام کاربری یا رمز درست نیست.", 401)
             if u.get("lockedUntil", 0) > now:
                 raise AuthError(f"حساب به‌خاطر رمزهای اشتباه قفل است؛ {int((u['lockedUntil'] - now) // 60) + 1} دقیقهٔ دیگر.", 429)
             if not hmac.compare_digest(_hash(str(password or ""), bytes.fromhex(u["salt"])), u["hash"]):
                 u["failures"] = u.get("failures", 0) + 1
+                self._ip_failures[client] = hits + [now]
+                if len(self._ip_failures) > 5000:
+                    self._ip_failures = {k: v for k, v in self._ip_failures.items() if v and now - v[-1] < LOCK_SECONDS}
                 if u["failures"] >= MAX_FAILURES:
                     u["failures"], u["lockedUntil"] = 0, now + LOCK_SECONDS
                 self._save()
