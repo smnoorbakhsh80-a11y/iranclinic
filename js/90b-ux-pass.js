@@ -815,3 +815,40 @@ new MutationObserver(mCardsSoon).observe(document.querySelector(".main-content")
 
 // بند ۷: اسکلت بارگذاری فقط وقتی آماده‌شدن نشست بیش از ۴۰۰ میلی‌ثانیه طول بکشد (بارگذاری سریع بی‌چشمک می‌ماند).
 setTimeout(() => { if (document.body.classList.contains("session-pending")) document.body.classList.add("boot-wait"); }, 400);
+
+// ---------- ظاهر لیدها برای همهٔ بخش‌ها: صف کپسولی با شمار، نوار فیلتر یکسان، آواتار و تماس سریع در ردیف ----------
+// لایهٔ مشترک روی صفحهٔ فعال؛ منطق هر صفحه دست نمی‌خورد: کپسول فقط مقدار همان فهرست کشویی را عوض و رویداد change را صدا می‌زند.
+const LQ_SKIP = new Set(["leads", "ccsalmani", "ccmohseni", "ccampoule", "supportvisits", "integrationmap"]);
+function lqUnify() {
+  const root = document.querySelector(".view.active"), view = root?.id.slice(5); if (!root || LQ_SKIP.has(view)) return;
+  // ۱) فیلتر صف/وضعیت: اولین فهرست کشویی غیرتاریخی با ۲ تا ۸ گزینه → کپسول‌ها
+  for (const bar of root.querySelectorAll(".list-filters")) {
+    bar.classList.add("lq-filters-auto");
+    const sel = [...bar.querySelectorAll("select")].find(s => !s.closest(".range-control") && s.options.length >= 2 && s.options.length <= 8 && !s.multiple);
+    const prev = bar.previousElementSibling?.classList.contains("lq-auto") ? bar.previousElementSibling : null;
+    if (!sel) { prev?.remove(); continue; }
+    const sig = sel.value + "|" + [...sel.options].map(o => o.value + o.textContent).join("|"); if (prev?.dataset.sig === sig) continue;
+    const strip = el("div", undefined, "lq-row lq-auto"); strip.dataset.sig = sig; strip.setAttribute("role", "tablist");
+    const label = sel.closest("label"); strip.setAttribute("aria-label", label?.firstChild?.textContent?.trim() || "صف");
+    for (const o of sel.options) {
+      const m = /^(.*?)\s*\(([\d۰-۹٬,]+)\)$/.exec(o.textContent.trim()), on = sel.value === o.value;
+      const b = action("", () => { if (sel.value === o.value) return; sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); }, `lq${on ? " active" : ""}${m && /^[۰0]$/.test(m[2]) ? " zero" : ""}`);
+      b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on)); b.append(el("span", m ? m[1] : o.textContent.trim())); if (m) b.append(el("b", faDigits(m[2])));
+      strip.append(b);
+    }
+    label?.classList.add("lq-src-select");
+    if (prev) prev.replaceWith(strip); else bar.before(strip);
+  }
+  // ۲) ردیف‌ها: آواتار حرف اول کنار نام و تماس سریع (اگر شمارهٔ بیمار معلوم است)
+  for (const tr of root.querySelectorAll(".list-table table tbody tr:not([data-lq])")) {
+    tr.dataset.lq = "1"; const btn = tr.cells[0]?.querySelector("button.row-open"); if (!btn) continue;
+    const td = tr.cells[0]; td.classList.add("lq-who");
+    const nm = btn.textContent.trim(); const av = el("span", nm.slice(0, 1) || "؟", "lq-av"); av.setAttribute("aria-hidden", "true"); btn.before(av);
+    const pid = tr.dataset.personId || (tr.dataset.leadId && demo.state.leads.find(l => l.id === tr.dataset.leadId)?.personId) || (tr.dataset.caseId && demo.state.cases.find(c => c.id === tr.dataset.caseId)?.personId);
+    const p = pid && demo.people.find(x => x.id === pid);
+    if (/[0-9۰-۹]{6,}/.test(p?.phone || "") && !td.querySelector(".lq-quick-inline")) { const box = el("span", undefined, "lq-quick-inline"), a = el("a", undefined, "lq-btn"); a.href = `tel:${p.phone}`; a.title = "تماس"; a.setAttribute("aria-label", `تماس با ${nm}`); a.append(icon("phone-call")); a.addEventListener("click", e => e.stopPropagation()); box.append(a); td.append(box); }
+  }
+}
+let lqQ = 0; const lqSoon = () => { if (lqQ) return; lqQ = requestAnimationFrame(() => { lqQ = 0; try { lqUnify(); } catch {} }); };
+document.addEventListener("clinic:view", lqSoon);
+new MutationObserver(lqSoon).observe(document.querySelector(".main-content") || document.body, { childList: true, subtree: true });

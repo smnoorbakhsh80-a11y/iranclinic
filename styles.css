@@ -3012,3 +3012,11 @@ html body.session-pending.boot-wait:not(.auth-locked) .main-content > .view { di
   html[data-world="rial"] .main-content .lq-quick-inline .lq-btn { inline-size: 44px; }
   html[data-world="rial"] .main-content input[type="checkbox"], html[data-world="rial"] .main-content input[type="radio"] { inline-size: 22px; block-size: 22px; }
 }
+
+/* ظاهر لیدها برای همهٔ بخش‌ها */
+html[data-world="rial"] .list-filters.lq-filters-auto { padding: 14px 16px; margin-bottom: 10px; }
+html[data-world="rial"] .lq-auto + .list-filters .lq-src-select { display: none; }
+html[data-world="rial"] .list-table td.lq-who { white-space: nowrap; }
+html[data-world="rial"] .list-table td.lq-who > * { vertical-align: middle; }
+html[data-world="rial"] .list-table td.lq-who .lq-av { margin-inline-end: 10px; }
+html[data-world="rial"] .list-table td.lq-who .lq-av { display: inline-grid; }
