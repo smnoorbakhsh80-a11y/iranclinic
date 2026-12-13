@@ -2987,8 +2987,8 @@ html[data-world="rial"] .v5-toast.has-undo { inline-size: max-content; }
 
 /* بند ۷ — اسکلت بارگذاری: تا نشست و دادهٔ پایه آماده نشده، به‌جای صفحهٔ خالی یا نیمه‌پر */
 .boot-skeleton { display: none; }
-html body.session-pending:not(.auth-locked) .boot-skeleton { display: grid; gap: 18px; padding-block: 8px; }
-html body.session-pending:not(.auth-locked) .main-content > .view { display: none; }
+html body.session-pending.boot-wait:not(.auth-locked) .boot-skeleton { display: grid; gap: 18px; padding-block: 8px; }
+html body.session-pending.boot-wait:not(.auth-locked) .main-content > .view { display: none; }
 .bs-head { display: grid; gap: 10px; }
 .bs-line, .bs-card, .bs-row { display: block; border-radius: 12px; background: linear-gradient(90deg, #e3e8ef 0%, #f1f4f8 50%, #e3e8ef 100%) 0 0 / 200% 100%; animation: bs-shimmer 1.4s ease-in-out infinite; }
 .bs-line { block-size: 14px; }
@@ -3001,3 +3001,14 @@ html body.session-pending:not(.auth-locked) .main-content > .view { display: non
 @keyframes bs-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (max-width: 700px) { .bs-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bs-card { block-size: 96px; } }
 @media (prefers-reduced-motion: reduce) { .bs-line, .bs-card, .bs-row { animation: none; } }
+
+/* بند ۸ — موبایل: هدف لمسی ۴۴ پیکسل، کارت به‌جای جدول در هر ظرفی */
+@media (max-width: 700px) {
+  html[data-world="rial"] :is(.bt-table-scroll, .table-scroll, .panel):has(> table.m-cards) { overflow: visible; }
+  html[data-world="rial"] table.m-cards { min-width: 0; }
+  html[data-world="rial"] .main-content :is(button, select, input:not([type="checkbox"]):not([type="radio"]), .refresh-button, a.lq-btn) { min-block-size: 44px; }
+  html[data-world="rial"] .main-content :is(.text-button, .row-open, summary) { min-block-size: 44px; display: inline-flex; align-items: center; }
+  html[data-world="rial"] .main-content summary { display: flex; }
+  html[data-world="rial"] .main-content .lq-quick-inline .lq-btn { inline-size: 44px; }
+  html[data-world="rial"] .main-content input[type="checkbox"], html[data-world="rial"] .main-content input[type="radio"] { inline-size: 22px; block-size: 22px; }
+}

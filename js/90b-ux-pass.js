@@ -794,3 +794,24 @@ if (typeof storeApply === "function") storeApply = (orig => function (ch) {
   } catch {}
   return r;
 })(storeApply);
+
+// ---------- بند ۸: موبایل — جدول‌های فهرستی همه‌جا کارت می‌شوند؛ جدول گزارش عددی و تقویم اسکرول افقی می‌ماند ----------
+const MOBILE = matchMedia("(max-width: 700px)"), NUMERIC = /^[-−]?[\d۰-۹][\d۰-۹٬,.\/٪%\s]*(ریال|تومان)?$/;
+function mCardsWide() {
+  if (!MOBILE.matches) return; const root = document.querySelector(".view.active"); if (!root) return;
+  for (const t of root.querySelectorAll("table:not([data-carded])")) {
+    t.dataset.carded = "1";
+    if (t.closest(".m-keep-scroll, .booking-calendar, .sched-grid, #view-integrationmap") || t.querySelector("table")) continue;
+    const heads = [...(t.tHead?.rows[0]?.cells || [])].map(th => th.textContent.trim()); if (heads.length < 3 || heads.length > 9) continue;
+    const cells = [...t.tBodies[0]?.rows || []].slice(0, 10).flatMap(r => [...r.cells].slice(1)).map(td => td.textContent.trim()).filter(Boolean);
+    if (cells.length && cells.filter(x => NUMERIC.test(x)).length / cells.length >= 0.5) continue; // گزارش عددی: مقایسهٔ ستونی لازم است
+    t.classList.add("m-cards");
+    for (const tr of t.tBodies[0]?.rows || []) { let i = 0; for (const td of tr.cells) { if (!td.dataset.label && heads[i]) td.dataset.label = heads[i]; i += td.colSpan || 1; } }
+  }
+}
+let mCardsQ = 0; const mCardsSoon = () => { if (mCardsQ) return; mCardsQ = requestAnimationFrame(() => { mCardsQ = 0; mCardsWide(); }); };
+document.addEventListener("clinic:view", mCardsSoon);
+new MutationObserver(mCardsSoon).observe(document.querySelector(".main-content") || document.body, { childList: true, subtree: true });
+
+// بند ۷: اسکلت بارگذاری فقط وقتی آماده‌شدن نشست بیش از ۴۰۰ میلی‌ثانیه طول بکشد (بارگذاری سریع بی‌چشمک می‌ماند).
+setTimeout(() => { if (document.body.classList.contains("session-pending")) document.body.classList.add("boot-wait"); }, 400);
