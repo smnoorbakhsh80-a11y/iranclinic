@@ -108,7 +108,7 @@ function protoTabs(view) {
     const row = el("div", undefined, "hub-groups"); row.setAttribute("role", "tablist"); row.setAttribute("aria-label", `گروه‌های ${h.t}`);
     for (const [t, gv] of groups) {
       const on = cur?.[0] === t, b = el("button", undefined, on ? "on" : ""); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on));
-      b.append(el("span", t)); if (gv.length > 1) b.append(el("em", faDigits(gv.length)));
+      b.append(el("span", t)); if (gv.length > 1) b.append(el("em", faDigits(gv.length))); { const last = hubLast({ id: `${h.id}:${t}` }); b.dataset.href = `#${gv.includes(last) ? last : gv[0]}`; }
       b.addEventListener("click", () => { const last = hubLast({ id: `${h.id}:${t}` }); navigateToView(gv.includes(last) ? last : gv[0]); });
       row.append(b);
     }
@@ -120,7 +120,7 @@ function protoTabs(view) {
     for (const v of pagesOf) {
       const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.setAttribute("role", "tab");
       const on = v === view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
-      b.addEventListener("click", () => navigateToView(v)); seg.append(b);
+      b.dataset.href = `#${v}`; b.addEventListener("click", () => navigateToView(v)); seg.append(b);
     }
     tabs.append(seg);
   }
@@ -281,7 +281,7 @@ function patientFacts(c) {
   const card = el("section", undefined, "p-card p-facts"); card.append(el("h2", "اطلاعات اصلی"));
   const dl = el("dl", undefined, "facts");
   const hw = [emr["قد"], emr["وزن"]].filter(Boolean).map(faDigits).join(" · ");
-  for (const [k, v, ic] of [["خدمت", demo.services[c.service], "stethoscope"], ["قد و وزن", hw, "chart-column"], ["بیمه", rp.insurance || c.medical?.["بیمه"], "file-text"], ["معرف", rp.referrer && rp.referrer !== "ثبت نشده" ? rp.referrer : c.source, "sparkles"], ["شماره پرونده", typeof fileNumber === "function" ? fileNumber(c) : "", "clipboard-list"]]) {
+  for (const [k, v, ic] of [["خدمت", demo.services[c.service], "stethoscope"], ["قد و وزن", hw, "chart-column"], ["بیمه", rp.insurance || c.medical?.["بیمه"], "file-text"], ["منبع آشنایی", c.source || rp.source, "sparkles"], ["معرف", rp.referrer && rp.referrer !== "ثبت نشده" ? rp.referrer : (c.emr?.identity?.referrer || ""), "users"], ["شماره پرونده", typeof fileNumber === "function" ? fileNumber(c) : "", "clipboard-list"]]) {
     if (!v) continue; const row = el("div"), dt = el("dt"); dt.append(icon(ic), el("span", k)); row.append(dt, el("dd", String(v))); dl.append(row);
   }
   card.append(dl); return card;

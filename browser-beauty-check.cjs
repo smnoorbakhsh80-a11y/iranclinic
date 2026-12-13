@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 
     await go('beautycalls'); await run(`Array.from(document.querySelectorAll('#beautycalls-root button')).find(b=>b.textContent==='ثبت تماس').click()`); await wait(30);
     await set('#beautycalls-root', 'بیمار', pid); await set('#beautycalls-root', 'منبع ورودی لید', 'اینستاگرام'); await set('#beautycalls-root', 'بازه پس از عمل', 'ماه ۶');
-    await set('#beautycalls-root', 'نیاز بیمار', 'چروک و خطوط'); await set('#beautycalls-root', 'نتیجهٔ اولیه', 'نوبت رزرو شد'); await set('#beautycalls-root', 'خدمت رزرو شده', 'بوتاکس'); await set('#beautycalls-root', 'تاریخ رزرو خدمات', await run(`jalaliText(todayISO)`));
+    await set('#beautycalls-root', 'نیاز بیمار', 'چروک و خطوط'); await set('#beautycalls-root', 'نتیجه', 'نوبت رزرو شد'); await set('#beautycalls-root', 'خدمت رزرو شده', 'بوتاکس'); await set('#beautycalls-root', 'تاریخ رزرو خدمات', await run(`jalaliText(todayISO)`));
     await run(`document.querySelector('#beautycalls-root form').requestSubmit()`); await wait(40);
     assert.ok((await status('beautycalls')).includes('تماس ثبت شد'), await status('beautycalls'));
     console.log('PASS call: Instagram lead, stage from manual range, booking recorded.');

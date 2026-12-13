@@ -452,7 +452,7 @@ function receptionPaymentDetails(r, bill) {
 }
 function receptionCorrectionForm(r) {
   if (!r?.invoice || r.importedHistorical || !["surgery","beauty","ampoule"].includes(demo.state.cases.find(c => c.id === r.caseId)?.service) ||
-      !(can("fin") || can("fin-reception") || can("finance-p")) || fin.data.bills.some(b => b.appointmentId === r.appointmentId)) return el("span");
+      !(can("fin") || can("fin-reception") || can("finance-p") || (can("beauty") && demo.state.cases.find(c => c.id === r.caseId)?.service === "beauty")) || fin.data.bills.some(b => b.appointmentId === r.appointmentId)) return el("span");
   const detail = el("details", undefined, "bt-section"), wrap = el("div", undefined, "bt-grid"), inv = r.invoice;
   detail.append(el("summary", "اصلاح مالی پذیرش"), wrap);
   const expectedVoucher = fin.data.vouchers.find(v => v.source?.kind === "reception" && v.source.id === r.id && v.status === "active")?.id || "";

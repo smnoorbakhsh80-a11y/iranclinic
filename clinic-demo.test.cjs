@@ -67,6 +67,12 @@ test('booking accepts any doctor name from the schedule (no invalid-provider err
  const d=create(),a=d.book(input(d,{department:'جراحی',provider:'دکتر تازهٔ جدول نوبت‌دهی'}));
  assert.equal(a.provider,'دکتر تازهٔ جدول نوبت‌دهی');
 });
+test('reception saves an edited national code to the case and the person; rejects a wrong length',()=>{
+ const d=create(),a=d.book(input(d));d.setStatus(a.id,'arrived');
+ assert.throws(()=>d.admit(a.id,'اولین مراجعه','ثبت نشده','ثبت نشده',{nationalCode:'123'}),/۱۰ رقم/);
+ const b=d.book(input(d,{time:'11:00'}));d.setStatus(b.id,'arrived');d.admit(b.id,'اولین مراجعه','ثبت نشده','ثبت نشده',{nationalCode:'۰۰۱۲۳۴۵۶۷۸'});
+ const c=d.state.cases.find(x=>x.id===b.caseId);assert.equal(c.emr.identity.nationalCode,'0012345678');assert.equal(d.people.find(p=>p.id===c.personId).nationalCode,'0012345678');
+});
 test("booking is distinct from attendance and case creation", () => {
   const d = create(); const a = d.book(input(d));
   assert.equal(a.status, "booked"); assert.equal(d.state.cases.length, 0);

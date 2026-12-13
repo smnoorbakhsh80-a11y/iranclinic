@@ -553,6 +553,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const who = people.find(x => x.id === c.personId);
     if (p.birthDate) { emr.identity.birthDate ||= p.birthDate; if (who && !who.birthDate) who.birthDate = p.birthDate; }
     if (p.address) { emr.identity.address ||= p.address; if (who && !who.address) who.address = p.address; }
+    if (p.nationalCode) { emr.identity.nationalCode = p.nationalCode; if (who) who.nationalCode = p.nationalCode; }
     if (p.meds !== undefined && c.medical) c.medical["داروهای مصرفی"] = p.meds;
   }
   function admit(appointmentId, visit, insurance, supplementary, profile = {}) {
@@ -564,6 +565,8 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (state.receptions.some(r => r.appointmentId === appointmentId)) throw new Error("پذیرش این نوبت قبلاً ثبت شده است.");
     const clean = normalizeProfile(profile), { invoice, ...profileOnly } = clean;
     if (profile.birthDate) profileOnly.birthDate = validDay(profile.birthDate, "تاریخ تولد");
+    // کد ملی در پذیرش ویرایش‌پذیر است (دور ۴): ۱۰ رقم، روی پرونده و خود شخص.
+    if (profile.nationalCode !== undefined && String(profile.nationalCode).trim()) { const n = String(profile.nationalCode).trim().replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)); if (!/^\d{10}$/.test(n)) throw new Error("کد ملی باید ۱۰ رقم باشد."); profileOnly.nationalCode = n; }
     const r = { id: nextId("demo-reception"), appointmentId, caseId: a.caseId, visit, insurance, supplementary, profile: profileOnly, invoice: invoice || null, at: stamp() };
     state.receptions.push(r);
     const c = caseRecord(a.caseId);

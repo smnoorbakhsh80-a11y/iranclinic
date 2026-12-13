@@ -42,12 +42,13 @@ function beautyRecord(pid) {
   }
   if (canView("beautysales")) links.append(action("ثبت خدمات و مالی", () => { beautyState.salePid = pid; beautyState.saleOpen = true; navigateToView("beautysales"); renderBeautySales(); }, "text-button"));
   rec.append(links);
-  if (canView("reception")) {
+  // ویرایش خدمت و مالی پذیرش زیبایی برای خود واحد زیبایی هم باز است (دور ۴).
+  if (canView("reception") || can("beauty")) {
     const visits = new Map(demo.state.appointments.filter(x => x.personId === pid && x.service === "beauty").map(x => [x.id, x]));
     const form = receptionServiceForm(demo.state.receptions.filter(r => visits.has(r.appointmentId)), "beautyfile-status");
     if (form) rec.append(form);
   }
-  if (can("fin") || can("fin-reception") || can("finance-p")) {
+  if (can("fin") || can("fin-reception") || can("finance-p") || can("beauty")) {
     const visits = new Set(demo.state.appointments.filter(a => a.personId === pid && a.service === "beauty").map(a=>a.id));
     for (const r of demo.state.receptions.filter(r => visits.has(r.appointmentId) && r.invoice && !r.importedHistorical)) {
       const group = el("details", undefined, "bt-section");
