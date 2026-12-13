@@ -10,7 +10,7 @@ try{
  assert.ok(await run(`(()=>{const a=[...document.querySelectorAll('#demo-clinic-day-list .clinic-time-card')].map(n=>n.getBoundingClientRect());return a.length>1&&Math.abs(a[0].top-a[1].top)<2&&Math.abs(a[0].left-a[1].left)>20;})()`));
  console.log('PASS daily appointment cards sit side by side on desktop.');
  await run(`navigateToView('patientfiles');document.querySelector('#demo-case-list .row-open').click()`);
- assert.deepEqual(await run(`[...document.querySelectorAll('#demo-case-detail .patient-overview >.bt-tab-row button')].map(t=>t.textContent.replace('+','').trim())`),['نقشهٔ راه و سوابق بیمار','تمام سوابق مالی', 'آمپول و تغذیه', 'پیام و تماس','مدارک','باشگاه و زیبایی','پشتیبانی']);
+ assert.deepEqual(await run(`[...document.querySelectorAll('#demo-case-detail .patient-overview >.bt-tab-row button')].map(t=>t.textContent.replace('+','').trim())`),['خط زمان','نقشهٔ راه و سوابق بیمار','تمام سوابق مالی', 'آمپول و تغذیه', 'پیام و تماس','مدارک','باشگاه و زیبایی','پشتیبانی']);
  assert.ok(await run(`[...document.querySelectorAll('#demo-case-detail .bt-identity-grid output')].every(o=>!['','—','ثبت نشده'].includes(o.textContent.trim()))`));
  console.log('PASS patient file shows the planned tabs, including Support, and omits unfilled identity fields.');
  await run(`navigateToView('reception');(document.getElementById('demo-reception-no-history').checked=true,document.querySelector('#demo-reception-form .rec-items .minutes-row')||(document.getElementById('demo-reception-no-items').checked=true),document.querySelector('#demo-reception-form').requestSubmit());navigateToView('admitted');document.querySelector('#admitted-root tr[data-person-id="demo-person-2"] button').click()`);

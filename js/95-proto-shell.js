@@ -214,3 +214,85 @@ renderDesk = (orig => function () {
   main.replaceChildren(deskTaskCard(tasks));
   if (queues.length) { const det = el("details", undefined, "p-card p-queues"); det.append(el("summary", "صف‌های بخش (همهٔ کارهای باز بخش شما)")); queues.forEach(n => det.append(n)); main.append(det); }
 })(renderDesk);
+
+// ---------- پروندهٔ بیمار عین نمونهٔ دمو: سرصفحه با اقدام‌ها، نوار مراحل افقی، کارت «قدم بعدی»، اطلاعات اصلی، خط زمان ----------
+// ساختار قبلی (.patient-overview > .bt-tab-row و محتوای زبانه‌ها) دست نمی‌خورد؛ فقط سرصفحه، ستون کناری و زبانهٔ «خط زمان» اضافه می‌شود.
+function caseLead(c) { return demo.state.leads.filter(l => l.personId === c.personId && (l.service === c.service || !c.service)).at(-1) || demo.state.leads.filter(l => l.personId === c.personId).at(-1); }
+function caseSteps(c) {
+  const st = demo.state, L = caseLead(c), A = st.appointments.filter(a => a.personId === c.personId && a.status !== "cancelled").sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const S = st.surgeries.filter(s => s.caseId === c.id), done = S.find(s => s.status === "completed"), planned = S.find(s => s.status === "planned");
+  const firstRes = (L?.history || []).find(h => /نتیجهٔ تماس|ویرایش پرونده|پیگیری/.test(h.text || ""));
+  const arrived = A.find(a => a.status === "arrived");
+  const after = done && (c.history || []).find(h => String(h.at || "").slice(0, 10) > String(done.actualDate || done.date) && /تماس|ویزیت|پشتیبانی/.test(h.text || ""));
+  const day = x => x ? String(x).slice(0, 10) : "";
+  const steps = c.service === "surgery"
+    ? [["لید", day(L?.receivedDate || L?.history?.[0]?.at)], ["تماس و مشاوره", day(firstRes?.at)], ["نوبت مطب", day(A[0]?.date)], ["ویزیت پزشک", day(arrived?.date)], ["هماهنگی عمل", day((planned || done)?.date)], ["عمل", day(done?.actualDate || (done && done.date))], ["پیگیری بعد عمل", day(after?.at)]]
+    : [["لید", day(L?.receivedDate || L?.history?.[0]?.at)], ["تماس و مشاوره", day(firstRes?.at)], ["نوبت", day(A[0]?.date)], ["ویزیت", day(arrived?.date)], ["پیگیری", day((c.history || []).filter(h => /پیگیری|تماس/.test(h.text || "")).at(-1)?.at)]];
+  const nowIdx = steps.findIndex(s => !s[1]);
+  return steps.map((s, i) => ({ t: s[0], d: s[1], state: s[1] && (nowIdx === -1 || i < nowIdx) ? "done" : i === nowIdx ? "now" : "" }));
+}
+function patientHead(c) {
+  const p = demo.people.find(x => x.id === c.personId), name = person(c.personId), L = caseLead(c);
+  const head = el("section", undefined, "p-card p-head"), who = el("div", undefined, "p-who"), tx = el("div");
+  tx.append(el("h1", name), el("p", [demo.services[c.service], c.source || L?.source, c.responsible ? `مسئول: ${c.responsible}` : ""].filter(Boolean).join(" · "), "muted"));
+  const tags = el("div", undefined, "tags"); try { tags.append(el("span", stageForCase(c.id), "tag cc-tag-follow")); } catch {}
+  if (L) { try { const w = leadWarmth(L); if (LW_LABEL[w.level]) tags.append(el("span", LW_LABEL[w.level], `tag lw-${w.level}`)); } catch {} }
+  const emr = c.emr || {}, bmi = emr.BMI || emr["BMI"] || c.medical?.BMI; if (bmi) tags.append(el("span", `BMI ${faDigits(bmi)}`, "tag neutral"));
+  tx.append(tags); who.append(avatar(name, "lg"), tx);
+  const acts = el("div", undefined, "p-actions");
+  if (/[0-9۰-۹]{6,}/.test(p?.phone || "")) { const a = el("a", undefined, "p-btn primary"); a.href = `tel:${p.phone}`; a.append(icon("phone-call"), el("span", "تماس")); acts.append(a); }
+  for (const [t, v, ic] of [["نوبت تازه", "appointments", "calendar-days"], ["پذیرش", "reception", "clipboard-list"]]) if (typeof canView !== "function" || canView(v)) { const b = action("", () => navigateToView(v), "p-btn"); b.append(icon(ic), el("span", t)); acts.append(b); }
+  const ol = el("ol", undefined, "journey"); ol.setAttribute("aria-label", "مسیر بیمار");
+  for (const s of caseSteps(c)) { const li = el("li", undefined, s.state); if (s.state === "now") li.setAttribute("aria-current", "step"); li.append(el("i"), el("b", s.t), el("span", s.d ? dayLabel(s.d).replace(/\s*[۰-۹]{4}$/, "") : "—")); ol.append(li); }
+  ol.style.gridTemplateColumns = `repeat(${ol.children.length}, minmax(0, 1fr))`;
+  head.append(who, acts, ol); return head;
+}
+function patientNext(c) {
+  const L = caseLead(c), card = el("section", undefined, "p-card p-next"); card.append(el("h2", "قدم بعدی"));
+  let big = "", sub = ""; const btns = el("div", undefined, "row-btns");
+  if (L && L.owner) { const s = ccState(L); big = ccNextStep(L, s); sub = `مسئول: ${L.owner}`; btns.append(action("ثبت تماس", () => openLeadDrawer(L), "p-btn primary"), action("فرم کامل کارشناس", () => { try { openOperatorLead(L, "patientfiles"); } catch (e) { v5Toast(e.message, "circle-alert", "error"); } }, "p-btn ghost")); }
+  else { try { big = stageForCase(c.id); } catch { big = "مرحلهٔ جاری ثبت نشده"; } sub = c.responsible ? `مسئول: ${c.responsible}` : ""; }
+  card.append(el("p", big, "big")); if (sub) card.append(el("p", sub, "muted")); if (btns.children.length) card.append(btns);
+  return card;
+}
+function patientFacts(c) {
+  const emr = c.emr || {}, rec = demo.state.receptions.find(r => r.caseId === c.id), rp = rec?.profile || {};
+  const card = el("section", undefined, "p-card p-facts"); card.append(el("h2", "اطلاعات اصلی"));
+  const dl = el("dl", undefined, "facts");
+  const hw = [emr["قد"], emr["وزن"]].filter(Boolean).map(faDigits).join(" · ");
+  for (const [k, v, ic] of [["خدمت", demo.services[c.service], "stethoscope"], ["قد و وزن", hw, "chart-column"], ["بیمه", rp.insurance || c.medical?.["بیمه"], "file-text"], ["معرف", rp.referrer && rp.referrer !== "ثبت نشده" ? rp.referrer : c.source, "sparkles"], ["شماره پرونده", typeof fileNumber === "function" ? fileNumber(c) : "", "clipboard-list"]]) {
+    if (!v) continue; const row = el("div"), dt = el("dt"); dt.append(icon(ic), el("span", k)); row.append(dt, el("dd", String(v))); dl.append(row);
+  }
+  card.append(dl); return card;
+}
+function patientTimeline(c) {
+  const wrap = el("div", undefined, "p-timeline"), L = caseLead(c);
+  const form = el("form", undefined, "composer"), inp = el("input"); inp.placeholder = "یادداشت تازه برای همهٔ بخش‌ها…"; inp.maxLength = 300; inp.setAttribute("aria-label", "یادداشت تازه");
+  const add = el("button", undefined, "p-btn"); add.type = "submit"; add.append(icon("file-text"), el("span", "ثبت یادداشت"));
+  form.append(inp, add);
+  form.addEventListener("submit", e => { e.preventDefault(); const t = inp.value.trim(); if (!t) return; (c.history ||= []).push({ at: new Date(Date.now() + clockOffset).toISOString(), text: `یادداشت: ${t}`, by: whoAmI() }); if (typeof storeSoon === "function") storeSoon(); renderCases(); v5Toast("یادداشت ثبت شد."); });
+  const items = [...(c.history || []).map(h => ({ ...h, src: "پرونده", tone: "green" })), ...(L?.history || []).map(h => ({ ...h, src: L.owner ? "کال‌سنتر" : "لید", tone: "blue" }))]
+    .filter(h => h.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const ul = el("ol", undefined, "history");
+  for (const h of items.slice(0, 40)) {
+    const li = el("li"), hd = el("div", undefined, "h-head"); li.append(el("i", undefined, `h-dot ${/یادداشت/.test(h.text) ? "violet" : h.tone}`));
+    hd.append(el("span", h.src, `tag ${h.tone === "blue" ? "cc-tag-follow" : "cc-tag-booked"}`)); if (h.by) hd.append(el("b", h.by)); hd.append(el("time", timestamp(h.at)));
+    li.append(hd, el("p", h.text)); ul.append(li);
+  }
+  if (!items.length) ul.append(el("li", "هنوز رویدادی ثبت نشده است.", "p-empty"));
+  wrap.append(form, ul); return wrap;
+}
+if (typeof buildPatientOverview === "function") {
+  patientOverviewTab = "timeline";
+  buildPatientOverview = (orig => function (c) {
+    const root = orig(c), tabs = root.querySelector(":scope > .bt-tab-row"), content = root.querySelector(":scope > .bt-tab-row + *"), identity = root.querySelector(":scope > .bastani-identity");
+    if (!tabs || !content) return root;
+    const tb = action("خط زمان", () => { patientOverviewTab = "timeline"; renderCases(); }, "bt-tab"); tb.setAttribute("aria-selected", String(patientOverviewTab === "timeline")); tabs.prepend(tb);
+    if (patientOverviewTab === "timeline") content.replaceChildren(patientTimeline(c));
+    root.classList.add("p-file"); content.classList.add("p-file-content");
+    const aside = el("aside", undefined, "p-file-aside"); aside.append(patientNext(c), patientFacts(c));
+    if (identity) { const det = el("details", undefined, "p-card p-ident"); det.append(el("summary", "همهٔ اطلاعات هویتی"), identity); aside.append(det); }
+    root.prepend(patientHead(c)); root.append(aside);
+    return root;
+  })(buildPatientOverview);
+}

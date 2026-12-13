@@ -83,7 +83,7 @@ const assert = require('node:assert/strict');
     assert.ok(await run(`!document.querySelector('#view-patientfiles').classList.contains('record-open')`));
     if (await run(`document.querySelectorAll('#demo-case-list .row-open').length`)) {
       await run(`document.querySelector('#demo-case-list .row-open').click()`); await wait(100);
-      assert.ok(await run(`document.querySelector('#view-patientfiles').classList.contains('record-open') && !!document.querySelector('#demo-case-detail .patient-roadmap')`));
+      assert.ok(await run(`document.querySelector('#view-patientfiles').classList.contains('record-open') && !!document.querySelector('#demo-case-detail .p-file .p-timeline')`));
       console.log('PASS patient files open on a list; a record shows only its own timeline.');
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
