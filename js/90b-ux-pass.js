@@ -61,15 +61,15 @@ document.addEventListener("submit", e => { const pid = e.target.closest?.("[data
 // «پرکاربردهای من»: بالای منو، ۴ تا ۶ صفحهٔ روزانهٔ همان نقش؛ بقیه زیر «همهٔ بخش‌ها» در گروه‌های جمع‌شده.
 // دکمه‌ها data-view ندارند تا محاسبهٔ دسترسی و آزمون‌ها همان دکمهٔ اصلی منو را ببینند؛ کلیک = کلیک همان دکمه.
 const QUICK_BY_PERM = [
-  ["*", ["overview", "mgmtreport", "saleswork", "appointments", "fin-reports", "patientfiles"]],
-  ["sales", ["saleswork", "ccsalmani", "surgeryleads", "consults", "appointments"]],
+  ["*", ["mgmtreport", "reportsmgmt", "saleswork", "appointments", "clinicday", "reception", "hospital", "doctor", "fin-reports", "patientfiles", "auditlog"]],
+  ["sales", ["saleswork", "ccsalmani", "ccmohseni", "ccampoule", "surgeryleads", "instagramleads", "websiteintake", "consults", "appointments", "clinicday", "voip", "sms"]],
   ["booking", ["appointments", "clinicday", "schedule"]],
-  ["reception", ["reception", "admitted", "patientfiles", "preopcheck"]],
+  ["reception", ["reception", "admitted", "billing", "patientaccount", "intake", "patientfiles", "clinicday", "appointments", "preopcheck"]],
   ["fin-reception", ["billing", "patientaccount"]], ["finance-p", ["billing", "patientfinance", "surgerycontrol"]],
-  ["surgery", ["hospital", "preopcheck", "doctor", "surgerycontrol"]], ["doctor", ["doctor", "hospital", "consults"]],
-  ["support", ["postop", "supportvisits", "nutrition", "appointments"]], ["ampoule", ["ampoulefile", "ccampoule"]],
-  ["beauty", ["beautycalls", "beautyconsult", "beautysales", "beautyrepeat"]],
-  ["fin", ["fin-receipts", "fin-vouchers", "fin-review", "fin-reports"]], ["club", ["club", "sms"]], ["marketing", ["contentsheet", "adsmanual"]],
+  ["surgery", ["hospital", "preopcheck", "patientfinance", "doctor", "surgerycontrol", "patientfiles"]], ["doctor", ["doctor", "hospital", "consults", "patientfiles"]],
+  ["support", ["postop", "supportvisits", "nutrition", "groupsessions", "ampoulefile", "appointments", "club"]], ["ampoule", ["ccampoule", "ampoulepool", "ampoulefile"]],
+  ["beauty", ["beautycalls", "beautyconsult", "beautysales", "beautyrepeat", "beautyfile", "club", "sms"]],
+  ["fin", ["fin-receipts", "fin-vouchers", "fin-review", "fin-reports", "fin-cheques", "fin-installments", "fin-pettycash", "fin-treasury"]], ["club", ["club", "sms"]], ["marketing", ["contentsheet", "adsmanual", "instagramleads", "websiteintake", "sms"]],
 ];
 function quickViewsFor(me = internal.me) {
   const perms = permsFor(me), out = [];
@@ -77,7 +77,7 @@ function quickViewsFor(me = internal.me) {
     if (p === "*" ? !perms.includes("*") : (perms.includes("*") || !perms.includes(p))) continue;
     for (const v of views) if (!out.includes(v) && canView(v) && document.querySelector(`.nav-subitem[data-view="${v}"]`)) out.push(v);
   }
-  return out.slice(0, 6);
+  return out.slice(0, 12);
 }
 function renderQuickNav() {
   const menu = byId("more-menu"); if (!menu) return;
@@ -524,3 +524,25 @@ function v5LiveRole() {
 }
 markDemoOnly();
 document.addEventListener("clinic:view", e => { const v = byId(`view-${e.detail}`); if (v) { markDemoOnly(v); liveLabels(v); } v5LiveRole(); });
+
+// ---------- بند ۲: منوی نقش‌محور، صفحهٔ آغازین، عنوان تکراری ----------
+// منوی هر نقش = سه گزینهٔ بالا + «پرکاربردهای من» (حداکثر ۱۲). «همهٔ بخش‌ها» فقط برای مدیر؛ بقیه با جست‌وجوی ⌘K.
+// صفحهٔ آغازین همه «کارهای امروز من». «حساب من» فقط در منوی آدمک.
+if (!location.hash) history.replaceState(null, "", "#mydesk");
+function v5RoleNav() {
+  const mgr = permsFor(internal.me).includes("*");
+  document.body.classList.toggle("nav-manager", mgr);
+  let hint = byId("v5-more-hint");
+  if (!mgr && !hint && byId("nav-quick")) { hint = action("", () => byId("command-open")?.click(), "nav-item v5-more-hint"); hint.id = "v5-more-hint"; hint.append(icon("search"), el("span", "صفحه‌های دیگر"), el("kbd", "⌘K")); byId("nav-quick").after(hint); }
+  if (hint) hint.hidden = mgr || !byId("nav-quick");
+}
+function v5DupTitle(view) {
+  const h1 = byId("page-title")?.textContent.trim(), head = view?.querySelector(":scope > .section-heading"); if (!head) return;
+  const h2 = head.querySelector("h2"); if (!h2) return;
+  const dup = h2.textContent.trim() === h1 || !!document.querySelector(".topbar.v5-top");
+  h2.classList.toggle("sr-title", dup);
+  head.classList.toggle("sr-head", dup && ![...head.children].some(c => !c.contains(h2) && c.getClientRects().length));
+}
+document.addEventListener("clinic:view", e => { setTimeout(() => { v5RoleNav(); v5DupTitle(byId(`view-${e.detail}`)); }, 0); });
+byId("internal-me")?.addEventListener("change", () => setTimeout(v5RoleNav, 0));
+document.addEventListener("DOMContentLoaded", () => setTimeout(v5RoleNav, 0));

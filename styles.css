@@ -2937,7 +2937,7 @@ html[data-world="rial"] #mydesk-root .desk-main > .text-button { justify-self: s
 @media (max-width: 700px) {
   html[data-world="rial"] .desk-stats { gap: 10px; } html[data-world="rial"] .desk-stat { padding: 12px; gap: 10px; } html[data-world="rial"] .desk-stat strong { font-size: 22px; } html[data-world="rial"] .desk-stat-ico { inline-size: 38px; block-size: 38px; border-radius: 12px; }
   html[data-world="rial"] .desk-hello h3 { font-size: 21px; }
-  html[data-world="rial"] .topbar.v5-top > #command-open { display: none; }
+  
   html[data-world="rial"] .v5-newlead span { display: none; } html[data-world="rial"] .v5-newlead { padding: 0 12px; }
   html[data-world="rial"] .sidebar > .space-switch { display: none; }
 }
@@ -2951,3 +2951,31 @@ html[data-world="rial"] #view-leads > .section-heading, html[data-world="rial"] 
 /* بند ۱ — در اجرای واقعی هیچ نشانهٔ دمو دیده نمی‌شود؛ «کاربر» فقط برای مدیر */
 html body.real-session .demo-only, html body.env-live .demo-only { display: none; }
 body.real-session.is-manager .topbar-actions .internal-me { display: flex; align-items: center; gap: 6px; }
+
+/* بند ۲ — منوی نقش‌محور */
+@media (min-width: 701px) {
+  html[data-world="rial"] body:not(.nav-manager) #nav-all-label, html[data-world="rial"] body:not(.nav-manager) .more-menu > .nav-group, html[data-world="rial"] body:not(.nav-manager) .more-menu > .nav-show-all { display: none; }
+}
+html[data-world="rial"] .v5-more-hint { display: flex; align-items: center; gap: 10px; min-height: 38px; color: var(--muted); }
+html[data-world="rial"] .v5-more-hint[hidden] { display: none; }
+html[data-world="rial"] .v5-more-hint svg { inline-size: 18px; block-size: 18px; }
+html[data-world="rial"] .v5-more-hint kbd { margin-inline-start: auto; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 11px; color: var(--muted); }
+@media (max-width: 700px) { html[data-world="rial"] .v5-more-hint { display: none; } }
+/* «حساب من» فقط در منوی آدمک */
+html[data-world="rial"] .topbar-actions .manager-entry-button { display: none; }
+/* عنوان تکراری: عنوان صفحه فقط بالای صفحه؛ h2 بخش برای صفحه‌خوان می‌ماند */
+html[data-world="rial"] .sr-title, html[data-world="rial"] .view > .section-heading.sr-head { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; }
+/* موبایل: جست‌وجو به‌صورت دکمهٔ آیکونی */
+@media (max-width: 700px) {
+  html[data-world="rial"] .topbar.v5-top > #command-open { display: grid; place-items: center; inline-size: 44px; min-height: 44px; padding: 0; inset-inline-end: 0; top: 0; }
+  html[data-world="rial"] .topbar.v5-top > #command-open :is(span, kbd) { display: none; }
+  html[data-world="rial"] .topbar.v5-top { position: relative; }
+}
+@media (max-width: 700px) {
+  html[data-world="rial"] .topbar.v5-top { display: flex; align-items: center; gap: 8px; }
+  html[data-world="rial"] .topbar.v5-top > div:not(.topbar-actions) { order: 1; flex: 1; min-inline-size: 0; }
+  html[data-world="rial"] .topbar.v5-top > #command-open { order: 2; position: static; flex: none; }
+  html[data-world="rial"] .topbar.v5-top > .topbar-actions { order: 3; }
+}
+html[data-world="rial"] #command-open[data-v5]::before { display: none; }
+@media (max-width: 700px) { html[data-world="rial"] .topbar.v5-top > #command-open[data-v5] { inline-size: 44px; block-size: 44px; border-radius: 14px; } }
