@@ -83,7 +83,7 @@ function leadStageOf(l, s) {
   if (/بی ?‌?پاسخ/.test(l.result || "")) return "noanswer";
   return "";
 }
-function leadSummary(l, s) {
+function lqLeadSummary(l, s) {
   const p = demo.people.find(x => x.id === l.personId) || {}, cases = demo.state.cases.filter(c => c.personId === l.personId);
   const appts = demo.state.appointments.filter(a => a.personId === l.personId).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const next = appts.find(a => a.status === "booked" && a.date >= todayISO), last = appts.filter(a => a.status !== "booked").at(-1);
@@ -145,7 +145,7 @@ if (typeof openLeadDrawer === "function") openLeadDrawer = (orig => function (l,
     const s = ccState(l), stage = leadStageOf(l, s), tags = body.querySelector(".tags");
     d.dataset.stage = stage || "none";
     const stageBox = stage ? leadStageBox(l, s, stage) : null;
-    tags.after(...[stageBox, leadSummary(l, s)].filter(Boolean));
+    tags.after(...[stageBox, lqLeadSummary(l, s)].filter(Boolean));
   } catch (e) { console.warn(e); }
   return r;
 })(openLeadDrawer);

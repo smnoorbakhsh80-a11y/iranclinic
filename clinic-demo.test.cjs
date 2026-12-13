@@ -56,13 +56,17 @@ test('booking retains department, uses the selected doctor for capacity, and nev
  assert.equal(b.department,'تغذیه');
  assert.ok(!d.slots(a.date,'surgery',d.people[2].id,null,{provider:'دکتر ایرانمنش'}).includes(a.time));
  a.department='';a.provider='';const before=JSON.stringify(a);
- assert.throws(()=>d.reschedule(a.id,{...input(d),department:'جراحی',provider:'نامعتبر'}));assert.equal(JSON.stringify(a),before);
+ assert.throws(()=>d.reschedule(a.id,{...input(d),department:'جراحی',provider:'ن'.repeat(81)}));assert.equal(JSON.stringify(a),before);
  assert.throws(()=>d.reschedule(a.id,{...input(d),department:'آمپول',provider:'دکتر ایرانمنش'}));assert.equal(JSON.stringify(a),before);
  a.status='recorded';
  assert.ok(d.slots(a.date,'surgery',d.people[2].id,null,{provider:'دکتر ایرانمنش'}).includes(a.time));
  assert.doesNotThrow(()=>d.book(input(d,{personId:d.people[2].id,provider:'دکتر ایرانمنش'})));
 });
 
+test('booking accepts any doctor name from the schedule (no invalid-provider error)',()=>{
+ const d=create(),a=d.book(input(d,{department:'جراحی',provider:'دکتر تازهٔ جدول نوبت‌دهی'}));
+ assert.equal(a.provider,'دکتر تازهٔ جدول نوبت‌دهی');
+});
 test("booking is distinct from attendance and case creation", () => {
   const d = create(); const a = d.book(input(d));
   assert.equal(a.status, "booked"); assert.equal(d.state.cases.length, 0);
