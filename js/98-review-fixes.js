@@ -37,7 +37,7 @@ document.addEventListener("click", e => {
 function renderPartyLedger(root, s, bar) {
   const type = el("select"), party = el("select"), q = textInput(s.q || "", 60);
   options(type, Object.entries(fin.partyTypes).map(([id, v]) => ({ id, name: v[0] })), s.ptype2 || "company"); q.type = "search"; q.placeholder = "بخشی از شرح سند";
-  const picker = searchableFinPicker(party, () => partyChoices(type.value), "طرف حساب", s.party || "");
+  const picker = searchableFinPicker(party, () => partyChoices(type.value, true), "طرف حساب", s.party || "");
   type.addEventListener("change", () => { s.ptype2 = type.value; s.party = ""; rerenderFin(); }); party.addEventListener("change", () => { s.party = party.value; rerenderFin(); }); q.addEventListener("change", () => { s.q = q.value.trim(); rerenderFin(); });
   bar.append(labelled("نوع طرف حساب", type), labelled("طرف حساب", picker.box), labelled("جست‌وجو در شرح", q));
   if (!s.party) { root.append(el("p", "نوع و نام طرف حساب را انتخاب کنید؛ با تایپ چند حرف فهرست کوتاه می‌شود.", "data-message")); return; }

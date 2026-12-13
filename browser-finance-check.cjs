@@ -52,6 +52,16 @@ const assert = require('node:assert/strict');
     assert.ok((await status('fin-receipts')).includes('سند'), await status('fin-receipts'));
     console.log('PASS receipt by POS: «۲ میلیون» rial saved with an automatic voucher; finance pages closed to other staff.');
 
+    await run(`finState['fin-receipts'].open='new';rerenderFin()`); await wait(20);
+    await run(set('#fin-receipts-root', 'طرف حساب از نوع', 'party') + `;const t=Array.from(document.querySelectorAll('#fin-receipts-root label')).find(l=>l.querySelector(':scope>span')?.textContent==='نوع طرف حساب').querySelector('select');t.value='company';t.dispatchEvent(new Event('change'));document.querySelector('#fin-receipts-root .party-plus').click()`); await wait(20);
+    await run(`const d=document.querySelector('.party-dialog');d.querySelector('.party-add input').value='شرکت تازهٔ آزمایشی';d.querySelector('.party-add button').click()`); await wait(40);
+    assert.equal(await run(`document.querySelector('#fin-receipts-root select[aria-label="طرف حساب"]').selectedOptions[0].textContent`), 'شرکت تازهٔ آزمایشی');
+    await run(`document.querySelector('#fin-receipts-root .party-plus').click()`); await wait(20);
+    await run(`const li=()=>Array.from(document.querySelectorAll('.party-dialog .party-list li')).find(x=>x.textContent.includes('شرکت تازهٔ آزمایشی'));li().querySelector('button').click();li().querySelector('button').click()`); await wait(40);
+    assert.ok(await run(`fin.parties.find(p=>p.name==='شرکت تازهٔ آزمایشی').hidden===true && !Array.from(document.querySelector('#fin-receipts-root select[aria-label="طرف حساب"]').options).some(o=>o.textContent==='شرکت تازهٔ آزمایشی')`));
+    await run(`document.querySelector('.party-dialog').close()`);
+    console.log('PASS counterparty «+»: add selects the new party; delete removes it from the list.');
+
     // Petty cash: holder records, accountant approves; return needs a note.
     await as('reception'); await go('fin-pettycash');
     await run(`Array.from(document.querySelectorAll('#fin-pettycash-root button')).find(b=>b.textContent==='ثبت هزینهٔ تنخواه').click()`); await wait(20);

@@ -20,7 +20,60 @@ function finMoney(value = "") { const i = moneyField(el("input")); i.value = val
 const finRead = i => Number(parseRial(i.value) || 0);
 const finQuantity = value => Number(normalizeDigits(String(value)).replace(/٫/g,"."));
 function finSel(choices, value, blank) { const s = el("select"); options(s, [...(blank ? [{ id: "", name: blank }] : []), ...choices.map(c => Array.isArray(c) ? { id: c[0], name: c[1] } : c)], value); return s; }
-const partyChoices = type => type === "patient" ? demo.people.map(p => [p.id, p.name]) : fin.parties.filter(p => p.type === type).map(p => [p.id, p.name]);
+const partyChoices = (type, all = false) => type === "patient" ? demo.people.map(p => [p.id, p.name]) : fin.parties.filter(p => p.type === type && (all || !p.hidden)).map(p => [p.id, p.name]);
+const activeParties = () => fin.parties.filter(p => p.type !== "patient" && !p.hidden);
+// دکمهٔ «+» کنار هر کادر طرف حساب: افزودن تازه و حذف از فهرست (۱۴۰۵/۰۹/۲۲).
+// refill فهرست همان کادر را دوباره می‌سازد؛ added طرف حسابِ تازه است (برای انتخاب خودکار).
+function partyPlus(select, refill) {
+  if (!session.demo && !["fin", "finance-p", "fin-reception"].some(p => can(p))) return null;
+  const b = action("+", () => partyDialog(added => refill(added)), "party-plus");
+  b.title = "افزودن یا حذف طرف حساب"; b.setAttribute("aria-label", "افزودن یا حذف طرف حساب");
+  const listen = () => { if (!select.isConnected) document.removeEventListener("fin:parties", listen); else refill(null); };
+  document.addEventListener("fin:parties", listen);
+  return b;
+}
+function partyDialog(onAdd) {
+  const d = el("dialog", undefined, "pc-dialog party-dialog"), title = el("h2", "طرف حساب‌ها"); title.id = `pt-${Date.now()}`; d.setAttribute("aria-labelledby", title.id);
+  const name = textInput("", 100); name.placeholder = "نام طرف حساب تازه"; name.setAttribute("aria-label", "نام طرف حساب تازه");
+  const type = finSel([["company", "شرکت"], ["person", "شخص"], ["hospital", "بیمارستان"], ...Object.entries(fin.partyTypes).filter(([k]) => !["patient", "company", "person"].includes(k)).map(([k, v]) => [k, v[0]])], "company"); type.setAttribute("aria-label", "نوع طرف حساب تازه");
+  const search = textInput("", 70); search.type = "search"; search.placeholder = "جست‌وجو برای حذف یا بازگرداندن…"; search.setAttribute("aria-label", "جست‌وجوی طرف حساب");
+  const msg = el("p", "", "data-message warning"); msg.setAttribute("role", "status"); msg.hidden = true;
+  const say = t => { msg.textContent = t; msg.hidden = !t; };
+  const list = el("ul", undefined, "party-list"), gone = el("details", undefined, "party-gone"), goneList = el("ul", undefined, "party-list"), goneSum = el("summary"); gone.append(goneSum, goneList);
+  const changed = () => { storeSoon(); document.dispatchEvent(new Event("fin:parties")); draw(); };
+  const row = p => {
+    const li = el("li"), label = el("span", p.name); label.append(el("small", fin.partyTypes[p.type][0], "muted"));
+    let sure = false;
+    const b = action(p.hidden ? "بازگرداندن" : "حذف", () => {
+      if (!p.hidden && !sure) { sure = true; b.textContent = "حذف شود؟"; b.classList.add("sure"); return; }
+      try { finUser(); fin.setPartyActive(p.id, !!p.hidden); say(""); changed(); } catch (e) { say(e.message); sure = false; b.textContent = p.hidden ? "بازگرداندن" : "حذف"; b.classList.remove("sure"); }
+    }, "text-button");
+    b.type = "button"; li.append(label, b); return li;
+  };
+  const draw = () => {
+    const q = finSearchKey(search.value), all = fin.parties.filter(p => p.type !== "patient" && finSearchKey(p.name).includes(q));
+    list.replaceChildren(...all.filter(p => !p.hidden).map(row));
+    const hid = all.filter(p => p.hidden); goneList.replaceChildren(...hid.map(row)); gone.hidden = !hid.length; goneSum.textContent = `حذف‌شده‌ها (${faDigits(hid.length)})`;
+  };
+  const add = () => { try { finUser(); const p = fin.saveParty({ name: name.value, type: type.value }); storeSoon(); d.close(); onAdd(p); document.dispatchEvent(new Event("fin:parties")); } catch (e) { say(e.message); } };
+  name.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+  search.addEventListener("input", draw);
+  const addRow = el("div", undefined, "party-add"); addRow.append(name, type, action("افزودن", add));
+  d.append(title, addRow, msg, search, list, gone, el("p", "بیمار از پذیرش ثبت می‌شود. حذف، سندهای قبلی را تغییر نمی‌دهد.", "muted"), action("بستن", () => d.close(), "text-button"));
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d); draw(); d.showModal(); name.focus();
+}
+// کادرِ فهرستِ سادهٔ طرف حساب (بدون انتخاب نوع): کادر + دکمهٔ «+».
+function withPartyPlus(select, choices, blank) {
+  const box = el("span", undefined, "party-field");
+  const plus = partyPlus(select, added => {
+    const list = choices(), byName = list.some(c => c[0] === c[1]), key = added ? (byName ? added.name : added.id) : select.value;
+    if (key && !list.some(c => c[0] === key)) list.push([key, added ? added.name : [...select.options].find(o => o.value === key)?.textContent || key]);
+    options(select, [...(blank ? [{ id: "", name: blank }] : []), ...list.map(([id, name]) => ({ id, name }))], key);
+    if (added) select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  box.append(select, ...(plus ? [plus] : [])); return box;
+}
 const finSearchKey = v => normalizeDigits(String(v || "")).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s‌]+/g, " ").trim().toLowerCase();
 function searchableFinPicker(select, choices, label, initial = "") {
   const box = el("span", undefined, "fin-search-picker"), search = textInput("", 70);
@@ -39,10 +92,16 @@ function partyPicker(grid, type = "patient", value = "") {
   const t = field(grid, "نوع طرف حساب", finSel(types, type)), p = el("select");
   p.setAttribute("aria-label", "طرف حساب");
   const picker = searchableFinPicker(p, () => partyChoices(t.value), "طرف حساب", value);
-  const wrapped = field(grid, "طرف حساب", picker.box);
-  t.addEventListener("change", () => picker.reset(""));
+  const holder = el("span", undefined, "party-field"), plus = partyPlus(p, added => {
+    if (added && [...t.options].some(o => o.value === added.type)) { t.value = added.type; picker.reset(added.id); p.dispatchEvent(new Event("change", { bubbles: true })); }
+    else picker.reset(p.value);
+  });
+  holder.append(picker.box, ...(plus ? [plus] : []));
+  const wrapped = field(grid, "طرف حساب", holder);
+  if (plus) plus.hidden = t.value === "patient";
+  t.addEventListener("change", () => { picker.reset(""); if (plus) plus.hidden = t.value === "patient"; });
   return { get: () => p.value, select: wrapped, input: p, type: t, configure(allowed, preferred, id = "") {
-    options(t, types.filter(([k]) => allowed.includes(k)).map(([id,name]) => ({id,name})), preferred); picker.reset(id);
+    options(t, types.filter(([k]) => allowed.includes(k)).map(([id,name]) => ({id,name})), preferred); picker.reset(id); if (plus) plus.hidden = t.value === "patient";
   } };
 }
 function finTable(root, headers, rows, empty) {
@@ -78,7 +137,7 @@ function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId
         inputs.chequeId.addEventListener("change", () => { const c = available.find(c => c.id === inputs.chequeId.value); amount.value = c ? formatRial(String(c.amount)) : ""; sum(); });
       } else amount.readOnly = false;
       if (v === "cheque") { put("chequeNo", textInput("", 30), "شمارهٔ چک"); if (dirOf() === "in") { put("chequeBank", textInput("", 60), "بانک صادرکننده"); put("sayadi", textInput("", 20), "شمارهٔ صیادی"); } else put("bankId", finSel(fin.banks.filter(b => b.hasCheque).map(b => [b.id, bankLabel(b)]), "bank-a"), "حساب جاری"); put("dueDate", dateInput(""), "سررسید"); }
-      if (v === "credit" || v === "party") { put("partyId", finSel(fin.parties.filter(p => p.type !== "patient").map(p => [p.id, p.name]), "", "طرف حساب"), "طرف حساب"); inputs.partyId.dataset.searchable = "1"; }
+      if (v === "credit" || v === "party") { const choices = () => activeParties().map(p => [p.id, p.name]); put("partyId", finSel(choices(), "", "طرف حساب"), "طرف حساب"); inputs.partyId.dataset.searchable = "1"; const holder = withPartyPlus(inputs.partyId, choices, "طرف حساب"); slot.append(holder); }
       if (v === "deposit") put("depositId", finSel(fin.data.deposits.filter(dp => dp.patientId === patientId() && fin.depositFree(dp) > 0).map(dp => [dp.id, `ودیعهٔ ${jalaliText(dp.date)} · آزاد ${rial(fin.depositFree(dp))}`]), "", "ودیعهٔ آزاد بیمار"), "ودیعه");
     };
     method.addEventListener("change", () => { draw(); sum(); }); amount.addEventListener("input", sum); amount.addEventListener("blur", sum); slot.addEventListener("change", sum); draw();
@@ -205,7 +264,7 @@ function renderCheques(root) {
   for (const c of list) {
     const tr = el("tr"); for (const v of [faDigits(c.no), c.direction === "in" ? "دریافتی" : "پرداختی", c.bank, c.partyId ? partyName(c.partyId) : "—", rial(c.amount), c.dueDate ? jalaliText(c.dueDate) : "—", fin.chequeStatus[c.status]]) tr.append(el("td", v));
     const td = el("td"), next = fin.transitions[c.direction][c.status] || [];
-    if (next.length) { const to = finSel(next.map(k => [k, fin.chequeStatus[k]]), next[0]), bank = finSel(fin.banks.map(b => [b.id, bankLabel(b)]), c.bankId || "bank-a"), pt = finSel(fin.parties.filter(p => p.type !== "patient").map(p => [p.id, p.name]), "", "خرج به"), fee = finMoney(); pt.dataset.searchable = "1"; fee.placeholder = "کارمزد برگشت"; for (const [n, l] of [[to, "تغییر وضعیت به"], [bank, "بانک"], [pt, "خرج به طرف حساب"], [fee, "کارمزد برگشت"]]) n.setAttribute("aria-label", l); td.append(to, bank, pt, fee, action("ثبت", () => guarded(finStatus("fin-cheques"), () => { finUser(); fin.chequeAction(c.id, to.value, { bankId: bank.value, partyId: pt.value, fee: finRead(fee) }); rerenderFin(); message(finStatus("fin-cheques"), `چک ${faDigits(c.no)}: ${fin.chequeStatus[to.value]}`); }), "text-button")); }
+    if (next.length) { const to = finSel(next.map(k => [k, fin.chequeStatus[k]]), next[0]), bank = finSel(fin.banks.map(b => [b.id, bankLabel(b)]), c.bankId || "bank-a"), pt = finSel(activeParties().map(p => [p.id, p.name]), "", "خرج به"), fee = finMoney(); pt.dataset.searchable = "1"; fee.placeholder = "کارمزد برگشت"; for (const [n, l] of [[to, "تغییر وضعیت به"], [bank, "بانک"], [pt, "خرج به طرف حساب"], [fee, "کارمزد برگشت"]]) n.setAttribute("aria-label", l); td.append(to, bank, withPartyPlus(pt, () => activeParties().map(p => [p.id, p.name]), "خرج به"), fee, action("ثبت", () => guarded(finStatus("fin-cheques"), () => { finUser(); fin.chequeAction(c.id, to.value, { bankId: bank.value, partyId: pt.value, fee: finRead(fee) }); rerenderFin(); message(finStatus("fin-cheques"), `چک ${faDigits(c.no)}: ${fin.chequeStatus[to.value]}`); }), "text-button")); }
     tr.append(td); body.append(tr);
   }
   if (!list.length) emptyRow(body, "چکی با این فیلتر نیست.", 8);
@@ -554,10 +613,12 @@ function clubTabs(root, names, cur, set) { const row = el("div", undefined, "bt-
 function renderTreasury(root) {
   const s = finS("fin-treasury", { tab: "invoices" });
   clubTabs(root, { invoices: "فاکتور بیمارستانی شرکت‌ها", exchange: "صرافی، دلار و سکه" }, s.tab, k => { s.tab = k; rerenderFin(); });
-  const hospitals = fin.parties.filter(p => p.hospital), companies = fin.parties.filter(p => p.type === "company" && !p.hospital);
+  const hospitals = fin.parties.filter(p => p.hospital && !p.hidden), companies = fin.parties.filter(p => p.type === "company" && !p.hospital && !p.hidden);
   if (s.tab === "invoices") {
     const f = el("form", undefined, "panel bt-form"), g = section(f, "فاکتور تازه", "خالص = مبلغ − کسر بیمارستان − کارمزد شرکت (از مبلغ پس از کسر).");
-    const h = field(g, "بیمارستان", finSel(hospitals.map(p => [p.id, p.name]), hospitals[0]?.id)), co = field(g, "شرکت", finSel(companies.map(p => [p.id, p.name]), "supplier-1")), dt = field(g, "تاریخ فاکتور", dateInput(todayISO)), amt = field(g, "مبلغ فاکتور (ریال)", finMoney()), dp = field(g, "کسر بیمارستان ٪", textInput("10", 3)), fp = field(g, "کارمزد شرکت ٪", textInput("6", 3));
+    const hs = finSel(hospitals.map(p => [p.id, p.name]), hospitals[0]?.id), cs = finSel(companies.map(p => [p.id, p.name]), "supplier-1");
+    field(g, "بیمارستان", withPartyPlus(hs, () => fin.parties.filter(p => p.hospital && !p.hidden).map(p => [p.id, p.name]))); field(g, "شرکت", withPartyPlus(cs, () => fin.parties.filter(p => p.type === "company" && !p.hospital && !p.hidden).map(p => [p.id, p.name])));
+    const h = hs, co = cs, dt = field(g, "تاریخ فاکتور", dateInput(todayISO)), amt = field(g, "مبلغ فاکتور (ریال)", finMoney()), dp = field(g, "کسر بیمارستان ٪", textInput("10", 3)), fp = field(g, "کارمزد شرکت ٪", textInput("6", 3));
     const out = el("p", undefined, "muted"); f.append(out); const calc = () => { const k = fin.companyCalc(finRead(amt), Number(normalizeDigits(dp.value)) || 0, Number(normalizeDigits(fp.value)) || 0); out.textContent = `کسر ${rial(k.deduct)} · کارمزد ${rial(k.fee)} · خالص قابل دریافت ${rial(k.net)}`; }; for (const n of [amt, dp, fp]) n.addEventListener("change", calc); amt.addEventListener("blur", calc);
     h.addEventListener("change", () => { dp.value = String(fin.party(h.value).deductPercent ?? 10); calc(); });
     actionsBar(f, submitButton("ثبت فاکتور و سند")); f.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("fin-treasury"), () => { finUser(); const inv = fin.saveCompanyInvoice({ date: readDate(dt), hospitalId: h.value, companyId: co.value, amount: finRead(amt), deductPercent: Number(normalizeDigits(dp.value)), feePercent: Number(normalizeDigits(fp.value)) }); rerenderFin(); message(finStatus("fin-treasury"), `فاکتور ${faDigits(inv.no)} ثبت شد؛ خالص ${rial(inv.net)}.`); }); });

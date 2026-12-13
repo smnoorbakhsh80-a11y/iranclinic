@@ -370,3 +370,16 @@ test("reception catalog: spartina deducts its dose in mg, mounjaro one pen of it
   assert.equal(f.stock("p-spartina-cc", "wh-central"), before - 5);
   assert.equal(f.stock("p-mounjaro-75", "wh-central"), m75 - 1);
 });
+
+test("counterparty can be added with any type, removed from lists and restored; balances block removal", () => {
+  const { f } = setup();
+  const h = f.saveParty({ name: "بیمارستان آزمایشی تازه", type: "hospital" });
+  assert.equal(h.type, "company"); assert.ok(h.hospital);
+  f.setPartyActive(h.id, false); assert.equal(f.party(h.id).hidden, true);
+  assert.equal(f.saveParty({ name: "بیمارستان آزمایشی تازه", type: "company" }).id, h.id); assert.ok(!f.party(h.id).hidden);
+  assert.throws(() => f.saveParty({ name: "کسی", type: "patient" }));
+  assert.throws(() => f.setPartyActive("or-team", false));
+  const p = f.saveParty({ name: "طرف حساب دارای مانده", type: "person" });
+  f.saveReceipt({ direction: "out", date: DAY, partyId: p.id, payments: [{ method: "cash", amount: 1000, boxId: "box-cash" }] });
+  assert.throws(() => f.setPartyActive(p.id, false), /مانده/);
+});

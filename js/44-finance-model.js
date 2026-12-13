@@ -77,9 +77,23 @@ function createFinance(d, today) {
   };
   function saveParty({ name, type }) {
     name = String(name || "").trim();
-    if (name.length < 2 || name.length > 100 || !["company", "person"].includes(type)) fail("نام و نوع طرف حساب را کامل کنید.");
-    if (banks.some(b => norm(b.name) === norm(name)) || parties.some(p => norm(p.name) === norm(name))) fail("این نام قبلاً در تعاریف ثبت شده است.");
-    const p = { id: id("supplier"), name, type, supplier: true }; parties.push(p); return p;
+    // «بیمارستان» یک شرکت است که در فهرست بیمارستان‌های محل عمل هم می‌آید.
+    const hospital = type === "hospital"; if (hospital) type = "company";
+    if (name.length < 2 || name.length > 100 || !partyTypes[type] || type === "patient") fail("نام و نوع طرف حساب را کامل کنید.");
+    const old = parties.find(p => norm(p.name) === norm(name));
+    if (old?.hidden) { delete old.hidden; return old; }
+    if (banks.some(b => norm(b.name) === norm(name)) || old) fail("این نام قبلاً در تعاریف ثبت شده است.");
+    const p = { id: id("supplier"), name, type, supplier: true, ...(hospital ? { hospital: name.replace(/^بیمارستان\s*/, ""), deductPercent: 10 } : {}) }; parties.push(p); return p;
+  }
+  // حذف از فهرست = پنهان‌کردن؛ سندهای قبلی و مانده‌ها به همین شناسه وصل‌اند و دست نمی‌خورند.
+  function setPartyActive(pid, active) {
+    const p = parties.find(x => x.id === pid) || fail("طرف حساب معتبر نیست.");
+    if (active) { delete p.hidden; return p; }
+    if (p.type === "patient") fail("بیمار از فهرست طرف حساب حذف نمی‌شود.");
+    if (["or-team", "crm-walkin"].includes(pid)) fail("این طرف حساب را خود برنامه استفاده می‌کند و حذف نمی‌شود.");
+    const bal = journal().filter(j => j.tafsili === `party:${pid}`).reduce((n, j) => n + j.debit - j.credit, 0);
+    if (bal) fail(`«${p.name}» ماندهٔ ${Math.abs(bal).toLocaleString("fa-IR")} ریال دارد؛ اول تسویه کنید.`);
+    p.hidden = true; return p;
   }
   const partyAccount = pid => ({ moein: partyTypes[party(pid).type][1], tafsili: `party:${pid}` });
   const tafsiliName = t => { if (!t) return ""; const [k, v] = t.split(":"); return k === "party" ? (parties.find(p => p.id === v)?.name || d.people.find(p => p.id === v)?.name || v) : k === "box" ? boxes.find(b => b.id === v)?.name : k === "bank" ? banks.find(b => b.id === v)?.name : k === "exchange" ? exchanges.find(x => x.id === v)?.name : k === "section" ? (typeof sections !== "undefined" ? sections.find(x => x.id === v)?.name : v) : k === "product" ? products.find(p => p.id === v)?.name : k === "asset" ? F.fixedAssets.find(x=>x.id===v)?.name || v : k === "wh" ? warehouses.find(w => w.id === v)?.name : v; };
@@ -763,7 +777,7 @@ function createFinance(d, today) {
     const snap = { seq: F.seq, years: fiscalYears.map(y => y.lastRefNo), fest: festivals.map(f => f.used), data: Object.fromEntries(KEYS.map(k => [k, JSON.parse(JSON.stringify(F[k]))])) };
     try { return fn(...args); } catch (e) { F.seq = snap.seq; fiscalYears.forEach((y, i) => { y.lastRefNo = snap.years[i]; }); festivals.forEach((f, i) => { f.used = snap.fest[i]; }); for (const k of KEYS) { const byId = new Map(F[k].map(o => [o.id, o])); F[k].length = 0; for (const saved of snap.data[k]) { const o = byId.get(saved.id); if (o) { for (const key of Object.keys(o)) delete o[key]; Object.assign(o, saved); F[k].push(o); } else F[k].push(saved); } } throw e; }
   };
-  const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
+  const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, setPartyActive, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
     post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, addChequebook, registerCheque, chequeAction, dueCheques, overdueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
     saveService, saveFixedAsset, serviceMaterials, computeBill, saveBill, correctReceptionInvoice, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
   const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "correctReceptionInvoice", "saveFixedAsset", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
