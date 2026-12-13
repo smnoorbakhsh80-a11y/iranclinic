@@ -622,3 +622,85 @@ ccRecord = (orig => function (l, view, owner, amp) {
   record.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save?.click(); } });
   return record;
 })(ccRecord);
+
+// ---------- بند ۵: سر پروندهٔ چسبان، فیلتر ماندگار، اقدام سریع ردیف، شمار صف روی منو ----------
+// قدم بعدِ هر لید از وضعیت خودش؛ هشدارها: داغِ بی‌پیگیری، نیامدن، مدارک ناقص، شمارهٔ ناموجود.
+function ccNextStep(l, s) {
+  if (s.done) return "عمل انجام شده؛ پیگیری بعد عمل با پشتیبانی است.";
+  if (s.planned) return `آماده‌سازی قبل عمل تا ${dayLabel(s.planned.date)}`;
+  if (s.q.noshow) return "نیامد؛ تماس و تنظیم نوبت مجدد";
+  if (s.q.booked && s.a) return `یادآوری نوبت ${dayLabel(s.a.date)}${s.a.time ? ` ساعت ${faDigits(s.a.time)}` : ""}`;
+  if (s.open) return new Date(s.open.dueAt) <= new Date(demo.now()) ? `پیگیری ${faDigits(s.open.attempt || 1)} سررسیده؛ همین حالا تماس بگیرید` : `پیگیری ${faDigits(s.open.attempt || 1)} در ${timestamp(s.open.dueAt)}`;
+  if (!s.result) return "تماس اول و ثبت نتیجه";
+  return "ثبت نتیجهٔ تماس بعدی";
+}
+function ccAlerts(l, s) {
+  const out = [], p = demo.people.find(x => x.id === l.personId);
+  if (staleHotLeads().some(x => x.l.id === l.id)) out.push(["لید داغ بیش از ۲۴ ساعت بی‌پیگیری", "danger"]);
+  if (s.q.noshow) out.push(["عدم حضور در نوبت", "danger"]);
+  if (s.open && new Date(s.open.dueAt) < new Date(Date.now() - 864e5)) out.push(["پیگیری بیش از یک روز عقب افتاده", "amber"]);
+  if (!p?.phone) out.push(["شمارهٔ تماس ثبت نشده", "amber"]);
+  if (s.planned) { const c = demo.state.cases.find(x => x.personId === l.personId && x.service === "surgery"); const open = c ? demo.mizitoChecklist(c.id).filter(i => i.index !== undefined && !i.done).length : 0; if (open) out.push([`${faDigits(open)} مدرک قبل عمل ناقص`, "amber"]); }
+  return out;
+}
+ccRecord = (orig => function (l) {
+  const record = orig.apply(this, arguments), head = record.querySelector(".cc-record-head"); if (!head) return record;
+  const s = ccState(l), strip = el("div", undefined, "cc-head-strip");
+  const nx = el("p", undefined, "cc-next"); nx.append(el("b", "قدم بعد: "), el("span", ccNextStep(l, s))); strip.append(nx);
+  const al = ccAlerts(l, s); if (al.length) { const ul = el("ul", undefined, "cc-alerts"); ul.setAttribute("aria-label", "هشدارها"); for (const [t, tone] of al) ul.append(el("li", t, `tone-${tone}`)); strip.append(ul); }
+  head.append(strip); head.classList.add("is-sticky");
+  return record;
+})(ccRecord);
+
+// فیلترها برای هر کاربر می‌مانند (فقط در اجرای واقعی؛ دمو هر بار تازه است). تاریخ دلخواه ذخیره نمی‌شود، فقط بازهٔ آماده.
+const filterKey = () => `filters:${session.user?.username || internal.me}`;
+const filtersLive = () => !session.demo && !!session.user;
+function readFilters() { try { return JSON.parse(localStorage.getItem(filterKey()) || "{}"); } catch { return {}; } }
+function saveFilter(name, st, keys) {
+  if (!filtersLive()) return; const all = readFilters(), o = {};
+  for (const k of keys) if (st[k] !== undefined) o[k] = st[k];
+  if (o.preset === "custom") delete o.preset;
+  all[name] = o; try { localStorage.setItem(filterKey(), JSON.stringify(all)); } catch {}
+}
+function applyFilter(name, st) {
+  const f = readFilters()[name]; if (!f) return false;
+  Object.assign(st, f); if (f.preset) Object.assign(st, rangeFor(f.preset)); return true;
+}
+const filtersApplied = new Set();
+const CC_KEYS = ["preset", "queue", "source", "warm"], LEADS_KEYS = ["preset", "queue", "owner", "source", "service"];
+renderOperatorSheets = (orig => function () {
+  const view = document.querySelector(".view.active")?.id?.replace("view-", "");
+  if (filtersLive() && operatorViews[view] && !filtersApplied.has(view)) { filtersApplied.add(view); const st = ccView[view] ||= { preset: "all", from: "", to: "", queue: "today", source: "all", open: null }; if (applyFilter(view, st)) st.queuePicked = true; }
+  const r = orig.apply(this, arguments);
+  if (operatorViews[view] && ccView[view]) saveFilter(view, ccView[view], CC_KEYS);
+  // اقدام سریع در ردیف: تماس و پرونده کنار نام
+  const root = byId(`${view}-table`);
+  for (const tr of root?.querySelectorAll("tr[data-lead-id]") || []) {
+    const td = tr.querySelector("td"); if (!td || td.querySelector(".lq-quick-inline")) continue;
+    const l = demo.state.leads.find(x => x.id === tr.dataset.leadId), p = l && demo.people.find(x => x.id === l.personId); if (!l) continue;
+    const box = el("span", undefined, "lq-quick-inline");
+    if (/[0-9۰-۹]{6,}/.test(p?.phone || "")) { const a = el("a", undefined, "lq-btn"); a.href = `tel:${p.phone}`; a.title = "تماس"; a.setAttribute("aria-label", `تماس با ${person(l.personId)}`); a.append(icon("phone-call")); a.addEventListener("click", e => e.stopPropagation()); box.append(a); }
+    td.append(box);
+  }
+  return r;
+})(renderOperatorSheets);
+renderLeads = (orig => function () {
+  if (filtersLive() && !filtersApplied.has("leads")) { filtersApplied.add("leads"); applyFilter("leads", leadsState); }
+  const r = orig.apply(this, arguments); saveFilter("leads", leadsState, LEADS_KEYS); return r;
+})(renderLeads);
+byId("internal-me")?.addEventListener("change", () => filtersApplied.clear());
+
+// شمار صف روی منو: کارهای «کارهای امروز من» روی همان گزینهٔ منو
+function v5NavCounts() {
+  if (typeof deskQueues !== "function" || !demo.state?.leads) return;
+  const per = {}; for (const q of deskQueues()) if (q.n) per[q.view] = (per[q.view] || 0) + q.n;
+  for (const b of document.querySelectorAll(".sidebar .nav-item[data-view], .sidebar .nav-quick-item[data-quick-view]")) {
+    const v = b.dataset.view || b.dataset.quickView; if (v === "leads") continue;
+    let badge = b.querySelector(":scope > .v5-badge"); const n = per[v] || 0;
+    if (!n) { badge?.remove(); continue; }
+    if (!badge) { badge = el("b", "", "v5-badge"); b.append(badge); }
+    badge.textContent = faDigits(n > 99 ? "99+" : n); badge.title = `${faDigits(n)} کار باز`;
+  }
+}
+let v5CountT = 0; const v5CountSoon = () => { clearTimeout(v5CountT); v5CountT = setTimeout(v5NavCounts, 120); };
+document.addEventListener("clinic:view", v5CountSoon); byId("internal-me")?.addEventListener("change", v5CountSoon); document.addEventListener("DOMContentLoaded", v5CountSoon);

@@ -2951,3 +2951,17 @@ html[data-world="rial"] .calendar-day.past { opacity: 1; }
 html[data-world="rial"] .calendar-day.past:not(.filled) { background: var(--surface-2); }
 html[data-world="rial"] .calendar-day.past:not(.filled) .calendar-num { color: var(--muted); }
 html[data-world="rial"] body .calendar-day.filled.past { background: #3b4656; }
+
+/* بند ۵ — سر پروندهٔ چسبان، قدم بعد، هشدارها */
+html[data-world="rial"] .cc-record-head.is-sticky { position: sticky; top: 0; z-index: 6; flex-wrap: wrap; margin: -4px -4px 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 8px 18px -14px rgba(22, 36, 58, .35); }
+html[data-world="rial"] .cc-head-strip { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
+html[data-world="rial"] .cc-next { margin: 0; padding: 6px 12px; border-radius: 10px; background: var(--green-soft); color: var(--green); font-size: 13px; }
+html[data-world="rial"] .cc-alerts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+html[data-world="rial"] .cc-alerts li { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+html[data-world="rial"] .cc-alerts .tone-danger { background: var(--danger-soft); color: var(--danger); }
+html[data-world="rial"] .cc-alerts .tone-amber { background: var(--amber-soft); color: var(--amber); }
+html[data-world="rial"] .lq-quick-inline { display: inline-flex; gap: 4px; margin-inline-start: 8px; vertical-align: middle; }
+html[data-world="rial"] .lq-quick-inline .lq-btn { inline-size: 30px; block-size: 30px; }
+html[data-world="rial"] tr:hover .lq-quick-inline .lq-btn { opacity: 1; }
+html[data-world="rial"] .sidebar .nav-item > .v5-badge, html[data-world="rial"] .sidebar .nav-quick-item > .v5-badge { margin-inline-start: auto; }
+@media (max-width: 700px) { html[data-world="rial"] .cc-record-head.is-sticky { position: static; } }
