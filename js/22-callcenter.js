@@ -34,11 +34,17 @@ function sheetValues(l){
   if(a){values["تاریخ نوبت"]=sheetDate(a.date);if(l.owner==="مسئول آمپول" && /نوبت مطب/.test(l.sheetResult || ""))values["تاریخ نوبت یا پیگیری بعدی (شمسی)"]=sheetDate(a.date);}
   return values;
 }
+const EXIT_GENERIC=/^(عدم تمایل|سایر|کنسل)$/;
+const EXIT_FROM_RESULT=[[/هزینه/,"قیمت"],[/رفت و آمد|شهرستانی/,"مسافت"],[/جای دیگر/,"رقیب"],[/ترس/,"ترس"],[/مخالفت|موارد پزشکی|کیس عمل نیست/,"سایر"]];
 const NEEDS_REASON=/نیازمند پیگیری|نیاز به پیگیری|عدم تمایل|کنسلی بخاطر هزینه|تماس مجدد/;
 function saveOperatorRow(lead,values,view,goBooking=false){
   const isAmp=lead.owner==="مسئول آمپول",firstRaw=values[isAmp?"نتیجه فعلی":"نتیجه اولیه"] || "";
   // نتیجهٔ آخرین پیگیری (نهایی، بعد اولیه) اگر نوبت مطب باشد، همان مسیر نوبت‌دهی را می‌رود؛ نه فقط نتیجهٔ تماس اول.
   const fuRaw=values["نتیجه پیگیری نهایی"]||values["نتیجه پیگیری اولیه"]||values["نتیجه پیگیری"]||"",raw=/نوبت مطب|نوبت کلینیک/.test(fuRaw)&&!/نوبت مطب|نوبت کلینیک/.test(firstRaw)?fuRaw:firstRaw;
+  // علت خروج (بند ۳ دوئت): نتیجه‌های خروج کلی علت از فهرست بسته می‌خواهند؛ نتیجه‌های مشخص خودشان علت دارند.
+  const exitGiven=demo.exitReasonOf(values["علت خروج"]),exitAuto=EXIT_FROM_RESULT.find(([re])=>re.test(raw))?.[1]||"";
+  if(EXIT_GENERIC.test(raw)&&!exitGiven){const e=new Error("علت خروج را از فهرست انتخاب کنید.");e.needsExitReason=true;throw e;}
+  if(exitGiven&&!String(values["توضیح نتیجه"]||"").trim())values["توضیح نتیجه"]=String(values["علت خروج"]).trim();
   const note=String(values[isAmp?"توضیحات":"شرح مکالمه"] || "").trim();if(note.length>300)throw new Error("شرح تماس حداکثر ۳۰۰ نویسه است.");
   const dated=values[isAmp?"تاریخ نوبت یا پیگیری بعدی (شمسی)":lead.owner==="محسنی‌پور"?"تاریخ پیگیری":"تاریخ پیگیری اولیه"] || "";
   const booking=/نوبت مطب|نوبت کلینیک/.test(raw),follow=/پیگیری|بی پاسخ|بی‌پاسخ|تماس مجدد/.test(raw)||(typeof CALL_FOLLOW_RESULTS!=="undefined"&&CALL_FOLLOW_RESULTS.test(raw));
@@ -62,6 +68,7 @@ function saveOperatorRow(lead,values,view,goBooking=false){
   if(lead.consultation.height && lead.consultation.weight)lead.bmi=Number((Number(lead.consultation.weight)/(Number(lead.consultation.height)/100)**2).toFixed(1));
   if(raw)delete lead.backTag; // برچسب «برگشت از …» با نتیجهٔ تازهٔ کارشناس پاک می‌شود
   { const lock = ccSourceLock(lead); if (lock) values["نحوه آشنایی"] = lock; }
+  if(EXIT_GENERIC.test(raw)||exitAuto)lead.exitReason=exitGiven||exitAuto;else delete lead.exitReason;
   lead.sheetData={...values};lead.sheetResult=raw;if(values["توضیح نتیجه"])lead.resultNote=String(values["توضیح نتیجه"]).trim();sheetDrafts.set(lead.id,{...values});
   renderAll();message(`${view}-status`,follow?(due?"تماس و تاریخ پیگیری ثبت شد.":"تماس ثبت شد؛ پیگیری با فاصلهٔ ۴۸ ساعت در صف قرار گرفت."):"اطلاعات این ردیف ثبت شد.");
   if(booking && goBooking)beginBooking(lead,/درمانی/.test(raw)?"therapeutic":/[اآ]مپول/.test(raw)?"ampoule":"obesity");
@@ -377,7 +384,7 @@ function ccNewLead(view, owner) {
   updateIdentity();
   const date = field(amp ? "تاریخ ورود (شمسی)" : "تاریخ دریافت لید", el("input")); date.value = sheetDate(todayISO); date.inputMode = "numeric";
   const sourceChoices = amp ? ampouleOptions["منبع لید"].filter(s => demo.sources.includes(s)) : demo.sources;
-  const source = field("منبع لید", el("select")); options(source, sourceChoices, amp ? "تماس مستقیم ۰۹۲۰" : "تماس مستقیم");
+  const source = field("منبع لید", el("select")); options(source, sourceChoices, amp ? "تماس مستقیم ۰۹۲۰" : "تماس مستقیم"); if (!amp && typeof sourceSelectWithAdd === "function") sourceSelectWithAdd(source);
   const kind = amp ? field("نوع لید", el("select")) : null; if (kind) options(kind, ampouleOptions["نوع لید"]);
   // همان موارد لید اینستاگرام: درخواست، پیج، کانال ورود، فوریت، قد و وزن و BMI
   const req = field("درخواست", leadExtraControl("درخواست")), page = field("پیج", leadExtraControl("پیج")), chan = field("کانال ورود", leadExtraControl("کانال ورود")), urg = field("فوریت", leadExtraControl("فوریت"));

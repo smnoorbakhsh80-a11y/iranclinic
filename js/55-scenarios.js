@@ -23,8 +23,8 @@ function runScenarios(x, { n = 60, days = 150, seed = 11 } = {}) {
     const vdate = addDays(start, Math.floor(rnd() * 8)); if (vdate > today) continue;
     const a = step("نوبت", () => { for (const t of d.slotTimes) { try { return d.book({ personId: p.id, source: src, owner: lead.owner, service, date: vdate, time: t, leadId: lead.id }); } catch (e) { if (!/پر|ظرفیت|رزرو|نوبت دارد/.test(e.message)) throw e; } } throw new Error("ساعت خالی نبود."); }); if (!a) continue; out.booked++;
     const roll = rnd();
-    if (roll < 0.17) { step("عدم حضور", () => d.setStatus(a.id, "no_show")); out.noShow++; continue; }
-    if (roll < 0.23) { step("لغو نوبت", () => d.setStatus(a.id, "cancelled", "انصراف بیمار")); continue; }
+    if (roll < 0.17) { step("عدم حضور", () => d.setStatus(a.id, "no_show", "بی‌پاسخ")); out.noShow++; continue; }
+    if (roll < 0.23) { step("لغو نوبت", () => d.setStatus(a.id, "cancelled", "زمان؛ انصراف بیمار")); continue; }
     step("حضور", () => d.setStatus(a.id, "arrived")); out.arrived++;
     step("پذیرش", () => d.admit(a.id, "اولین مراجعه", "ثبت نشده", "ثبت نشده"));
     if (chance(0.85)) step("صورتحساب صندوق", () => { const svc = fin.services.find(s => s.id === visitSvc[service]); fin.saveBill({ date: vdate, patientId: p.id, appointmentId: a.id, lines: [{ serviceId: svc.id, qty: 1 }], discounts: { center: 0, doctor: 0 }, payments: chance(0.8) ? [{ method: "pos", posId: "pos-1", amount: svc.priceFree }] : [], acceptDebt: true }); out.bills++; });

@@ -3,7 +3,7 @@
 
 // BEGIN CLINIC DEMO MODEL — synthetic records, memory only; no external writes.
 function createClinicDemo(clock = () => new Date(), random = Math.random) {
-  const sources = ["تماس مستقیم", "فرم سایت", "شماره‌های اینستاگرام در شیت", "ارجاع مطب / ارتباط با فروش", "دایرکت اینستا", "باکس اینستا", "تماس مستقیم ۰۹۲۰", "تماس مستقیم ۰۹۲۱ (سایت)", "ورودی مطب (ووایپ)", "واتساپ", "ارجاع پشتیبانی", "تلگرام", "ایتا", "روبیکا", "بله", "پیامک", "فرم BMI", "ارجاع سایر بخش‌ها", "ارجاع", "تماس مستقیم کلینیک"];
+  const sources = ["تماس مستقیم", "فرم سایت", "شماره‌های اینستاگرام در شیت", "ارجاع مطب / ارتباط با فروش", "دایرکت اینستا", "باکس اینستا", "تماس مستقیم ۰۹۲۰", "تماس مستقیم ۰۹۲۱ (سایت)", "ورودی مطب (ووایپ)", "واتساپ", "ارجاع پشتیبانی", "تلگرام", "ایتا", "روبیکا", "بله", "پیامک", "فرم BMI", "ارجاع سایر بخش‌ها", "ارجاع", "تماس مستقیم کلینیک", "نامشخص"];
   const owners = ["محسنی‌پور", "سلمانی"];
   const services = { surgery: "مشاوره جراحی", ampoule: "آمپول", beauty: "زیبایی" };
   const stages = {
@@ -163,6 +163,15 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     return c;
   }
   function hasLeadResult(id){const lead=typeof leadById==="function"?leadById(id):state.leads.find(l=>l.id===id);return !!lead&&(!!String(lead.sheetResult||'').trim()||lead.history.some(h=>h.text.startsWith('نتیجهٔ تماس')));}
+  // منبع سفارشی: فقط با نام معتبر و ثبت‌کننده؛ در فهرست بسته می‌ماند و سابقه‌اش نگه داشته می‌شود.
+  function addSource(name, by = "") {
+    const n = String(name || "").trim().replace(/\s+/g, " ");
+    if (n.length < 2 || n.length > 40) throw new Error("نام منبع ۲ تا ۴۰ نویسه باشد.");
+    if (/^[\d۰-۹\s.,/-]+$/.test(n)) throw new Error("نام منبع نمی‌تواند فقط عدد باشد.");
+    if (sources.some(s => s.replace(/\s+/g, "") === n.replace(/\s+/g, ""))) throw new Error("این منبع در فهرست هست؛ همان را انتخاب کنید.");
+    if (!String(by).trim()) throw new Error("ثبت‌کنندهٔ منبع مشخص نیست.");
+    sources.push(n); (state.customSources ||= []).push({ name: n, by: String(by).trim(), at: stamp() }); return n;
+  }
   function createLead(personId, source, owner, service) {
     requireValue(personId, people.map(p => p.id), "مراجع نمایشی معتبر نیست.");
     requireValue(source, sources, "منبع معتبر نیست.");
@@ -381,7 +390,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (typeof reason !== "string" || reason.length > 200) throw new Error("علت حداکثر ۲۰۰ نویسه است.");
     if (a.status === status) return a;
     if (a.status !== "booked") throw new Error("فقط نوبت رزروشده قابل تغییر وضعیت است.");
+    if (status !== "arrived" && !exitReasonOf(reason)) throw new Error(`علت ${status === "no_show" ? "عدم حضور" : "لغو نوبت"} را از فهرست انتخاب کنید.`);
     a.status = status; if (reason.trim()) a.statusReason = reason.trim();
+    if (status !== "arrived") a.exitReason = exitReasonOf(reason);
     if (status === "arrived") a.arrivedAt = stamp();
     const visitor=state.visitors.find(v=>v.appointmentId===a.id);if(visitor)visitor.status=status;
     const label = { arrived: "حضور ثبت شد", no_show: "عدم مراجعه ثبت شد", cancelled: "نوبت لغو شد" }[status];
@@ -634,6 +645,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     return c.doctor[section];
   }
   // Ghaouti's room, column for column like the Room tab; a dated operation also books the surgery plan.
+  // علت خروج از مسیر (فهرست بسته، بند ۳ راهنمای دوئت): برای عدم حضور، لغو نوبت، کنسلی یا جابه‌جایی عمل و عدم تمایل.
+  const exitReasons = ["قیمت", "ترس", "مسافت", "بیمه", "رقیب", "بی‌پاسخ", "زمان", "سایر"];
+  const exitReasonOf = text => exitReasons.find(r => String(text || "").trim().startsWith(r)) || "";
   const roomChoices = { "وضعیت عمل": ["نیاز به پیگیری", "جابجایی نوبت عمل", "کنسل شده", "نیاز به نوبت مطب (برگشت به کال‌سنتر)"], "ارجاع جهت دریافت وام": ["خیر", "بله"], "نوع بیمه": ["ثبت نشده", "تأمین اجتماعی", "سلامت", "نیروهای مسلح", "آزاد", "سایر"],
     "بیمه پایه": ["ثبت نشده", "ندارد (آزاد)", "تأمین اجتماعی", "سلامت ایرانیان", "نیروهای مسلح", "بانک‌ها", "شهرداری", "کمیته امداد", "سایر"],
     "بیمه تکمیلی": ["ثبت نشده", "ندارد", "ایران", "آسیا", "البرز", "دانا", "دی", "پارسیان", "سامان", "ملت", "معلم", "کوثر", "رازی", "تعاون", "سینا", "تجارت نو", "میهن", "آرمان", "حافظ", "ما", "نوین", "سرمد", "پاسارگاد", "سایر"] };
@@ -647,13 +661,15 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const price = String(data["قیمت"] ?? "").trim();
     if (price && (!/^\d+$/.test(price) || Number(price) > 1e12)) throw new Error("قیمت را به عدد (ریال) وارد کنید.");
     if (typeof (data["توضیحات"] ?? "") !== "string" || (data["توضیحات"] || "").length > 300) throw new Error("توضیحات حداکثر ۳۰۰ نویسه است.");
-    const room = { ...(c.room || {}), ...Object.fromEntries(Object.entries(data).filter(([k]) => ["نوع بیمه", "بیمه پایه", "بیمه تکمیلی", "نوع عمل", "نوبت عمل", "بیمارستان", "قیمت", "توضیحات", "وضعیت عمل", "پشتیبان", "ارجاع جهت دریافت وام"].includes(k)).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])), at: stamp() };
+    const room = { ...(c.room || {}), ...Object.fromEntries(Object.entries(data).filter(([k]) => ["نوع بیمه", "بیمه پایه", "بیمه تکمیلی", "نوع عمل", "نوبت عمل", "بیمارستان", "قیمت", "توضیحات", "وضعیت عمل", "پشتیبان", "ارجاع جهت دریافت وام", "علت تغییر عمل"].includes(k)).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])), at: stamp() };
     if(room["نوبت عمل"] && (!/^\d{4}-\d{2}-\d{2}$/.test(room["نوبت عمل"]) || !Number.isFinite(new Date(`${room["نوبت عمل"]}T12:00:00Z`).getTime()) || new Date(`${room["نوبت عمل"]}T12:00:00Z`).toISOString().slice(0,10)!==room["نوبت عمل"]))throw new Error("تاریخ عمل معتبر نیست.");
     if(room["نوبت عمل"] && room["وضعیت عمل"]!=="کنسل شده" && state.surgeryScheduleEnabled && !state.surgeryDays.includes(room["نوبت عمل"]))throw new Error("تاریخ را از روزهای جراحی ماه انتخاب کنید.");
     const completed=state.surgeries.find(s=>s.caseId===caseId&&s.status==="completed");
     if(completed && (room["وضعیت عمل"]==="کنسل شده" || [["نوبت عمل","date"],["نوع عمل","type"],["بیمارستان","location"],["پشتیبان","supportOwner"]].some(([field,key])=>room[field] && room[field]!==completed[key])))throw new Error("تغییر برنامه یا پشتیبان عمل تأییدشده نیازمند فرایند اصلاح جداگانه است.");
     const open = state.surgeries.find(s => s.caseId === caseId && s.status === "planned");
-    if (room["وضعیت عمل"] === "کنسل شده" && open) cancelSurgery(open.id);
+    if (/کنسل شده|جابجایی نوبت عمل/.test(data["وضعیت عمل"] || "") && data["وضعیت عمل"] !== (c.room || {})["وضعیت عمل"] && !exitReasonOf(data["علت تغییر عمل"])) throw new Error("علت کنسلی یا جابه‌جایی عمل را از فهرست انتخاب کنید.");
+    if (data["علت تغییر عمل"] !== undefined && data["علت تغییر عمل"] && !exitReasonOf(data["علت تغییر عمل"])) throw new Error("علت تغییر عمل معتبر نیست.");
+    if (room["وضعیت عمل"] === "کنسل شده" && open) cancelSurgery(open.id, room["علت تغییر عمل"] || "");
     else if (room["نوبت عمل"] && room["نوع عمل"] && room["بیمارستان"] && room["پشتیبان"]) {
       if (open && (open.date !== room["نوبت عمل"] || open.type !== room["نوع عمل"] || open.location !== room["بیمارستان"] || open.supportOwner !== room["پشتیبان"])) { cancelSurgery(open.id); planSurgery(caseId, room["نوبت عمل"], room["بیمارستان"], room["نوع عمل"], room["پشتیبان"]); }
       else if (!open && !state.surgeries.some(s => s.caseId === caseId && s.status === "completed")) planSurgery(caseId, room["نوبت عمل"], room["بیمارستان"], room["نوع عمل"], room["پشتیبان"]);
@@ -686,13 +702,13 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     c.history.push({ at: s.at, text: `برنامهٔ عمل ثبت شد: ${date}، ${location}؛ انجام عمل تأیید نشده` });
     return s;
   }
-  function cancelSurgery(id) {
+  function cancelSurgery(id, reason = "") {
     const s = state.surgeries.find(s => s.id === id);
     if (!s) throw new Error("برنامهٔ عمل پیدا نشد.");
     if (s.status === "completed") throw new Error("عمل انجام‌شده با لغو برنامه اصلاح نمی‌شود.");
     if (s.status === "cancelled") return;
-    s.status = "cancelled";
-    caseRecord(s.caseId).history.push({ at: stamp(), text: "برنامهٔ عمل لغو شد؛ وضعیت پرونده تغییر نکرد" });
+    s.status = "cancelled"; if (exitReasonOf(reason)) { s.exitReason = exitReasonOf(reason); s.cancelReason = String(reason).trim().slice(0, 200); }
+    caseRecord(s.caseId).history.push({ at: stamp(), text: `برنامهٔ عمل لغو شد؛ وضعیت پرونده تغییر نکرد${s.cancelReason ? `؛ علت: ${s.cancelReason}` : ""}` });
   }
   function completeSurgery(id, actualDate) {
     const s = state.surgeries.find(s => s.id === id);
@@ -888,7 +904,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
         state.appointments.splice(state.appointments.indexOf(o), 1); ap++; } }
     return { followups: fu, appointments: ap };
   }
-  return { setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  return { exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 
@@ -1048,6 +1064,9 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
  // روزهای جراحی از تقویم «نوبت عمل <ماه>» شیت قوتی (با بیمارستان هر روز)؛ همان تقویم پنل.
  for(const x of payload.surgeryDays||[]){const d=iso(x.date);if(d){out.surgeryDays.push(d);(demo.state.surgeryDayHospitals||={})[d]=x.hospital||'';}}
  demo.state.surgeryDays=[...new Set(out.surgeryDays)].sort();demo.state.surgeryScheduleEnabled=false;demo.state.visitPlacements={};demo.state.sourceRecords=rows;demo.state.importIssues=issues;demo.state.importedAban=true;
+ // منبع خالی، عددی یا خطای شیت = «نامشخص» (بند ۳ دوئت)؛ «بله» نام پیام‌رسان است و معتبر می‌ماند.
+ const badSource=s=>!String(s??'').trim()||/^[\d۰-۹\s.,/-]+$/.test(String(s))||/^#|error|n\/a|undefined|null/i.test(String(s));
+ for(const x of [...demo.state.leads,...demo.state.cases])if(badSource(x.source))x.source='نامشخص';
  for(const l of demo.state.leads)if(!demo.sources.includes(l.source))demo.sources.push(l.source);
  for(const p of demo.state.cases)if(!demo.sources.includes(p.source))demo.sources.push(p.source);
  delete demo.state.csvImportVersion;

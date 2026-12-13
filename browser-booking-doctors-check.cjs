@@ -54,7 +54,11 @@ const assert = require('node:assert/strict');
     await run(`navigateToView('clinicday')`); await wait(60);
     assert.ok(await run(`/[۰-۹]{4}\\/[۰-۹]{2}\\/[۰-۹]{2}/.test(document.querySelector('#clinicday-filters input').value)`));
     assert.equal(await run(`Array.from(Array.from(document.querySelectorAll('#demo-clinic-day-list .clinic-row')).find(r=>r.textContent.includes(${JSON.stringify(target)})).querySelectorAll('button')).filter(b=>b.textContent==='تکمیل پذیرش').length`), 0);
-    await run(`const row=Array.from(document.querySelectorAll('#demo-clinic-day-list .clinic-row')).find(r=>r.querySelector('details'));const f=row.querySelector('details form');f.querySelector('input').value='';f.requestSubmit()`); await wait(40);
+    // کنسلی بدون انتخاب علت از فهرست ثبت نمی‌شود؛ پنجره بسته می‌شود و نوبت رزروشده می‌ماند.
+    await run(`const row=Array.from(document.querySelectorAll('#demo-clinic-day-list .clinic-row')).find(r=>Array.from(r.querySelectorAll('button')).some(b=>b.textContent==='کنسلی'));Array.from(row.querySelectorAll('button')).find(b=>b.textContent==='کنسلی').click()`); await wait(60);
+    await run(`document.querySelector('.exit-dialog .pc-actions .refresh-button').click()`);
+    assert.ok(await run(`document.querySelector('.exit-dialog .exit-error').textContent.length>0`));
+    await run(`document.querySelector('.exit-dialog .pc-actions .text-button').click()`); await wait(40);
     const rowName = await run(`(()=>{const row=Array.from(document.querySelectorAll('#demo-clinic-day-list .clinic-row')).find(r=>r.textContent.includes(${JSON.stringify(target)}));Array.from(row.querySelectorAll('button')).find(b=>b.textContent==='حضور').click();return true;})()`); await wait(80);
     assert.ok(rowName);
     assert.equal(await run(`document.querySelector('.view.active').id`), 'view-reception');

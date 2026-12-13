@@ -17,8 +17,10 @@ function renderAppointments() {
         catch (error) { message("demo-appointment-status", error.message, true); }
       }));
       for (const [label, status] of [["عدم مراجعه", "no_show"], ["لغو نوبت", "cancelled"]]) {
-        const run = () => { demo.setStatus(a.id, status); if (editingId === a.id) resetForm(); renderAll(); message("demo-appointment-status", statusLabels[status]); };
-        controls.append(action(label, status === "cancelled" ? () => askThen({ title: "نوبت لغو شود؟", body: "نوبت از برنامهٔ روز برداشته می‌شود.", ok: "لغو نوبت", undo: ["appointments"], done: "نوبت لغو شد." }, run) : run, "text-button"));
+        // علت از فهرست بسته اجباری است (بند ۳ دوئت).
+        const run = async () => { const why = await askExitReason({ title: status === "cancelled" ? "علت لغو نوبت" : "علت عدم مراجعه", body: status === "cancelled" ? "نوبت از برنامهٔ روز برداشته می‌شود." : "", ok: label }); if (!why) return;
+          try { demo.setStatus(a.id, status, why); if (editingId === a.id) resetForm(); renderAll(); message("demo-appointment-status", statusLabels[status]); } catch (e) { message("demo-appointment-status", e.message, true); } };
+        controls.append(action(label, run, "text-button"));
       }
     }
     if (a.status !== "arrived") controls.append(action(a.status === "booked" ? "تغییر زمان" : "نوبت مجدد", () => edit(a), "text-button"));

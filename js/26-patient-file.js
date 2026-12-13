@@ -105,7 +105,7 @@ function buildCaseRecord(c) {
   const statusText = { planned: "برنامه‌ریزی‌شده؛ انجام تأیید نشده", completed: "انجام‌شده", cancelled: "لغوشده" };
   const surgeryRows = surgeries.map(s => {
     const controls = el("div", undefined, "demo-actions");
-    if (s.status === "planned") controls.append(action("لغو", () => askThen({ title: "برنامهٔ عمل لغو شود؟", body: "نوبت عمل از تقویم برداشته می‌شود؛ وضعیت انجام عمل در پرونده تغییری نمی‌کند.", ok: "لغو برنامهٔ عمل", undo: ["surgeries", "cases"], done: "برنامهٔ عمل لغو شد." }, () => { try { demo.cancelSurgery(s.id); renderAll(); message("demo-case-status", "برنامهٔ عمل لغو شد؛ وضعیت انجام عمل در پرونده تغییری نکرد."); } catch (error) { message("demo-case-status", error.message, true); } }), "text-button"));
+    if (s.status === "planned") controls.append(action("لغو", () => askReasonThen({ title: "علت لغو برنامهٔ عمل", body: "نوبت عمل از تقویم برداشته می‌شود؛ وضعیت انجام عمل در پرونده تغییری نمی‌کند.", ok: "لغو برنامهٔ عمل", undo: ["surgeries", "cases"], done: "برنامهٔ عمل لغو شد." }, why => { try { demo.cancelSurgery(s.id, why); renderAll(); message("demo-case-status", "برنامهٔ عمل لغو شد؛ وضعیت انجام عمل در پرونده تغییری نکرد."); } catch (error) { message("demo-case-status", error.message, true); } }), "text-button"));
     controls.append(action("بیمارستان", () => { byId("demo-hospital-case").value = c.id; renderHospitalContext(); navigateToView("hospital"); }, "text-button"));
     return [controls, dayLabel(s.date), timestamp(s.at), s.actualDate ? dayLabel(s.actualDate) : "", s.type, statusText[s.status], "", "", "", "", "", s.doctorRecord ? `محل: ${s.location}؛ ${s.doctorRecord.team} · ${s.doctorRecord.equipment}` : `محل: ${s.location}`];
   });

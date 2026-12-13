@@ -83,7 +83,7 @@ test("different services maintain separate workflows for the same demo person", 
 });
 test("cancellation and no-show never create patient cases", () => {
   for (const status of ["cancelled", "no_show"]) {
-    const d = create(); const a = d.book(input(d)); d.setStatus(a.id, status);
+    const d = create(); const a = d.book(input(d)); d.setStatus(a.id, status, "زمان");
     assert.equal(d.state.cases.length, 0); assert.throws(() => d.setStatus(a.id, "arrived"));
     d.reschedule(a.id, input(d, { time: "12:00" }));
     assert.equal(a.status, "booked"); d.setStatus(a.id, "arrived"); assert.equal(d.state.cases.length, 1);
@@ -171,7 +171,7 @@ test("free slots remove booked capacity and release cancellations", () => {
   assert.ok(!d.slots(a.date,"surgery",d.people[1].id).includes(a.time));
   assert.ok(!d.slots(a.date,"beauty",d.people[0].id).includes(a.time));
   assert.ok(d.slots(a.date,"surgery",d.people[0].id,a.id).includes(a.time));
-  d.setStatus(a.id,"cancelled"); assert.ok(d.slots(a.date,"surgery",d.people[0].id).includes(a.time));
+  d.setStatus(a.id,"cancelled","زمان"); assert.ok(d.slots(a.date,"surgery",d.people[0].id).includes(a.time));
 });
 test("only confirmed operation creates support tasks, once, assigned to chosen supporter", () => {
   const d=create(); const a=d.book(input(d)); d.setStatus(a.id,"arrived"); const c=d.state.cases[0];
@@ -303,7 +303,7 @@ test("booking cancels pending call follow-ups and creates only a provisional vis
   const d=create();const l=d.ingest(d.people[0].id,"فرم سایت",d.owners[0],"surgery").lead;const data={height:"",weight:"",insurance:"ثبت نشده",supplementary:"ثبت نشده",note:"demo"};d.consult(l.id,"نیاز به پیگیری",data);
   const a=d.book(input(d,{leadId:l.id,source:l.source,owner:l.owner,provider:"دکتر ایرانمنش"}));
   assert.ok(d.state.salesFollowups.every(f=>f.status==="cancelled"));assert.equal(d.state.cases.length,0);assert.equal(d.state.visitors[0].caseId,null);
-  d.setStatus(a.id,"no_show");assert.equal(d.state.visitors[0].status,"no_show");assert.equal(a.owner,l.owner);
+  d.setStatus(a.id,"no_show","بی‌پاسخ");assert.equal(d.state.visitors[0].status,"no_show");assert.equal(a.owner,l.owner);
   d.reschedule(a.id,input(d,{leadId:l.id,source:l.source,owner:l.owner,time:"12:00"}));d.setStatus(a.id,"arrived");assert.equal(d.state.visitors[0].caseId,a.caseId);
 });
 
@@ -438,7 +438,7 @@ test("appointments carry a category; post-op only after a confirmed operation; c
   assert.throws(()=>d.book(input(d,{personId:d.people[1].id,category:"ampoule"})));
   assert.throws(()=>d.book(input(d,{personId:d.people[2].id,category:"postop",time:"11:00"})));
   assert.equal(d.book(input(d,{personId:d.people[3].id,service:"ampoule",time:"12:00"})).category,"ampoule");
-  d.setStatus(a.id,"cancelled","بیمار سفر است");assert.equal(a.statusReason,"بیمار سفر است");assert.ok(a.history.at(-1).text.includes("بیمار سفر است"));
+  d.setStatus(a.id,"cancelled","سایر؛ بیمار سفر است");assert.equal(a.statusReason,"سایر؛ بیمار سفر است");assert.equal(a.exitReason,"سایر");assert.ok(a.history.at(-1).text.includes("بیمار سفر است"));
 });
 test("doctor sections validate options and the room books, moves and cancels the surgery plan",()=>{
   const d=create(),a=d.book(input(d));d.setStatus(a.id,"arrived");d.admit(a.id,"اولین مراجعه","ثبت نشده","ثبت نشده");const id=a.caseId;
@@ -450,7 +450,7 @@ test("doctor sections validate options and the room books, moves and cancels the
   assert.equal(d.state.surgeries.filter(s=>s.status==="planned").length,1);
   d.saveRoom(id,{"نوبت عمل":"2026-12-03"});
   assert.equal(d.state.surgeries.filter(s=>s.status==="planned")[0].date,"2026-12-03");assert.equal(d.state.surgeries.filter(s=>s.status==="cancelled").length,1);
-  d.saveRoom(id,{"وضعیت عمل":"کنسل شده"});assert.equal(d.state.surgeries.filter(s=>s.status==="planned").length,0);
+  d.saveRoom(id,{"وضعیت عمل":"کنسل شده","علت تغییر عمل":"قیمت"});assert.equal(d.state.surgeries.filter(s=>s.status==="planned").length,0);
 });
 
 test("journey has seven requested sections and cosmetic work is not imposed on surgical patients",()=>{
@@ -563,4 +563,25 @@ test('beauty walk-in reuses an existing booking and a reception amendment does n
   assert.equal(d.state.receptions.length, 1);
   assert.equal(r.invoice.paymentMethod, 'نقدی');
   assert.equal(r.invoice.paid, 10000);
+});
+test("exit reasons: no-show, cancel and surgery cancel need a reason from the closed list", () => {
+  const d = create();
+  const a = d.book(input(d, {}));
+  assert.throws(() => d.setStatus(a.id, "no_show"), /علت عدم حضور/);
+  assert.throws(() => d.setStatus(a.id, "cancelled", "بیمار نخواست"), /علت لغو نوبت/);
+  assert.equal(a.status, "booked");
+  d.setStatus(a.id, "no_show", "مسافت؛ شهرستانی");
+  assert.equal(a.exitReason, "مسافت"); assert.equal(a.statusReason, "مسافت؛ شهرستانی");
+  assert.deepEqual([...d.exitReasons], ["قیمت", "ترس", "مسافت", "بیمه", "رقیب", "بی‌پاسخ", "زمان", "سایر"]);
+});
+test("lead sources: closed list with «نامشخص»; a custom source needs a valid name and is recorded", () => {
+  const d = create();
+  assert.ok(d.sources.includes("نامشخص"));
+  assert.throws(() => d.createLead(d.people[0].id, "منبع آزاد", d.owners[0], "surgery"), /منبع معتبر نیست/);
+  assert.throws(() => d.addSource("۱۲۳", "مدیر"), /فقط عدد/);
+  assert.throws(() => d.addSource("فرم سایت", "مدیر"), /در فهرست هست/);
+  assert.throws(() => d.addSource("نمایشگاه", ""), /ثبت‌کننده/);
+  d.addSource("نمایشگاه  پاییز", "مدیر");
+  assert.ok(d.sources.includes("نمایشگاه پاییز")); assert.equal(d.state.customSources[0].by, "مدیر");
+  d.createLead(d.people[0].id, "نمایشگاه پاییز", d.owners[0], "surgery");
 });

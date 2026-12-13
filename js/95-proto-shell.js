@@ -320,3 +320,92 @@ if (typeof beginCaseBooking === "function") beginCaseBooking = apptOpens(beginCa
 if (typeof edit === "function") edit = apptOpens(edit);
 document.addEventListener("DOMContentLoaded", () => { byId("demo-new-booking")?.addEventListener("click", () => apptMode(true)); apptMode(false); });
 document.addEventListener("clinic:view", e => { if (e.detail === "appointments") apptMode(false); });
+
+// ---------- علت خروج از مسیر (بند ۳ دوئت): پنجرهٔ انتخاب از فهرست بسته + توضیح کوتاه ----------
+function askExitReason({ title, body = "", ok = "ثبت" }) {
+  return new Promise(resolve => {
+    const d = el("dialog", undefined, "pc-dialog exit-dialog"), h = el("h2", title), id = `xr-${Date.now()}`; h.id = id; d.setAttribute("aria-labelledby", id);
+    const grid = el("div", undefined, "lq-result exit-reasons"); grid.setAttribute("role", "radiogroup"); grid.setAttribute("aria-label", "علت");
+    let pick = "";
+    for (const r of demo.exitReasons) { const b = el("button", r, "opt"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.dataset.reason = r; b.addEventListener("click", () => { pick = r; for (const x of grid.children) x.setAttribute("aria-checked", String(x === b)); err.textContent = ""; }); grid.append(b); }
+    const note = el("input"); note.maxLength = 150; note.placeholder = "توضیح کوتاه (اختیاری)"; note.setAttribute("aria-label", "توضیح");
+    const err = el("p", "", "exit-error"); err.setAttribute("role", "alert");
+    const bar = el("div", undefined, "pc-actions"), yes = el("button", ok, "refresh-button"), no = el("button", "انصراف", "text-button"); yes.type = no.type = "button"; bar.append(yes, no);
+    d.append(h); if (body) d.append(el("p", body)); d.append(grid, note, err, bar);
+    let done = false; const end = v => { if (done) return; done = true; d.close(); d.remove(); resolve(v); };
+    yes.addEventListener("click", () => { if (!pick) { err.textContent = "یک علت را انتخاب کنید."; grid.firstChild.focus(); return; } const t = note.value.trim(); end(t ? `${pick}؛ ${t}` : pick); });
+    no.addEventListener("click", () => end(null)); d.addEventListener("cancel", e => { e.preventDefault(); end(null); });
+    document.body.append(d); d.showModal(); grid.firstChild.focus();
+  });
+}
+// مثل askThen، با علت: پس از انتخاب علت اجرا می‌شود و «بازگرداندن» ده‌ثانیه‌ای دارد.
+async function askReasonThen(opts, fn) {
+  const why = await askExitReason(opts); if (!why) return;
+  const snap = opts.undo ? undoSnapshot(opts.undo) : null;
+  try { fn(why); } catch (e) { v5Toast(e.message || "انجام نشد.", "circle-alert", "error"); return; }
+  if (snap) v5Toast(opts.done || "انجام شد.", "circle-check", "status", { label: "بازگرداندن", run: () => { undoRestore(snap); v5Toast("بازگردانده شد.", "circle-check"); } });
+}
+// ثبت تماس با نتیجهٔ خروج کلی: پنجرهٔ علت باز می‌شود و پس از انتخاب، همان ثبت تکمیل می‌شود.
+if (typeof saveOperatorRow === "function") saveOperatorRow = (orig => function (lead, values, view, go) {
+  try { return orig(lead, values, view, go); }
+  catch (e) {
+    if (!e.needsExitReason) throw e;
+    askExitReason({ title: "علت خروج از مسیر", body: `${person(lead.personId)} · نتیجه: ${values["نتیجه پیگیری نهایی"] || values["نتیجه پیگیری اولیه"] || values["نتیجه اولیه"] || values["نتیجه فعلی"] || ""}`, ok: "ثبت نتیجه" }).then(why => {
+      if (!why) return;
+      try { orig(lead, { ...values, "علت خروج": why }, view, go); if (document.querySelector(".lq-drawer")) { closeLeadDrawer(); renderLeads(); } v5Toast(`نتیجه با علت «${demo.exitReasonOf(why)}» ثبت شد.`); }
+      catch (e2) { v5Toast(e2.message, "circle-alert", "error"); }
+    });
+    const quiet = new Error("علت خروج را در پنجرهٔ باز انتخاب کنید."); throw quiet;
+  }
+})(saveOperatorRow);
+
+// ---------- منبع لید: فهرست بسته + «منبع تازه…» ثبت‌شده با نام ثبت‌کننده ----------
+function askText({ title, label, ok = "ثبت", max = 40 }) {
+  return new Promise(resolve => {
+    const d = el("dialog", undefined, "pc-dialog exit-dialog"), h = el("h2", title), id = `tx-${Date.now()}`; h.id = id; d.setAttribute("aria-labelledby", id);
+    const inp = el("input"); inp.maxLength = max; inp.setAttribute("aria-label", label); inp.placeholder = label;
+    const err = el("p", "", "exit-error"); err.setAttribute("role", "alert");
+    const bar = el("div", undefined, "pc-actions"), yes = el("button", ok, "refresh-button"), no = el("button", "انصراف", "text-button"); yes.type = no.type = "button"; bar.append(yes, no);
+    d.append(h, inp, err, bar);
+    let done = false; const end = v => { if (done) return; done = true; d.close(); d.remove(); resolve(v); };
+    const go = () => { const v = inp.value.trim(); if (!v) { err.textContent = `${label} را بنویسید.`; return; } end(v); };
+    yes.addEventListener("click", go); inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    no.addEventListener("click", () => end(null)); d.addEventListener("cancel", e => { e.preventDefault(); end(null); });
+    document.body.append(d); d.showModal(); inp.focus();
+  });
+}
+function sourceSelectWithAdd(select) {
+  if (select.querySelector('option[value="__new"]')) return select;
+  const o = el("option", "منبع تازه…"); o.value = "__new"; select.append(o);
+  let last = select.value;
+  select.addEventListener("change", async () => {
+    if (select.value !== "__new") { last = select.value; return; }
+    select.value = last;
+    const name = await askText({ title: "منبع تازهٔ لید", label: "نام منبع" }); if (!name) return;
+    try { const n = demo.addSource(name, whoAmI()); const opt = el("option", n); opt.value = n; o.before(opt); select.value = last = n; select.dispatchEvent(new Event("change")); v5Toast(`منبع «${n}» به فهرست اضافه شد.`); }
+    catch (e) { v5Toast(e.message, "circle-alert", "error"); }
+  });
+  return select;
+}
+
+// ---------- تاریخچهٔ ثبت در سرور (record_history): چه کسی، کی، کدام فیلدها ----------
+const FIELD_FA = { status: "وضعیت", date: "تاریخ", time: "ساعت", source: "منبع", owner: "مسئول", responsible: "مسئول", history: "سابقه", exitReason: "علت خروج", statusReason: "علت", resultNote: "توضیح نتیجه", sheetData: "فرم کارشناس", sheetResult: "نتیجهٔ تماس", room: "اتاق قوتی", emr: "پروندهٔ پزشکی", medical: "اطلاعات پزشکی", consultation: "مشاوره", followupDate: "تاریخ پیگیری", "*": "ثبت اول" };
+function serverHistoryBox(c) {
+  const det = el("details", undefined, "p-card p-ident p-srv-history"); det.append(el("summary", "تاریخچهٔ تغییر در سرور"));
+  const body = el("div"); det.append(body);
+  det.addEventListener("toggle", async () => {
+    if (!det.open || body.dataset.done) return; body.dataset.done = "1"; body.replaceChildren(el("p", "در حال خواندن…", "muted"));
+    const L = caseLead(c), keys = [["demo.state.cases", c.id, "پرونده"], ...(L ? [["demo.state.leads", L.id, "لید"]] : [])];
+    try {
+      const rows = [];
+      for (const [coll, id, kind] of keys) { const r = await fetch(`/api/store/history?c=${encodeURIComponent(coll)}&id=${encodeURIComponent(id)}`, { credentials: "same-origin" }); if (!r.ok) throw new Error(String(r.status)); for (const h of (await r.json()).history || []) rows.push({ ...h, kind }); }
+      rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      if (!rows.length) { body.replaceChildren(el("p", "هنوز تغییری از این پرتال ثبت نشده است.", "muted")); return; }
+      const ol = el("ol", undefined, "history");
+      for (const h of rows.slice(0, 30)) { const li = el("li"), hd = el("div", undefined, "h-head"); li.append(el("i", undefined, `h-dot ${h.del ? "violet" : "blue"}`)); hd.append(el("span", h.kind, "tag neutral"), el("b", h.u || "—"), el("time", timestamp(h.at))); li.append(hd, el("p", h.del ? "حذف شد" : (h.fields || []).map(f => FIELD_FA[f] || f).join("، ") || "—")); ol.append(li); }
+      body.replaceChildren(ol);
+    } catch { body.replaceChildren(el("p", "تاریخچهٔ سرور فقط در پرتال اصلی (با ورود) در دسترس است.", "muted")); }
+  });
+  return det;
+}
+if (typeof buildPatientOverview === "function") buildPatientOverview = (orig => function (c) { const root = orig(c); root.querySelector(":scope > .p-file-aside")?.append(serverHistoryBox(c)); return root; })(buildPatientOverview);

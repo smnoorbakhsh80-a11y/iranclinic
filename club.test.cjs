@@ -95,7 +95,7 @@ test("Journey SMS: welcome, nurture by days without booking, stops after booking
   assert.ok(!has(f.p.id, "j-nurture1"), "booked lead gets no nurture"); assert.ok(has(f.p.id, "j-booked"));
   c.sync(); assert.equal(c.data.sms.filter(s => s.personId === b.p.id && s.templateId === "j-nurture1").length, 1, "once only");
   const g = mk(5, 10); const ap = d.book({ personId: g.p.id, source: "فرم سایت", owner: d.owners[0], service: "surgery", date: "2026-11-15", time: d.slotTimes[1], leadId: g.l.id }); d.setStatus(ap.id, "arrived");
-  const h = mk(6, 2); const ap2 = d.book({ personId: h.p.id, source: "فرم سایت", owner: d.owners[0], service: "surgery", date: "2026-11-18", time: d.slotTimes[2], leadId: h.l.id }); d.setStatus(ap2.id, "no_show");
+  const h = mk(6, 2); const ap2 = d.book({ personId: h.p.id, source: "فرم سایت", owner: d.owners[0], service: "surgery", date: "2026-11-18", time: d.slotTimes[2], leadId: h.l.id }); d.setStatus(ap2.id, "no_show", "بی‌پاسخ");
   c.inbound(e.p.id, "لغو");
   c.data.sms.length = 0; for (const k of Object.keys(c.data.synced)) delete c.data.synced[k]; c.sync();
   assert.ok(has(g.p.id, "j-decide1"), "visited without surgery → decision SMS"); assert.ok(has(h.p.id, "j-noshow"));

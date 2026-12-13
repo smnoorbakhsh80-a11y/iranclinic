@@ -98,7 +98,7 @@ function roomForm(c) {
   pick("بیمارستان", demo.surgeryLocations, room["بیمارستان"] || plan?.location);
   const pl = el("label", undefined, "bt-field"), price = moneyField(el("input")); price.value = room["قیمت"] ? formatRial(room["قیمت"]) : ""; pl.append(el("span", "قیمت (ریال)"), price); grid.append(pl);
   const tl = el("label", undefined, "bt-field bt-wide bt-area"), note = noteBox(room["توضیحات"]); tl.append(el("span", "توضیحات"), note); grid.append(tl);
-  if (done) ro("وضعیت عمل", `عمل شده · ${dayLabel(done.actualDate)}`); else pick("وضعیت عمل", demo.roomChoices["وضعیت عمل"], room["وضعیت عمل"]);
+  if (done) ro("وضعیت عمل", `عمل شده · ${dayLabel(done.actualDate)}`); else { pick("وضعیت عمل", demo.roomChoices["وضعیت عمل"], room["وضعیت عمل"]); pick("علت تغییر عمل", demo.exitReasons, room["علت تغییر عمل"]); }
   ro("ماه مراجعه", receptionDay(c) ? jalaliMonthName(receptionDay(c)) : "");
   pick("پشتیبان", demo.supportOwners, room["پشتیبان"] || plan?.supportOwner);
   pick("ارجاع جهت دریافت وام", demo.roomChoices["ارجاع جهت دریافت وام"], room["ارجاع جهت دریافت وام"] || "خیر");

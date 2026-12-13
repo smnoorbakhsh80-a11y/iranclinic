@@ -3284,3 +3284,8 @@ html:root body #demo-case-detail.panel:has(> .p-file) { padding: 0; border: 0; b
   #demo-appointments > .demo-record > * { grid-column: 1 !important; grid-row: auto !important; }
   #demo-appointments > .demo-record > .demo-actions { justify-content: flex-start; max-inline-size: none; margin-top: 8px; }
 }
+.exit-dialog .exit-reasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.exit-dialog .opt[aria-checked="true"] { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+.exit-dialog input { inline-size: 100%; }
+.exit-dialog .exit-error { min-block-size: 18px; margin: 6px 0 0; color: var(--danger); font-size: 13px; }
+@media (max-width: 520px) { .exit-dialog .exit-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

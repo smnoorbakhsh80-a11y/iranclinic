@@ -21,6 +21,13 @@ class StoreError(ValueError):
     pass
 
 
+def _changed_fields(before, after):
+    """نام کلیدهای سطح اول که عوض شده‌اند (بدون مقدار)."""
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return [] if after is None else ["*"]
+    return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))[:60]
+
+
 class Store:
     def __init__(self, folder=None):
         self.folder = Path(folder or os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal")
@@ -34,6 +41,8 @@ class Store:
         self.db.execute("CREATE TABLE IF NOT EXISTS records (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT, deleted INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL, user TEXT, at TEXT, PRIMARY KEY (coll, id))")
         self.db.execute("CREATE INDEX IF NOT EXISTS records_version ON records(version)")
         self.db.execute("CREATE TABLE IF NOT EXISTS sent (key TEXT PRIMARY KEY, at TEXT)")
+        # تاریخچهٔ افزایشی: هر نسخهٔ ثبت‌شده با کاربر، زمان و فقط نام فیلدهای عوض‌شده (نه مقدار؛ دادهٔ بیمار تکرار نمی‌شود).
+        self.db.execute("CREATE TABLE IF NOT EXISTS record_history (coll TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, user TEXT, at TEXT, deleted INTEGER NOT NULL DEFAULT 0, fields TEXT, PRIMARY KEY (coll, id, version))")
         self.db.commit()
 
     def version(self):
@@ -68,8 +77,8 @@ class Store:
                 data = None if deleted else json.dumps(ch.get("d"), ensure_ascii=False, separators=(",", ":"))
                 if data is not None and len(data) > MAX_RECORD:
                     raise StoreError("یک رکورد از حد مجاز بزرگ‌تر است.")
+                row = self.db.execute("SELECT version, data, deleted, user FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
                 if "bv" in ch:
-                    row = self.db.execute("SELECT version, data, deleted, user FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
                     try:
                         base = int(ch.get("bv") or 0)
                     except (TypeError, ValueError):
@@ -78,10 +87,17 @@ class Store:
                         conflicts.append({"c": coll, "id": rid, "v": row[0], "u": row[3], **({"del": True} if row[2] else {"d": json.loads(row[1])})})
                         continue
                 v += 1
+                self.db.execute("INSERT INTO record_history (coll, id, version, user, at, deleted, fields) VALUES (?,?,?,?,?,?,?)", (coll, rid, v, user, now, int(deleted), json.dumps(_changed_fields(json.loads(row[1]) if row and row[1] else None, ch.get("d")), ensure_ascii=False)))
                 self.db.execute("INSERT INTO records (coll, id, data, deleted, version, user, at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(coll, id) DO UPDATE SET data=excluded.data, deleted=excluded.deleted, version=excluded.version, user=excluded.user, at=excluded.at", (coll, rid, data, int(deleted), v, user, now))
                 applied.append({"c": coll, "id": rid, "v": v})
             self.db.commit()
             return {"version": v, "applied": applied, "conflicts": conflicts}
+
+    def history(self, coll, rid, limit=50):
+        """نسخه‌های یک رکورد، تازه‌ترین اول: کاربر، زمان، حذف، و نام فیلدهای عوض‌شده."""
+        with self.lock:
+            rows = self.db.execute("SELECT version, user, at, deleted, fields FROM record_history WHERE coll=? AND id=? ORDER BY version DESC LIMIT ?", (str(coll), str(rid), int(limit))).fetchall()
+        return [{"v": v, "u": u, "at": at, **({"del": True} if d else {}), "fields": json.loads(f or "[]")} for v, u, at, d, f in rows]
 
     def pull(self, since, allowed, limit=5000):
         # اتصال مشترک است؛ بدون قفل، خواندن می‌تواند ثبت نیمه‌تمام همکار را ببیند.

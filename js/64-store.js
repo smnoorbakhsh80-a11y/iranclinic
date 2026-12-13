@@ -95,7 +95,7 @@ async function storePush() {
     const res = await r.json().catch(() => ({}));
     for (const a of res.applied || []) { const k = storeKey(a.c, a.id); storeState.versions.set(k, a.v); if (now.has(k)) next.set(k, now.get(k)); else next.delete(k); }
     // نقش این کاربر اجازهٔ این تغییر را ندارد: دوباره فرستاده نمی‌شود و به کاربر گفته می‌شود.
-    for (const d of res.denied || []) { const k = storeKey(d.c, d.id); if (now.has(k)) next.set(k, now.get(k)); else next.delete(k); storeState.denied = (storeState.denied || 0) + 1; }
+    for (const d of res.denied || []) { const k = storeKey(d.c, d.id); if (now.has(k)) next.set(k, now.get(k)); else next.delete(k); storeState.denied = (storeState.denied || 0) + 1; if (d.why && typeof v5Toast === "function") v5Toast(`در سرور ثبت نشد: ${d.why}`, "circle-alert", "error"); }
     // تعارض: همکار همین رکورد را هم‌زمان عوض کرده؛ ادغام فیلدبه‌فیلد و ارسال دوباره در نوبت بعد.
     for (const cf of res.conflicts || []) { const k = storeKey(cf.c, cf.id); storeState.versions.set(k, cf.v); merged++;
       if (cf.del) { next.delete(k); continue; }

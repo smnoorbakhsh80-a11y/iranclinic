@@ -36,6 +36,11 @@ const assert = require('node:assert/strict');
     // No-show: an appointment marked absent appears in the operator's «عدم مراجعه» queue.
     await run(`navigateToView('appointments')`); await wait(100);
     const missed = await run(`(()=>{const row=Array.from(document.querySelectorAll('#demo-clinic-day-list .demo-actions')).find(r=>Array.from(r.querySelectorAll('button')).some(b=>b.textContent==='عدم حضور'));const name=row.querySelector('span').textContent.split(' · ')[0];Array.from(row.querySelectorAll('button')).find(b=>b.textContent==='عدم حضور').click();return name;})()`);
+    await wait(80);
+    // علت عدم حضور از فهرست بسته اجباری است: بدون انتخاب ثبت نمی‌شود، با انتخاب ثبت می‌شود.
+    await run(`document.querySelector('.exit-dialog .pc-actions .refresh-button').click()`);
+    assert.ok(await run(`document.querySelector('.exit-dialog .exit-error').textContent.includes('علت')`));
+    await run(`document.querySelector('.exit-dialog [data-reason="مسافت"]').click();document.querySelector('.exit-dialog .pc-actions .refresh-button').click()`); await wait(80);
     let view = null;
     for (const v of ['ccsalmani', 'ccmohseni', 'ccampoule']) {
       await run(`navigateToView('${v}');const q=Array.from(document.querySelectorAll('#${v}-table .list-filters label')).find(l=>l.firstChild.textContent==='صف').querySelector('select');q.value='noshow';q.dispatchEvent(new Event('change'))`); await wait(80);

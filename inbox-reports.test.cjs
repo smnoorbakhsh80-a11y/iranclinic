@@ -29,7 +29,7 @@ test("Reply: SMS only to a registered patient; Bale goes to the outbox; unanswer
 });
 test("Reports: no-show insight and source conversion from panel data", () => {
   const { d } = setup(); const fin = ctx.createFinance(d, () => DAY), r = ctx.createReports({ d, fin }, () => DAY);
-  for (let k = 0; k < 4; k++) { const p = d.registerPerson({ name: `ب${k}`, phone: `0912000010${k}` }), l = d.createLead(p.id, "فرم سایت", d.owners[0], "surgery"); l.receivedDate = DAY; const a = d.book({ personId: p.id, source: "فرم سایت", owner: d.owners[0], service: "surgery", date: DAY, time: d.slotTimes[k], leadId: l.id }); d.setStatus(a.id, k < 3 ? "no_show" : "arrived"); }
+  for (let k = 0; k < 4; k++) { const p = d.registerPerson({ name: `ب${k}`, phone: `0912000010${k}` }), l = d.createLead(p.id, "فرم سایت", d.owners[0], "surgery"); l.receivedDate = DAY; const a = d.book({ personId: p.id, source: "فرم سایت", owner: d.owners[0], service: "surgery", date: DAY, time: d.slotTimes[k], leadId: l.id }); d.setStatus(a.id, k < 3 ? "no_show" : "arrived", k < 3 ? "بی‌پاسخ" : ""); }
   const b = r.booking({ from: DAY, to: DAY }); assert.equal(b.showRate, 25); assert.ok(b.insights.some(([lvl, t]) => lvl === "warn" && t.includes("عدم حضور")));
   const s = r.sales({ from: DAY, to: DAY }); assert.equal(s.bySource[0].key, "فرم سایت"); assert.equal(s.total.bookRate, 100);
 });

@@ -34,6 +34,7 @@ import icos
 import crm_reports
 import finance_uploads
 import store as portal_store
+import validate as portal_validate
 import integrations
 import access  # noqa: E402
 import auth
@@ -1712,6 +1713,18 @@ class PortalHandler(BaseHTTPRequestHandler):
             from urllib.parse import quote as _q
             self._send(200, (folder / f"{fid}.bin").read_bytes(), mime, {"Content-Disposition": f"{disp}; filename*=UTF-8''{_q(meta.get('name') or 'file')}", "Cache-Control": "private, max-age=3600"})
             return
+        if path == "/api/store/history":
+            u = self._user()
+            if not u or u.get("mustChange") or not getattr(self, "store", None):
+                self._send(401, json.dumps({"error": "وارد شوید."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            q = dict(parse_qsl(urlsplit(self.path).query))
+            coll, rid = q.get("c", ""), q.get("id", "")
+            if not coll or not rid or not self._store_allowed(coll):
+                self._send(403, json.dumps({"error": "دسترسی ندارید."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            self._send(200, json.dumps({"history": self.store.history(coll, rid)}, ensure_ascii=False), "application/json; charset=utf-8")
+            return
         if path == "/api/store/pull":
             u = self._user()
             if not u or u.get("mustChange") or not getattr(self, "store", None):
@@ -1968,8 +1981,15 @@ class PortalHandler(BaseHTTPRequestHandler):
             ]
             perms = ["*"] if self._is_manager() else auth.perms_of(auth.user_role(u))
             ok = [c for c in ok if not access.write_denied(perms, c, self.store.exists(str(c.get("c", "")), str(c.get("id", ""))))]
+            # اعتبارسنجی سمت سرور (بند ۳ دوئت): ثبت نامعتبر با دلیل رد می‌شود و بقیهٔ بسته ثبت می‌شود.
+            invalid = {}
+            for c in ok:
+                why = None if c.get("del") else portal_validate.invalid_reason(str(c.get("c", "")), c.get("d"))
+                if why:
+                    invalid[(c.get("c"), c.get("id"))] = why
+            ok = [c for c in ok if (c.get("c"), c.get("id")) not in invalid]
             accepted = {(c.get("c"), c.get("id")) for c in ok}
-            denied = [{"c": c.get("c"), "id": c.get("id")} for c in changes if isinstance(c, dict) and (c.get("c"), c.get("id")) not in accepted]
+            denied = [{"c": c.get("c"), "id": c.get("id"), **({"why": invalid[(c.get("c"), c.get("id"))]} if (c.get("c"), c.get("id")) in invalid else {})} for c in changes if isinstance(c, dict) and (c.get("c"), c.get("id")) not in accepted]
             correction = payload.get("receptionCorrection") is True
             if correction and (not (self._is_manager() or any(self._can(p) for p in ("fin", "fin-reception", "finance-p")))
                     or len(ok) != len(changes) or not 3 <= len(ok) <= 5
