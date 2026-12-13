@@ -36,6 +36,11 @@ class AccessTest(unittest.TestCase):
         self.assertFalse(d("callcenter", "fin.vouchers", exists=False))
         self.assertTrue(d("support", "fin.parties", **{"del": True}))
         self.assertFalse(d("callcenter", "demo.state.leads"))
+        # هدف ماهانه: فقط مدیر می‌نویسد؛ هیچ نقش دیگری (حتی مالی یا گزارش) نمی‌تواند.
+        for role in ("callcenter", "accountant", "reception", "support", "room"):
+            self.assertTrue(d(role, "demo.state.targets"), role)
+            self.assertTrue(d(role, "demo.state.targetHistory", exists=False), role)
+        self.assertFalse(access.write_denied(["*"], {"c": "demo.state.targets", "id": "1"}, True))
         self.assertFalse(d("reception", "fin.vouchers"))
         self.assertFalse(d("room", "fin.vouchers"))
         self.assertTrue(d("room", "fin.vouchers", **{"del": True}))

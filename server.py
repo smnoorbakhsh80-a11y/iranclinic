@@ -176,7 +176,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js",
+    "js/95-proto-shell.js", "js/95b-targets.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -1247,6 +1247,24 @@ def _overview_targets(year, month):
     return out
 
 
+def _goal_rows():
+    """همهٔ ردیف‌های شیت اهداف (ماه، بخش، شاخص، مقدار، واحد، یادداشت) برای ورود یک‌بارهٔ صفحهٔ هدف‌گذاری. دادهٔ بیمار ندارد."""
+    try:
+        tabs, _ = icos.read_xlsx(str(_source_path(GOALS_FILE)))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, DataUnavailable):
+        return None
+    out = []
+    for rows in tabs.values():
+        if not rows or [str(c).strip() for c in rows[0][:4]] != ["ماه", "بخش", "شاخص", "مقدار"]:
+            continue
+        for row in rows[1:]:
+            cells = [str(c).strip() for c in list(row) + [""] * 6]
+            if not cells[0] or not cells[2]:
+                continue
+            out.append({"month": icos.to_en(cells[0]), "unit": cells[1], "metric": cells[2], "value": icos.to_en(cells[3]), "measure": cells[4], "note": cells[5][:200]})
+    return out
+
+
 def _overview_summary(month=None):
     """Counts only (no names): a month's operations by kind (Ghouti's Room/آنلاین tabs), pending obesity bookings, ampoule clinic visits, targets.
     Default month: the current month, or the previous one while the current month has no completed operation yet."""
@@ -1679,6 +1697,16 @@ class PortalHandler(BaseHTTPRequestHandler):
                 self._send(401, json.dumps({"error": "وارد شوید."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
             self._send(200, json.dumps(_my_payroll(u), ensure_ascii=False), "application/json; charset=utf-8")
+            return
+        if path == "/api/targets-sheet":
+            if not self._is_manager():
+                self._send(403, json.dumps({"error": "فقط مدیر."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            rows = _goal_rows()
+            if rows is None:
+                self._send(503, json.dumps({"error": "فایل اهداف در دسترس نیست."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            self._send(200, json.dumps({"rows": rows}, ensure_ascii=False), "application/json; charset=utf-8")
             return
         if path == "/api/overview-series":
             if not self._user():

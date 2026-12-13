@@ -3289,3 +3289,19 @@ html:root body #demo-case-detail.panel:has(> .p-file) { padding: 0; border: 0; b
 .exit-dialog input { inline-size: 100%; }
 .exit-dialog .exit-error { min-block-size: 18px; margin: 6px 0 0; color: var(--danger); font-size: 13px; }
 @media (max-width: 520px) { .exit-dialog .exit-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* هدف‌گذاری ماهانه */
+.tg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.tg-table td.num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tg-table .tg-acts { display: flex; gap: 12px; white-space: nowrap; }
+.tg-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 6px 0; }
+.tg-form > strong { flex-basis: 100%; }
+.tg-form .bt-field { display: grid; gap: 4px; min-inline-size: 140px; }
+.tg-form .exit-error { flex-basis: 100%; }
+.tg-history { margin-top: 20px; }
+.ov-pace { display: block; margin-top: 4px; font-size: 12px; }
+.ov-pace.ok { color: var(--ok); } .ov-pace.behind { color: var(--amber); }
+html[data-world="rial"] .tg-head .lq-chips { flex-wrap: wrap; overflow: visible; padding: 0; } html[data-world="rial"] .tg-head .lq-chips > * { flex: 0 1 auto; }
+@media (max-width: 900px) {
+  .hub-tabs:has(.hub-more) { flex-wrap: nowrap; overflow-x: auto; }
+  .hub-more-list.hub-more-float { position: fixed; inset-inline: 12px; inset-block: auto 92px; z-index: 60; }
+}

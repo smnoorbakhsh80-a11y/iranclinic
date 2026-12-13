@@ -28,11 +28,12 @@ function ovCompare(by, cur, dept, metric) {
   if (ovState.compare === "prev") return ovVal(by, ovShift(cur, -1), dept, metric);
   const vals = [1, 2, 3, 4, 5, 6].map(n => ovVal(by, ovShift(cur, -n), dept, metric)).filter(v => v > 0); return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
 }
+const OV_TARGET = { surgery: { count: ["کلینیک", "جمع عمل"] }, ampoule: { count: ["آمپول", "تعداد خدمت‌گیرنده"], revenue: ["آمپول", "درآمد"] }, beauty: { count: ["زیبایی", "تعداد خدمت‌گیرنده"], revenue: ["زیبایی", "درآمد"] }, clinic: { revenue: ["کلینیک", "درآمد کل"] } };
 async function renderOverviewV2() {
   const root = byId("ov-root"); if (!root) return;
   if (!ovState.series && !ovState.loading && !session.demo) { ovState.loading = true; try { const r = await fetch("/api/overview-series", { credentials: "same-origin", cache: "no-store" }); if (r.ok) ovState.series = await r.json(); } catch {} ovState.loading = false; }
   root.replaceChildren();
-  const by = ovCollect(), cur = ovMonth(todayISO), targets = (demo.state.overviewTargets ||= {})[cur] ||= {};
+  const by = ovCollect(), cur = ovMonth(todayISO), targets = null; if (typeof migrateOverviewTargets === "function") migrateOverviewTargets();
   const bar = el("div", undefined, "ov-bar"), cmp = el("select"); options(cmp, [{ id: "prev", name: "در مقایسه با ماه قبل" }, { id: "avg6", name: "در مقایسه با میانگین ۶ ماه قبل" }], ovState.compare); cmp.addEventListener("change", () => { ovState.compare = cmp.value; renderOverviewV2(); });
   bar.append(el("strong", `${jalaliMonthName(todayISO)} · تا امروز`), cmp); root.append(bar);
   const sheetTarget = ovState.series?.targets?.surgeryTotal?.value;
@@ -40,17 +41,22 @@ async function renderOverviewV2() {
   const lastCrm = Object.keys(ovState.series?.crm || {}).sort().at(-1);
   const grid = el("div", undefined, "ov-grid");
   for (const [key, title, view, unit] of depts) {
-    const metric = key === "surgery" ? "surgeries" : "clients", n = ovVal(by, cur, key, metric), rev = ovVal(by, cur, key, "revenue"), t = targets[key] || {}, tCount = t.count ?? (key === "surgery" ? sheetTarget : undefined);
+    const metric = key === "surgery" ? "surgeries" : "clients", n = ovVal(by, cur, key, metric), rev = ovVal(by, cur, key, "revenue");
+    // هدف فقط از صفحهٔ «هدف‌گذاری ماهانه» (بند ۲ دوئت)؛ هدف عمل تا ورود شیت در آن صفحه، از شیت اهداف.
+    const [cU, cM] = OV_TARGET[key].count || [], [rU, rM] = OV_TARGET[key].revenue || [];
+    const tC = cU ? demo.targetFor(cur, cU, cM) : null, tR = rU ? demo.targetFor(cur, rU, rM) : null;
+    const tCount = tC?.value ?? (key === "surgery" ? sheetTarget : undefined), t = { revenue: tR?.value };
     const card = el("article", undefined, `ov-card ov-${key}`); card.tabIndex = 0; card.setAttribute("role", "link"); card.setAttribute("aria-label", `${title}؛ رفتن به بخش`);
     const go = () => { if (typeof canView !== "function" || canView(view)) navigateToView(view); };
     card.addEventListener("click", e => { if (!e.target.closest("button,input,form")) go(); }); card.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === card) go(); });
-    const prog = (v, goal) => { if (!goal) return el("small", "هدف ثبت نشده", "muted"); const p = Math.round(100 * v / goal), b = el("span", undefined, "ov-progress"), f = el("span"); f.style.width = `${Math.min(100, p)}%`; b.append(f); const w = el("span", undefined, "ov-goal"); w.append(el("small", `${faDigits(p)}٪ از هدف`), b); return w; };
-    card.append(el("h3", title), el("strong", faDigits(n), "ov-big"), el("span", unit, "muted"), prog(n, tCount), el("span", toman(rev), "ov-money"), el("small", "دریافتی این ماه", "muted"), prog(rev, t.revenue));
+    const prog = (v, goal, rec, money) => { if (!goal) return el("small", "هدف ثبت نشده", "muted"); const p = Math.round(100 * v / goal), b = el("span", undefined, "ov-progress"), f = el("span"); f.style.width = `${Math.min(100, p)}%`; b.append(f); const w = el("span", undefined, "ov-goal"); w.append(el("small", `${faDigits(p)}٪ از هدف${rec?.status === "پیشنهادی" ? " (پیشنهادی، تأییدنشده)" : !rec ? " (از شیت اهداف)" : ""}`), b);
+      const pace = targetPace(cur, v, goal), f2 = x => money ? toman(Math.abs(x)) : faDigits(Math.abs(x));
+      if (pace) w.append(el("small", `سهم هدف تا امروز ${money ? toman(pace.share) : faDigits(pace.share)} · ${pace.gap >= 0 ? "مازاد" : "کسری"} ${f2(pace.gap)} · با آهنگ فعلی پایان ماه ≈ ${money ? toman(pace.forecast) : faDigits(pace.forecast)}`, `ov-pace ${pace.gap >= 0 ? "ok" : "behind"}`));
+      return w; };
+    card.append(el("h3", title), el("strong", faDigits(n), "ov-big"), el("span", unit, "muted"), prog(n, tCount, tC, false), el("span", toman(rev), "ov-money"), el("small", "دریافتی این ماه", "muted"), prog(rev, t.revenue, tR, true));
     if (key === "surgery") { const next = Math.max(ovState.series?.months?.find(m => m.month === Number(cur.slice(5)))?.bookedNext || 0, demo.state.surgeries.filter(s => s.status === "planned" && ovMonth(s.date) === ovShift(cur, 1)).length), thisMonth = demo.state.surgeries.filter(s => s.status === "planned" && ovMonth(s.date) === cur).length; card.append(el("div", `رزرو باقی این ماه: ${faDigits(thisMonth)} · رزرو ماه بعد: ${faDigits(next)}`, "ov-next")); }
     if (session.user?.role === "manager" || session.demo) {
-      const edit = action("هدف", () => { ovState.editing = ovState.editing === key ? null : key; renderOverviewV2(); }, "text-button ov-edit"); card.append(edit);
-      if (ovState.editing === key) { const f = el("form", undefined, "ov-target"), c = el("input"), r = el("input"); c.inputMode = r.inputMode = "numeric"; c.value = tCount ?? ""; r.value = t.revenue ? Math.round(t.revenue / 10) : ""; c.placeholder = `هدف ${unit}`; r.placeholder = "هدف دریافتی (تومان)"; c.setAttribute("aria-label", c.placeholder); r.setAttribute("aria-label", r.placeholder);
-        f.append(c, r, submitButton("ذخیره")); f.addEventListener("submit", e => { e.preventDefault(); targets[key] = { count: ovNum(faToEn(c.value)) || undefined, revenue: ovNum(faToEn(r.value)) * 10 || undefined }; ovState.editing = null; renderOverviewV2(); if (typeof storeSoon === "function") storeSoon(); }); card.append(f); } }
+      const edit = action("هدف", () => { targetsState.month = cur; targetsState.unit = "all"; navigateToView("targets"); }, "text-button ov-edit"); card.append(edit); }
     grid.append(card);
   }
   root.append(grid);

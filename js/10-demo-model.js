@@ -904,7 +904,68 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
         state.appointments.splice(state.appointments.indexOf(o), 1); ap++; } }
     return { followups: fu, appointments: ap };
   }
-  return { exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  // ---------- هدف‌گذاری ماهانه (بند ۲ دوئت): هدف را فقط مدیر می‌دهد؛ خالی = «هدف ثبت نشده»؛ هیچ عدد پیش‌فرض ساخته نمی‌شود ----------
+  const targetStatuses = ["پیشنهادی", "تأییدشده"];
+  const targetMetrics = [
+    ["کلینیک", "تعداد عمل چاقی", "عمل"], ["کلینیک", "تعداد عمل درمانی", "عمل"], ["کلینیک", "جمع عمل", "عمل"], ["کلینیک", "درآمد کل", "ریال"], ["کلینیک", "سود خالص", "ریال"], ["کلینیک", "بودجهٔ تبلیغات", "ریال"],
+    ["کال‌سنتر", "تعداد لید", "لید"], ["کال‌سنتر", "نوبت مطب", "نوبت"], ["کال‌سنتر", "تعداد حضور در مطب", "نفر"], ["کال‌سنتر", "نرخ نوبت به لید", "درصد"], ["کال‌سنتر", "نرخ حضور", "درصد"], ["کال‌سنتر", "درصد تماس دارای نتیجه", "درصد"],
+    ["اتاق قوتی", "تعداد مراجعه", "نفر"], ["اتاق قوتی", "تعیین وقت عمل", "نفر"],
+    ["پشتیبانی", "درصد تماس‌های به‌موقع", "درصد"], ["پشتیبانی", "امتیاز رضایت", "امتیاز"],
+    ["زیبایی", "درآمد", "ریال"], ["زیبایی", "تعداد خدمت‌گیرنده", "نفر"], ["زیبایی", "نرخ بازگشت", "درصد"],
+    ["آمپول", "درآمد", "ریال"], ["آمپول", "تعداد خدمت‌گیرنده", "نفر"], ["آمپول", "نرخ بازگشت", "درصد"],
+  ].map(([unit, metric, measure]) => ({ unit, metric, measure }));
+  const targetUnits = () => [...new Set(allTargetMetrics().map(m => m.unit))];
+  const allTargetMetrics = () => [...targetMetrics, ...(state.targetMetrics || [])];
+  const targetId = (month, unit, metric) => `${month}|${unit}|${metric}`;
+  const validMonth = m => /^1[34]\d\d\/(0[1-9]|1[0-2])$/.test(String(m || ""));
+  function targetFor(month, unit, metric) { return (state.targets || []).find(t => t.id === targetId(month, unit, metric)) || null; }
+  function setTarget(month, unit, metric, { value, status = "پیشنهادی", note = "" } = {}, by = "") {
+    if (!validMonth(month)) throw new Error("ماه معتبر نیست (مثل ۱۴۰۵/۰۹).");
+    const m = allTargetMetrics().find(x => x.unit === unit && x.metric === metric); if (!m) throw new Error("شاخص در فهرست نیست.");
+    if (!String(by).trim()) throw new Error("ثبت‌کننده مشخص نیست.");
+    requireValue(status, targetStatuses, "وضعیت هدف معتبر نیست.");
+    if (typeof note !== "string" || note.length > 200) throw new Error("یادداشت حداکثر ۲۰۰ نویسه است.");
+    const raw = String(value ?? "").trim(), list = (state.targets ||= []), old = targetFor(month, unit, metric);
+    if (raw === "") { if (old) { list.splice(list.indexOf(old), 1); (state.targetHistory ||= []).push({ id: nextId("target-change"), target: old.id, before: old.value, after: null, by, at: stamp() }); } return null; }
+    const n = Number(raw); if (!Number.isFinite(n) || n < 0) throw new Error("هدف باید عدد نامنفی باشد.");
+    if (m.measure === "درصد" && n > 100) throw new Error("درصد حداکثر ۱۰۰ است.");
+    if (["عمل", "لید", "نوبت", "نفر"].includes(m.measure) && !Number.isInteger(n)) throw new Error("این هدف عدد صحیح است.");
+    const t = old || { id: targetId(month, unit, metric), month, unit, metric, measure: m.measure };
+    const before = old ? { value: old.value, status: old.status } : null;
+    Object.assign(t, { value: n, status, note: note.trim(), by: String(by).trim(), at: stamp() }); if (!old) list.push(t);
+    if (!before || before.value !== n || before.status !== status) (state.targetHistory ||= []).push({ id: nextId("target-change"), target: t.id, before: before?.value ?? null, after: n, beforeStatus: before?.status || "ثبت نشده", afterStatus: status, by: t.by, at: t.at });
+    return t;
+  }
+  function approveTarget(month, unit, metric, by) { const t = targetFor(month, unit, metric); if (!t) throw new Error("هدفی برای تأیید نیست."); return setTarget(month, unit, metric, { value: t.value, status: "تأییدشده", note: t.note }, by); }
+  function addTargetMetric(unit, metric, measure, by) {
+    const u = String(unit || "").trim(), name = String(metric || "").trim().replace(/^هدف\s+/, "");
+    if (!u || !name || name.length > 60) throw new Error("بخش و نام شاخص را درست بنویسید.");
+    requireValue(measure, ["عمل", "لید", "نوبت", "نفر", "درصد", "ریال", "امتیاز"], "واحد شاخص معتبر نیست.");
+    if (!String(by).trim()) throw new Error("ثبت‌کننده مشخص نیست.");
+    if (allTargetMetrics().some(x => x.unit === u && x.metric === name)) throw new Error("این شاخص در فهرست هست.");
+    const m = { id: nextId("target-metric"), unit: u, metric: name, measure, by, at: stamp() }; (state.targetMetrics ||= []).push(m); return m;
+  }
+  // ورود یک‌بارهٔ شیت اهداف: ردیف تکراری دوباره وارد نمی‌شود؛ «پیشنهاد…» با وضعیت پیشنهادی؛ شاخص ناشناخته یا عدد نامعتبر به بازبینی.
+  const SHEET_METRIC = { "تعداد عمل": "جمع عمل", "تعداد بیمار": "تعداد خدمت‌گیرنده", "تعداد نوبت مطب": "نوبت مطب", "بودجه تبلیغات": "بودجهٔ تبلیغات" };
+  const SHEET_UNIT = { "کال سنتر": "کال‌سنتر", "کالسنتر": "کال‌سنتر", "اتاق قوتی": "اتاق قوتی" };
+  // واحد مبلغ ستون «واحد» شیت به ریال: «میلیون تومان» × ۱۰٬۰۰۰٬۰۰۰، «تومان» × ۱۰.
+  const sheetMoney = measure => /میلیون\s*تومان/.test(measure || "") ? 1e7 : /میلیارد\s*تومان/.test(measure || "") ? 1e10 : /تومان/.test(measure || "") ? 10 : 1;
+  function importTargets(rows, by) {
+    const out = { imported: 0, existing: 0, empty: 0, review: [] };
+    for (const r of rows || []) {
+      const month = String(r.month || "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace("-", "/"), unit = SHEET_UNIT[String(r.unit || "").trim()] || String(r.unit || "").trim(), rawName = String(r.metric || "").trim().replace(/^هدف\s+/, "");
+      const metric = SHEET_METRIC[rawName] || rawName, value = String(r.value ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[,٬\s]/g, "").replace(/٫/g, ".");
+      if (!allTargetMetrics().some(x => x.unit === unit && x.metric === metric)) { out.review.push({ month, unit, metric: rawName, why: "شاخص در فهرست نیست" }); continue; }
+      if (!value) { out.empty++; continue; }
+      if (targetFor(month, unit, metric)) { out.existing++; continue; }
+      const def = allTargetMetrics().find(x => x.unit === unit && x.metric === metric), num = Number(value);
+      const rial = def.measure === "ریال" && Number.isFinite(num) ? String(Math.round(num * sheetMoney(r.measure))) : value;
+      try { setTarget(month, unit, metric, { value: rial, status: /پیشنهاد/.test(String(r.note || "")) ? "پیشنهادی" : "تأییدشده", note: String(r.note || "").slice(0, 200) }, by); out.imported++; }
+      catch (e) { out.review.push({ month, unit, metric: rawName, why: e.message }); }
+    }
+    return out;
+  }
+  return { targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 

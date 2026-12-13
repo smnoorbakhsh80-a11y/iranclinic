@@ -28,6 +28,7 @@ const titles = {
   surgeryleads:"لیدهای تقسیم‌شده جراحی",
   admitted:"پذیرش‌شده‌های امروز",
   overview: "نمای کلی",
+  targets: "هدف‌گذاری ماهانه",
   demowalkthrough: "تمرین مسیر بیمار",
   preop: "آماده‌سازی قبل عمل",
   callcenter: "ثبت کال‌سنتر",

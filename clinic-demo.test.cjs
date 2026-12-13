@@ -585,3 +585,39 @@ test("lead sources: closed list with «نامشخص»; a custom source needs a v
   assert.ok(d.sources.includes("نمایشگاه پاییز")); assert.equal(d.state.customSources[0].by, "مدیر");
   d.createLead(d.people[0].id, "نمایشگاه پاییز", d.owners[0], "surgery");
 });
+test("monthly targets: fixed metrics, validation, approve, empty = not set, change history", () => {
+  const d = create();
+  assert.equal(d.targetFor("1405/09", "کلینیک", "جمع عمل"), null);
+  assert.throws(() => d.setTarget("1405/13", "کلینیک", "جمع عمل", { value: 40 }, "مدیر"), /ماه/);
+  assert.throws(() => d.setTarget("1405/09", "کلینیک", "شاخص من", { value: 40 }, "مدیر"), /فهرست/);
+  assert.throws(() => d.setTarget("1405/09", "کلینیک", "جمع عمل", { value: -1 }, "مدیر"), /نامنفی/);
+  assert.throws(() => d.setTarget("1405/09", "کلینیک", "جمع عمل", { value: 4.5 }, "مدیر"), /صحیح/);
+  assert.throws(() => d.setTarget("1405/09", "کال‌سنتر", "نرخ حضور", { value: 120 }, "مدیر"), /۱۰۰/);
+  assert.throws(() => d.setTarget("1405/09", "کلینیک", "جمع عمل", { value: 40 }, ""), /ثبت‌کننده/);
+  const t = d.setTarget("1405/09", "کلینیک", "جمع عمل", { value: "40" }, "مدیر");
+  assert.equal(t.status, "پیشنهادی"); assert.equal(t.value, 40);
+  d.approveTarget("1405/09", "کلینیک", "جمع عمل", "مدیر"); assert.equal(d.targetFor("1405/09", "کلینیک", "جمع عمل").status, "تأییدشده");
+  d.setTarget("1405/09", "کلینیک", "جمع عمل", { value: 45, status: "تأییدشده" }, "مدیر");
+  assert.equal(d.targetFor("1405/10", "کلینیک", "جمع عمل"), null); // ماه دیگر جدا است
+  d.setTarget("1405/09", "کلینیک", "جمع عمل", { value: "" }, "مدیر"); assert.equal(d.targetFor("1405/09", "کلینیک", "جمع عمل"), null);
+  assert.equal(JSON.stringify(d.state.targetHistory.map(h => [h.before, h.after])), JSON.stringify([[null, 40], [40, 40], [40, 45], [45, null]]));
+  d.addTargetMetric("کلینیک", "هدف تعداد عمل اسلیو", "عمل", "مدیر"); d.setTarget("1405/09", "کلینیک", "تعداد عمل اسلیو", { value: 10 }, "مدیر");
+  assert.throws(() => d.addTargetMetric("کلینیک", "تعداد عمل اسلیو", "عمل", "مدیر"), /هست/);
+});
+test("monthly targets: one-time sheet import is idempotent and sends unknowns to review", () => {
+  const d = create(), rows = [
+    { month: "1405-09", unit: "کلینیک", metric: "هدف تعداد عمل", value: "۴۰", note: "" },
+    { month: "1405-09", unit: "آمپول", metric: "هدف تعداد بیمار", value: "120", note: "پیشنهاد Claude" },
+    { month: "1405-09", unit: "تبلیغات", metric: "بودجه", value: "", note: "" },
+    { month: "1405-09", unit: "کلینیک", metric: "بودجهٔ تبلیغات", value: "", note: "" },
+    { month: "1405-09", unit: "کلینیک", metric: "هدف درآمد کل", value: "۱۲٬۵۰۰", measure: "میلیون تومان", note: "پیشنهاد Claude" },
+    { month: "1405-09", unit: "کال سنتر", metric: "هدف تعداد نوبت مطب", value: "90", measure: "عدد", note: "" },
+  ];
+  const a = d.importTargets(rows, "مدیر");
+  assert.deepEqual([a.imported, a.empty, a.review.length], [4, 1, 1]);
+  assert.equal(d.targetFor("1405/09", "کلینیک", "درآمد کل").value, 125_000_000_000); // ۱۲٬۵۰۰ میلیون تومان = ۱۲۵ میلیارد ریال
+  assert.equal(d.targetFor("1405/09", "کال‌سنتر", "نوبت مطب").value, 90);
+  assert.equal(d.targetFor("1405/09", "کلینیک", "جمع عمل").status, "تأییدشده");
+  assert.equal(d.targetFor("1405/09", "آمپول", "تعداد خدمت‌گیرنده").status, "پیشنهادی");
+  const b = d.importTargets(rows, "مدیر"); assert.deepEqual([b.imported, b.existing], [0, 4]); assert.equal(d.state.targets.length, 4);
+});

@@ -62,7 +62,7 @@
           </section>
           <section class="nav-group">
             <h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-reports-items">گزارش‌های مدیریتی<span aria-hidden="true">⌄</span></button></h2>
-            <div class="nav-group-items" id="nav-reports-items" hidden><button class="nav-item nav-subitem" type="button" data-view="reportsmgmt"><span aria-hidden="true"></span><span>گزارش بخش‌ها (از پنل)</span></button><button class="nav-item nav-subitem" type="button" data-view="mgmtreport"><span>▤</span><span>گزارش مدیریت</span></button>
+            <div class="nav-group-items" id="nav-reports-items" hidden><button class="nav-item nav-subitem" type="button" data-view="targets"><span aria-hidden="true"></span><span>هدف‌گذاری ماهانه</span></button><button class="nav-item nav-subitem" type="button" data-view="reportsmgmt"><span aria-hidden="true"></span><span>گزارش بخش‌ها (از پنل)</span></button><button class="nav-item nav-subitem" type="button" data-view="mgmtreport"><span>▤</span><span>گزارش مدیریت</span></button>
               <button class="nav-item nav-subitem" type="button" data-view="benchmark"><span>•</span><span>بنچمارک</span></button>
               <button class="nav-item nav-subitem" type="button" data-view="journeyentry"><span>◷</span><span>سفر بیمار (شیت)</span></button>
               <button class="nav-item nav-subitem" type="button" data-view="crm"><span>▤</span><span>گزارش سی‌آر‌ام</span></button>
@@ -801,6 +801,7 @@
       <section class="view" id="view-mydesk" aria-labelledby="mydesk-title" hidden><div class="section-heading"><div><h2 id="mydesk-title">کارهای امروز من</h2><p class="muted">صف کار شما بر اساس واحدتان؛ هر ردیف مستقیم به همان صفحه می‌رود. «کاربر» بالای صفحه را عوض کنید تا میز هر نفر را ببینید.</p></div></div><p id="mydesk-status" class="data-message" role="status"></p><div id="mydesk-root"></div></section>
       <section class="view" id="view-leads" aria-labelledby="leads-title" hidden><div class="section-heading"><div><h2 id="leads-title">لیدها</h2><p class="muted">همهٔ لیدهای سایت، اینستاگرام، تماس و آمپول در یک فهرست؛ پیش‌فرض: پیگیری‌های امروز و عقب‌افتادهٔ شما.</p></div></div><p id="leads-status" class="data-message" role="status"></p><div id="leads-root"></div></section>
       <section class="view" id="view-inbox" aria-labelledby="inbox-title" hidden><div class="section-heading"><div><h2 id="inbox-title">صندوق پیام بیماران</h2><p class="muted">بله، پاسخ پیامک‌ها، فرم‌های سایت، و ثبت دایرکت و واتساپ؛ هر گفت‌وگو به مسئول همان مرحله سپرده می‌شود.</p></div></div><p id="inbox-status" class="data-message" role="status"></p><div id="inbox-root"></div></section>
+      <section class="view" id="view-targets" aria-labelledby="targets-title" hidden><div class="section-heading"><div><h2 id="targets-title">هدف‌گذاری ماهانه</h2><p class="muted">هدف هر بخش را مدیر ثبت و تأیید می‌کند؛ کارت‌های نمای کلی از همین‌جا می‌خوانند.</p></div></div><div id="targets-root"></div></section>
       <section class="view" id="view-mgmtreport" aria-labelledby="mgmtreport-title" hidden><div class="section-heading"><div><h2 id="mgmtreport-title">گزارش مدیریت</h2><p class="muted">یک گزارش کلی به تفکیک واحد: فروش، درآمد، هزینه، حاشیه، نقد و مطالبات. ریز حسابداری در «مالی و انبار ← گزارش‌های جامع».</p></div></div><p id="mgmtreport-status" class="data-message" role="status"></p><div id="mgmtreport-root"></div></section>
       <section class="view" id="view-reportsmgmt" aria-labelledby="reportsmgmt-title" hidden><div class="section-heading"><div><h2 id="reportsmgmt-title">گزارش بخش‌ها</h2><p class="muted">از دادهٔ خود پنل؛ هر بخش با شاخص‌های تصمیم‌ساز و نتیجه‌گیری خودکار.</p></div></div><p id="reportsmgmt-status" class="data-message" role="status"></p><div id="reportsmgmt-root"></div></section>
       <section class="view" id="view-scenarios" aria-labelledby="scenarios-title" hidden><div class="section-heading"><div><h2 id="scenarios-title">سناریوهای آزمون</h2><p class="muted">آزمون همهٔ مسیرها و اتوماسیون‌ها با بیماران ساختگی، پیش از دادهٔ واقعی.</p></div></div><p id="scenarios-status" class="data-message" role="status"></p><div id="scenarios-root"></div></section>
@@ -915,5 +916,6 @@
   <script src="js/90-polish.js"></script>
   <script src="js/90b-ux-pass.js"></script>
   <script src="js/95-proto-shell.js"></script>
+    <script src="js/95b-targets.js"></script>
 </body>
 </html>

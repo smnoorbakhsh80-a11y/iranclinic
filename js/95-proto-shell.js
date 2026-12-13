@@ -14,7 +14,7 @@ const HUBS = [
   { id: "cal", t: "نوبت‌ها", ic: "calendar-days", v: ["appointments", "clinicday", "schedule", "doctor", "groupsessions"] },
   { id: "patients", t: "بیماران", ic: "user", v: ["patientfiles", "hospital", "preopcheck", "supportvisits", "postop", "nutrition", "ampoulefile", "beautycalls", "beautyconsult", "beautyrepeat", "beautyfile", "intake"] },
   { id: "reception", t: "پذیرش و صندوق", ic: "clipboard-list", v: ["reception", "admitted", "billing", "patientaccount", "patientfinance", "surgerycontrol", "beautysales"] },
-  { id: "reports", t: "گزارش‌ها", ic: "chart-column", v: ["overview", "mgmtreport", "reportsmgmt", "myreport", "unitreports", "benchmark", "financial", "crm", "reports", "journeyentry"] },
+  { id: "reports", t: "گزارش‌ها", ic: "chart-column", v: ["overview", "targets", "mgmtreport", "reportsmgmt", "myreport", "unitreports", "benchmark", "financial", "crm", "reports", "journeyentry"] },
   { id: "finance", t: "مالی و انبار", ic: "wallet", v: ["fin-receipts", "fin-costs", "fin-pettycash", "fin-transfers", "fin-cheques", "fin-installments", "fin-deposits", "fin-vouchers", "fin-review", "fin-reports", "inv-factors", "inv-transfers", "inv-count", "inv-products", "fin-treasury", "fin-reconcile", "fin-bankrec", "fin-month", "fin-split", "fin-forecast", "fin-payroll", "fin-setup"] },
   { id: "internal", t: "ارتباط داخلی", ic: "message-square-text", v: ["chat", "letters", "minutes", "planner", "admin"] },
   { id: "marketing", t: "بازاریابی", ic: "megaphone", v: ["club", "sms", "voip", "contentplan", "contentsheet", "adsmanual"] },
@@ -30,7 +30,7 @@ const TAB_LABEL = {
   appointments: "نوبت‌دهی", clinicday: "روز مطب", schedule: "تقویم پزشکان", doctor: "روزهای جراحی", groupsessions: "جلسات گروهی",
   patientfiles: "پرونده‌ها", hospital: "اتاق قوتی", preopcheck: "قبل عمل", supportvisits: "ویزیت پشتیبانی", postop: "تماس‌های روزانه", nutrition: "تغذیه", ampoulefile: "آمپول", beautycalls: "تماس زیبایی", beautyconsult: "مشاورهٔ زیبایی", beautyrepeat: "یادآوری تکرار", beautyfile: "پرونده‌های زیبایی", intake: "مدارک سایت",
   reception: "ثبت پذیرش", admitted: "پذیرش‌شده‌های امروز", billing: "صندوق", patientaccount: "ودیعه و حساب", patientfinance: "مالی عمل", surgerycontrol: "کنترل اقلام عمل", beautysales: "فروش زیبایی",
-  overview: "نمای کلی", mgmtreport: "گزارش مدیریت", reportsmgmt: "گزارش بخش‌ها", myreport: "گزارش بخش من", unitreports: "گزارش روزانه", benchmark: "بنچمارک", financial: "داشبورد مالی", crm: "سی‌آر‌ام", reports: "خلاصهٔ شیت‌ها", journeyentry: "سفر بیمار",
+  overview: "نمای کلی", targets: "هدف‌ها", mgmtreport: "گزارش مدیریت", reportsmgmt: "گزارش بخش‌ها", myreport: "گزارش بخش من", unitreports: "گزارش روزانه", benchmark: "بنچمارک", financial: "داشبورد مالی", crm: "سی‌آر‌ام", reports: "خلاصهٔ شیت‌ها", journeyentry: "سفر بیمار",
   "fin-receipts": "دریافت و پرداخت", "fin-costs": "هزینه و درآمد", "fin-pettycash": "تنخواه", "fin-transfers": "انتقال وجه", "fin-cheques": "چک‌ها", "fin-installments": "اقساط", "fin-deposits": "ودیعه‌ها", "fin-vouchers": "اسناد", "fin-review": "مرور حساب‌ها", "fin-reports": "گزارش‌های مالی", "inv-factors": "فاکتورها", "inv-transfers": "حواله‌ها", "inv-count": "انبارگردانی", "inv-products": "کالا و پکیج", "fin-treasury": "شرکت‌ها و صرافی", "fin-reconcile": "تطبیق مالی", "fin-bankrec": "مغایرت بانک", "fin-month": "دادهٔ ماه", "fin-split": "تقسیم سود", "fin-forecast": "پیش‌بینی", "fin-payroll": "حقوق", "fin-setup": "تعاریف پایه",
   chat: "گفت‌وگو", letters: "نامه‌ها", minutes: "صورتجلسه‌ها", planner: "اهداف و برنامه‌ها", admin: "امور اداری",
   club: "باشگاه مشتریان", sms: "پیامک", voip: "تلفن", contentplan: "برنامهٔ محتوا", contentsheet: "محتوا", adsmanual: "تبلیغات",
@@ -111,6 +111,13 @@ function protoTabs(view) {
     const list = el("div", undefined, "hub-more-list");
     for (const v of rest) { const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.addEventListener("click", () => { more.open = false; navigateToView(v); }); list.append(b); }
     more.append(sum, list); tabs.append(more);
+    // موبایل: نوار زبانه‌ها اسکرول دارد و فهرست را می‌بُرد؛ فهرست هنگام باز شدن به سطح صفحه می‌رود.
+    more.addEventListener("toggle", () => {
+      const mobile = matchMedia("(max-width: 900px)").matches;
+      if (more.open && mobile) { list.classList.add("hub-more-float"); document.body.append(list); setTimeout(() => document.addEventListener("click", function off(e) { if (!list.contains(e.target) && !sum.contains(e.target)) { more.open = false; document.removeEventListener("click", off); } }), 0); }
+      else if (!more.open && list.parentElement !== more) { list.classList.remove("hub-more-float"); more.append(list); }
+    });
+    for (const b of list.querySelectorAll("button")) b.addEventListener("click", () => { more.open = false; list.remove(); });
   }
   if (tabs.parentElement !== root || root.firstElementChild !== tabs) root.prepend(tabs);
   tabs.querySelector(".on")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });

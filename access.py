@@ -4,6 +4,7 @@ FINANCE = {"fin", "finance-p", "fin-reception", "room-fin"}
 CARE = {"support", "doctor", "reception", "surgery", "booking"}
 ACCOUNTING = ("accounting-receipts", "accounting-costs-payments", "factors", "sanads")
 CLINICAL_STAGES = {"support", "doctor", "consult"}
+TARGETS = {"demo.state.targets", "demo.state.targetHistory", "demo.state.targetMetrics"}
 CLINICAL_SETS = ("reception-list", "doctor-appointments", "surgery-appointments")
 
 
@@ -62,6 +63,8 @@ def write_denied(perms, change, exists):
     if "*" in p:
         return False
     coll = str(change.get("c", ""))
+    if coll in TARGETS:
+        return True  # هدف ماهانه را فقط مدیر می‌نویسد (بند ۲ دوئت)
     if _staff(p):
         return not (coll == "tasks" or coll.startswith("internal."))
     if coll.startswith("fin.") and not p & FINANCE:
