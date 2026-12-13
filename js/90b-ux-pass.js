@@ -552,10 +552,16 @@ document.addEventListener("DOMContentLoaded", () => setTimeout(v5RoleNav, 0));
 // «پاسخ نداد» → پیگیری پیش‌فرض فردا. Ctrl/⌘+Enter = ثبت. «ثبت و بعدی» = لید سررسیدهٔ بعدی همین کارشناس.
 // پیش‌نویس تا بسته شدن زبانهٔ مرورگر می‌ماند (sessionStorage؛ روی دستگاه مشترک دائمی نمی‌شود).
 const CC_DRAFT_KEY = "cc-drafts";
-try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem(CC_DRAFT_KEY) || "{}"))) sheetDrafts.set(k, v); } catch {}
+// فقط در اجرای واقعی: دادهٔ دمو با هر بارگذاری از نو ساخته می‌شود و پیش‌نویس کهنه به آن نمی‌خورد.
+const ccDraftsLive = () => !session.demo && !!session.user;
+let ccDraftsRestored = false;
+function ccRestoreDrafts() {
+  if (ccDraftsRestored || !ccDraftsLive()) return; ccDraftsRestored = true;
+  try { const all = JSON.parse(sessionStorage.getItem(CC_DRAFT_KEY) || "{}"), mine = all[session.user.username || ""] || {}; for (const [k, v] of Object.entries(mine)) if (!sheetDrafts.has(k)) sheetDrafts.set(k, v); } catch {}
+}
 {
   const setD = sheetDrafts.set.bind(sheetDrafts), delD = sheetDrafts.delete.bind(sheetDrafts);
-  const persist = () => { try { sessionStorage.setItem(CC_DRAFT_KEY, JSON.stringify(Object.fromEntries(sheetDrafts))); } catch {} };
+  const persist = () => { if (!ccDraftsLive()) return; try { const all = JSON.parse(sessionStorage.getItem(CC_DRAFT_KEY) || "{}"); all[session.user.username || ""] = Object.fromEntries(sheetDrafts); sessionStorage.setItem(CC_DRAFT_KEY, JSON.stringify(all)); } catch {} };
   sheetDrafts.set = (k, v) => { setD(k, v); persist(); return sheetDrafts; };
   sheetDrafts.delete = k => { const r = delD(k); persist(); return r; };
 }
@@ -581,6 +587,7 @@ function ccNextLead(l) {
 }
 const ccTomorrow = () => sheetDate(addDaysIso(todayISO, 1));
 ccRecord = (orig => function (l, view, owner, amp) {
+  ccRestoreDrafts();
   const record = orig.apply(this, arguments);
   const resF = amp ? "نتیجه فعلی" : "نتیجه اولیه", noteF = amp ? "توضیحات" : "شرح مکالمه";
   const dateF = amp ? "تاریخ نوبت یا پیگیری بعدی (شمسی)" : owner === "محسنی‌پور" ? "تاریخ پیگیری" : "تاریخ پیگیری اولیه";
@@ -591,8 +598,8 @@ ccRecord = (orig => function (l, view, owner, amp) {
   const lg = el("legend", "ثبت سریع تماس"); lg.append(el("small", " · Ctrl+Enter برای ثبت")); quick.append(lg);
   fields.forEach(f => grid.append(f)); quick.append(grid);
   const draftNote = el("small", "", "cc-draft-note"); draftNote.setAttribute("aria-live", "polite"); quick.append(draftNote);
-  if (sheetDrafts.has(l.id)) draftNote.textContent = "پیش‌نویس قبلی شما برگردانده شد.";
-  record.addEventListener("input", () => { draftNote.textContent = "پیش‌نویس ذخیره شد."; });
+  if (ccDraftsLive() && sheetDrafts.has(l.id)) draftNote.textContent = "پیش‌نویس قبلی شما برگردانده شد.";
+  record.addEventListener("input", () => { if (ccDraftsLive()) draftNote.textContent = "پیش‌نویس ذخیره شد."; });
   // پیگیری پیش‌فرض فردا برای «پاسخ نداد»
   const res = quick.querySelector(`[data-field="${resF}"]`), dt = quick.querySelector(`[data-field="${dateF}"]`);
   res?.addEventListener("change", () => { if (/بی ?پاسخ|بی‌پاسخ|پاسخ نداد/.test(res.value) && dt && !dt.value.trim()) { dt.value = ccTomorrow(); dt.dispatchEvent(new Event("input", { bubbles: true })); dt.dispatchEvent(new Event("change", { bubbles: true })); } });

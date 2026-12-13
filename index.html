@@ -21,7 +21,7 @@
         <span><strong>پرتال کلینیک</strong><small>پیش‌نمایش داخلی</small></span>
       </a>
       <nav class="nav-list" data-space="patient" aria-label="منوی ارتباط با بیمار">
-        <button class="nav-item" type="button" data-view="mydesk"><span>◉</span><span>کارهای امروز من</span></button><button class="nav-item" type="button" data-view="leads"><span>◎</span><span>لیدها</span></button><button class="nav-item" type="button" data-view="referrals"><span>⇄</span><span>ارجاع بین بخش‌ها</span></button>
+        <button class="nav-item" type="button" data-view="mydesk"><span aria-hidden="true"></span><span>کارهای امروز من</span></button><button class="nav-item" type="button" data-view="leads"><span aria-hidden="true"></span><span>لیدها</span></button><button class="nav-item" type="button" data-view="referrals"><span>⇄</span><span>ارجاع بین بخش‌ها</span></button>
         
         <button class="nav-item active" type="button" data-view="overview">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
@@ -43,10 +43,10 @@
         </div>
       </nav>
       <nav class="nav-list" data-space="internal" aria-label="منوی داخلی کلینیک" hidden>
-        <button class="nav-item" type="button" data-view="workdesk"><span>▦</span><span>میز کار</span></button>
-        <button class="nav-item" type="button" data-view="payroll"><span>₪</span><span>پرداختی من</span></button>
-        <button class="nav-item" type="button" data-view="account"><span>☺</span><span>حساب من</span></button>
-        <button class="nav-item more-toggle" type="button" data-toggle-more aria-expanded="false" aria-controls="more-menu-internal"><span>⋯</span><span>بخش‌ها</span></button>
+        <button class="nav-item" type="button" data-view="workdesk"><span aria-hidden="true"></span><span>میز کار</span></button>
+        <button class="nav-item" type="button" data-view="payroll"><span aria-hidden="true"></span><span>پرداختی من</span></button>
+        <button class="nav-item" type="button" data-view="account"><span aria-hidden="true"></span><span>حساب من</span></button>
+        <button class="nav-item more-toggle" type="button" data-toggle-more aria-expanded="false" aria-controls="more-menu-internal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>بخش‌ها</span></button>
         <div class="more-menu" id="more-menu-internal">
           <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="true" aria-controls="nav-mail-items">ارتباط داخلی<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-mail-items"><button class="nav-item nav-subitem" type="button" data-view="chat"><span>◌</span><span>گفت‌وگو و گروه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="letters"><span>✉</span><span>نامه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="minutes"><span>▤</span><span>صورتجلسه‌ها</span></button><button class="nav-item nav-subitem" type="button" data-view="unitreports"><span>▤</span><span>گزارش روزانهٔ واحدها</span></button></div></section>
           <section class="nav-group"><h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-work-items">کار و برنامه<span aria-hidden="true">⌄</span></button></h2><div class="nav-group-items" id="nav-work-items" hidden><button class="nav-item nav-subitem" type="button" data-view="admin"><span>▥</span><span>امور اداری</span></button><button class="nav-item nav-subitem" type="button" data-view="myagenda"><span>◷</span><span>برنامهٔ من (تقویم)</span></button><button class="nav-item nav-subitem" type="button" data-view="myreport"><span>◷</span><span>گزارش بخش من</span></button><button class="nav-item nav-subitem" type="button" data-view="planner"><span>◷</span><span>اهداف و برنامه‌ریزی</span></button></div></section>
@@ -62,7 +62,7 @@
           </section>
           <section class="nav-group">
             <h2 class="nav-section-label"><button class="nav-section-toggle" type="button" data-toggle-group aria-expanded="false" aria-controls="nav-reports-items">گزارش‌های مدیریتی<span aria-hidden="true">⌄</span></button></h2>
-            <div class="nav-group-items" id="nav-reports-items" hidden><button class="nav-item nav-subitem" type="button" data-view="reportsmgmt"><span>▦</span><span>گزارش بخش‌ها (از پنل)</span></button><button class="nav-item nav-subitem" type="button" data-view="mgmtreport"><span>▤</span><span>گزارش مدیریت</span></button>
+            <div class="nav-group-items" id="nav-reports-items" hidden><button class="nav-item nav-subitem" type="button" data-view="reportsmgmt"><span aria-hidden="true"></span><span>گزارش بخش‌ها (از پنل)</span></button><button class="nav-item nav-subitem" type="button" data-view="mgmtreport"><span>▤</span><span>گزارش مدیریت</span></button>
               <button class="nav-item nav-subitem" type="button" data-view="benchmark"><span>•</span><span>بنچمارک</span></button>
               <button class="nav-item nav-subitem" type="button" data-view="journeyentry"><span>◷</span><span>سفر بیمار (شیت)</span></button>
               <button class="nav-item nav-subitem" type="button" data-view="crm"><span>▤</span><span>گزارش سی‌آر‌ام</span></button>
