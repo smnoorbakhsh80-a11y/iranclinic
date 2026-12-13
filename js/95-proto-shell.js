@@ -98,10 +98,19 @@ function protoTabs(view) {
   if (h.v.includes(view)) setHubLast(h, view);
   if (!tabs) { tabs = el("div", undefined, "seg hub-tabs"); tabs.id = "hub-tabs"; tabs.setAttribute("role", "tablist"); }
   tabs.setAttribute("aria-label", h.t); tabs.replaceChildren();
-  for (const v of vs) {
+  // حداکثر ۶ زبانه دیده می‌شود (صفحهٔ فعال همیشه)؛ بقیه زیر «بیشتر».
+  const MAX = 6, shown = vs.length > MAX + 1 ? vs.slice(0, MAX) : vs, rest = vs.filter(v => !shown.includes(v));
+  if (rest.includes(view)) { rest.splice(rest.indexOf(view), 1, shown.at(-1)); shown[shown.length - 1] = view; }
+  for (const v of shown) {
     const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.setAttribute("role", "tab");
     const on = v === view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
     b.addEventListener("click", () => navigateToView(v)); tabs.append(b);
+  }
+  if (rest.length) {
+    const more = el("details", undefined, "hub-more"), sum = el("summary"); sum.append(el("span", "بیشتر"), el("em", faDigits(rest.length)));
+    const list = el("div", undefined, "hub-more-list");
+    for (const v of rest) { const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.addEventListener("click", () => { more.open = false; navigateToView(v); }); list.append(b); }
+    more.append(sum, list); tabs.append(more);
   }
   if (tabs.parentElement !== root || root.firstElementChild !== tabs) root.prepend(tabs);
   tabs.querySelector(".on")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -296,3 +305,18 @@ if (typeof buildPatientOverview === "function") {
     return root;
   })(buildPatientOverview);
 }
+
+// ---------- نوبت‌دهی: اول فهرست نوبت‌ها، فرم فقط با «نوبت تازه» یا شروع نوبت از لید/پرونده ----------
+function apptMode(form) {
+  const root = byId("view-appointments"), list = root?.querySelector(".all-appointments"), f = byId("demo-appointment-form"); if (!root || !list || !f) return;
+  if (list.nextElementSibling !== f && byId("demo-appointment-metrics")) byId("demo-appointment-metrics").after(list);
+  list.open = true; root.classList.toggle("appt-list", !form); root.classList.toggle("appt-form", !!form);
+  const nb = byId("demo-new-booking"); if (nb && !nb.dataset.proto) { nb.dataset.proto = "1"; nb.className = "p-btn primary"; nb.replaceChildren(icon("plus"), el("span", "نوبت تازه")); }
+  let back = byId("appt-back"); if (!back) { back = action("بازگشت به فهرست نوبت‌ها", () => apptMode(false), "text-button cc-back"); back.id = "appt-back"; f.before(back); }
+}
+const apptOpens = orig => function (...a) { const r = orig.apply(this, a); apptMode(true); return r; };
+if (typeof beginBooking === "function") beginBooking = apptOpens(beginBooking);
+if (typeof beginCaseBooking === "function") beginCaseBooking = apptOpens(beginCaseBooking);
+if (typeof edit === "function") edit = apptOpens(edit);
+document.addEventListener("DOMContentLoaded", () => { byId("demo-new-booking")?.addEventListener("click", () => apptMode(true)); apptMode(false); });
+document.addEventListener("clinic:view", e => { if (e.detail === "appointments") apptMode(false); });
