@@ -194,7 +194,7 @@ function renderBookingDay() {
   const list = el("div", undefined, "slot-list");
   // ساعت‌ها از «تقویم و نوبت‌دهی» (جدول هر روز، پزشک و بخش)؛ نوبت‌های ثبت‌شده بیرون از جدول هم نشان داده می‌شوند.
   const dayTimes = [...new Set([...demo.daySlots(day, { provider: byId("demo-provider").value, department: byId("demo-department").value }).map(x => x.time), ...taken.map(a => a.time)])].sort();
-  if (!dayTimes.length) list.append(el("p", "برای این روز، پزشک و بخش نوبتی در «تقویم و نوبت‌دهی» تعریف نشده یا روز تعطیل است.", "data-message"));
+  if (!dayTimes.length) list.append(el("p", "برای این روز، پزشک و بخش نوبتی در «تنظیم نوبت‌دهی» تعریف نشده یا روز تعطیل است.", "data-message"));
   for (const time of dayTimes) {
     const here = taken.filter(a => a.time === time && (a.service === service) && (!bookingState.category || appointmentCategory(a) === bookingState.category));
     if (here.length) {

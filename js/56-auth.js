@@ -78,6 +78,15 @@ async function startSession() {
     if (!staff.some(s => s.id === session.user.staffId)) staff.push({ id: session.user.staffId, name: session.user.name, unit: session.user.unit });
     // دادهٔ واقعی: هیچ دادهٔ نمایشی (تماس ساختگی وویپ) نمی‌ماند؛ پیامک تا وصل شدن درگاه ارسال نمی‌شود؛ اطلاعات آبان بارگذاری می‌شود.
     clearDemoSamples();
+    // بارگذاری سریع‌تر: همهٔ درخواست‌های مستقل از همین حالا موازی شروع می‌شوند؛ پردازش همچنان به همان ترتیب قبلی است.
+    { const pre = new Map(), u = session.user, mgr = u.role === "manager", has = p => mgr || (u.perms || []).includes(p);
+      const pf = url => pre.set(url, fetch(url, { credentials: "same-origin", cache: "no-store" }));
+      pf("/api/aban-review"); pf("/api/crm-reception-spec"); pf("/api/integrations/status"); pf("/api/store/pull?since=0");
+      if (has("fin") || has("beauty")) pf("/api/finance-snapshot?period=1405-08");
+      if (has("marketing")) pf("/api/ads-sheet");
+      const realFetch = window.fetch.bind(window);
+      window.fetch = (url, opts) => { const key = typeof url === "string" ? url : ""; if (pre.has(key) && !(opts && opts.method && opts.method !== "GET")) { const p = pre.get(key); pre.delete(key); return p.catch(() => realFetch(url, opts)); } return realFetch(url, opts); };
+      setTimeout(() => pre.clear(), 60000); }
     session.aban = typeof loadAbanWorkflow === "function" ? await loadAbanWorkflow() : null;
     // اگر دادهٔ پایه کامل نیامد، یک بار دیگر از نو (پیش از روشن شدن ذخیره).
     if (!session.aban && typeof loadAbanWorkflow === "function") { await new Promise(r => setTimeout(r, 1500)); session.aban = await loadAbanWorkflow(); }

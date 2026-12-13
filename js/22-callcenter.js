@@ -257,7 +257,7 @@ function ccRecord(l, view, owner, amp, adapt, readonly, fields) {
     if (ps) { const items = demo.mizitoChecklist(pc.id).filter(i => i.index !== undefined), fs = el("fieldset", undefined, "bt-section cc-checkup"), ul = el("ul", undefined, "checkup-list");
       fs.append(el("legend", `چک‌لیست چکاپ قبل عمل · ${faDigits(items.filter(i => i.done).length)} از ${faDigits(items.length)}`), el("small", `عمل ${dayLabel(ps.date)} · ${ps.location}. موارد ناقص را به بیمار یادآوری کنید.`));
       for (const i of items) ul.append(el("li", `${i.done ? "انجام شد" : "ناقص"} · ${i.label}`, i.done ? "done" : "open"));
-      fs.append(ul); if (typeof canView !== "function" || canView("preopcheck")) fs.append(action("آماده‌سازی قبل عمل", () => { preopState.open = ps.id; navigateToView("preopcheck"); }, "text-button")); record.append(fs); } }
+      fs.append(ul); if (typeof canView !== "function" || canView("preopcheck")) fs.append(action("مدارک عمل", () => { preopState.open = ps.id; navigateToView("preopcheck"); }, "text-button")); record.append(fs); } }
   if (typeof personDocsBox === "function") record.append(personDocsBox(l.personId));
   const bar = el("div", undefined, "bt-actions cc-actions");
   bar.append(action("ثبت", () => { try { saveOperatorRow(l, values, view, true); } catch (e) { message(`${view}-status`, e.message, true); } }));

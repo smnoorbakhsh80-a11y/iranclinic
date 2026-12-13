@@ -3327,3 +3327,131 @@ th.th-sort:hover, th.th-sort:focus-visible { color: var(--green); }
 th.th-sort[aria-sort="ascending"], th.th-sort[aria-sort="descending"] { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
 .p-clinical .facts dd { max-inline-size: 65%; text-align: start; font-weight: 500; line-height: 1.7; }
 .p-clinical > p.muted { margin: 8px 0 0; font-size: 12px; }
+
+/* دور ۴ — تا نقش کاربر معلوم نشده هیچ صفحه، منو یا زبانه‌ای دیده نمی‌شود (جلوگیری از دیدن میز مدیر در لحظهٔ اول) */
+html body.session-pending:not(.auth-locked) .main-content > .view,
+html body.session-pending:not(.auth-locked) .nav-list,
+html body.session-pending:not(.auth-locked) #hub-tabs,
+html body.session-pending:not(.auth-locked) .hub-groups,
+html body.session-pending:not(.auth-locked) .page-cta,
+html body.session-pending:not(.auth-locked) #page-crumbs { visibility: hidden; }
+html body.session-pending:not(.auth-locked) .main-content > .view { display: none; }
+
+/* دور ۴ — زبانه‌های دوسطحی: ردیف گروه‌ها (خط زیرین) و ردیف صفحه‌های همان گروه (قرصی) */
+.hub-tabs2 { display: grid; gap: 12px; justify-items: start; margin: 0 0 20px; max-inline-size: 100%; }
+.hub-groups { display: flex; gap: 4px; inline-size: 100%; max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; border-block-end: 1px solid var(--line); }
+.hub-groups::-webkit-scrollbar { display: none; }
+.hub-groups button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-block-size: 42px; margin-block-end: -1px; padding: 0 14px; border: 0; border-block-end: 2px solid transparent; background: none; color: var(--muted); font: 600 14px "Vazirmatn", sans-serif; white-space: nowrap; cursor: pointer; transition: color .15s ease, border-color .2s ease; }
+.hub-groups button:hover { color: var(--ink); }
+.hub-groups button.on { color: var(--hub-accent, var(--green)); border-block-end-color: var(--hub-accent, var(--green)); }
+.hub-groups button em { display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding: 0 6px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-style: normal; }
+.hub-groups button.on em { background: var(--hub-accent-soft, var(--green-soft)); color: var(--hub-accent, var(--green)); }
+.hub-tabs2 .hub-pages { display: flex; max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
+.hub-tabs2 .hub-pages::-webkit-scrollbar { display: none; }
+.hub-tabs2 .hub-pages button { flex: none; white-space: nowrap; }
+.hub-tabs2 .hub-pages button.on { color: var(--hub-accent, var(--green)); }
+/* «لید تازه»ی قدیمی فقط منبع رفتار است؛ دکمهٔ دیده‌شده همان دکمهٔ متناسب با صفحه است */
+html body #v5-newlead.cta-source { display: none; }
+
+/* ═══ دور ۴ — لایهٔ «زنده و آرام» ═══════════════════════════════════════
+   هر بخش یک رنگ ملایم دارد (آیکن منو، زبانهٔ فعال، خط عنوان)؛ رنگ اصلی و دکمهٔ اصلی همچنان سرمه‌ای است. */
+:root { --hub-accent: var(--green); --hub-accent-soft: var(--green-soft); --ease-out: cubic-bezier(.22, .8, .3, 1); }
+.p-hub[data-hub="today"], html[data-hub="today"] { --hub-accent: #1f3a60; --hub-accent-soft: #e7edf6; }
+.p-hub[data-hub="leads"], html[data-hub="leads"] { --hub-accent: #6a4fc0; --hub-accent-soft: #efeafb; }
+.p-hub[data-hub="cal"], html[data-hub="cal"] { --hub-accent: #0d7a73; --hub-accent-soft: #e2f3f1; }
+.p-hub[data-hub="patients"], html[data-hub="patients"] { --hub-accent: #2360a5; --hub-accent-soft: #e5eefa; }
+.p-hub[data-hub="reception"], html[data-hub="reception"] { --hub-accent: #a8590b; --hub-accent-soft: #fbefe0; }
+.p-hub[data-hub="reports"], html[data-hub="reports"] { --hub-accent: #4351b0; --hub-accent-soft: #eceefb; }
+.p-hub[data-hub="finance"], html[data-hub="finance"] { --hub-accent: #2c7a4b; --hub-accent-soft: #e4f3ea; }
+.p-hub[data-hub="internal"], html[data-hub="internal"] { --hub-accent: #0a72a8; --hub-accent-soft: #e1f1f9; }
+.p-hub[data-hub="marketing"], html[data-hub="marketing"] { --hub-accent: #a63a66; --hub-accent-soft: #f9e8ef; }
+.p-hub[data-hub="settings"], html[data-hub="settings"], html[data-hub="me"] { --hub-accent: #566070; --hub-accent-soft: #eef0f3; }
+
+/* منو: آیکن هر بخش در کاشی رنگی کوچک؛ بخش فعال با زمینهٔ همان رنگ */
+html:root body .p-nav .p-hub svg, html:root body .p-foot .p-hub svg { box-sizing: content-box; padding: 6px; border-radius: 9px; background: var(--hub-accent-soft); color: var(--hub-accent); transition: transform .25s var(--ease-out), background .2s ease; }
+html:root body .p-nav .p-hub:hover svg { transform: scale(1.08); }
+html:root body .p-nav .p-hub.on { background: var(--hub-accent-soft); color: var(--hub-accent); }
+html:root body .p-nav .p-hub.on svg { background: var(--hub-accent); color: #fff; }
+html:root body .p-nav .p-hub { transition: background .18s ease, color .18s ease; }
+html:root body .p-bar .p-hub.on { color: var(--hub-accent); background: transparent; }
+html:root body .p-bar .p-hub svg { padding: 0; background: none; }
+
+/* عنوان صفحه: خط کوتاه رنگ بخش */
+html:root body #page-title { padding-block-end: 9px; background: linear-gradient(var(--hub-accent), var(--hub-accent)) no-repeat right bottom / 30px 3px; }
+
+/* ورود نرم کارت‌ها هنگام باز شدن صفحه (پله‌ای) */
+@keyframes life-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.view.life-enter > *, .view.life-enter .demo-metrics > *, .view.life-enter .desk-stats > *, .view.life-enter .dec-grid > *, .view.life-enter .lq-grid > * { animation: life-in .42s var(--ease-out) both; }
+.view.life-enter > :nth-child(2), .view.life-enter .demo-metrics > :nth-child(2), .view.life-enter .desk-stats > :nth-child(2) { animation-delay: .04s; }
+.view.life-enter > :nth-child(3), .view.life-enter .demo-metrics > :nth-child(3), .view.life-enter .desk-stats > :nth-child(3) { animation-delay: .08s; }
+.view.life-enter > :nth-child(4), .view.life-enter .demo-metrics > :nth-child(4), .view.life-enter .desk-stats > :nth-child(4) { animation-delay: .12s; }
+.view.life-enter > :nth-child(n+5), .view.life-enter .demo-metrics > :nth-child(n+5), .view.life-enter .desk-stats > :nth-child(n+5) { animation-delay: .16s; }
+.view.life-enter > #hub-tabs { animation: none; }
+
+/* هاور: کارت و ردیف کلیک‌پذیر کمی بالا می‌آید؛ دکمه هنگام فشار کمی فرو می‌رود */
+html:root body .demo-metric, html:root body .desk-stat, html:root body .lq-card, html:root body .dec-card { transition: transform .22s var(--ease-out), box-shadow .22s ease, border-color .2s ease; }
+html:root body .demo-metric:hover, html:root body .desk-stat:hover, html:root body .lq-card:hover, html:root body .dec-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px -12px rgba(22, 36, 58, .28); border-color: color-mix(in srgb, var(--hub-accent) 28%, var(--line)); }
+html:root body .bt-table tbody tr:has(.row-open) { transition: background .15s ease; }
+html:root body .bt-table tbody tr:has(.row-open):hover { background: color-mix(in srgb, var(--hub-accent-soft) 70%, transparent); }
+html:root body .bt-table tbody tr:has(.row-open):hover .row-open { color: var(--hub-accent); }
+html:root body button, html:root body .refresh-button { transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .12s ease; }
+html:root body .refresh-button:active, html:root body .seg button:active, html:root body .hub-groups button:active { transform: scale(.97); }
+html:root body .seg button.on { transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+html:root body .page-cta { display: inline-flex; align-items: center; gap: 8px; }
+html:root body .page-cta[hidden] { display: none; }
+html:root body .page-cta svg { inline-size: 18px; block-size: 18px; }
+
+/* حالت خالی: تصویر کوچک آرام (پوشه و ذره‌بین) */
+.life-empty-art { display: block; inline-size: 64px; block-size: 52px; margin: 6px auto 10px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 52'%3E%3Crect x='6' y='10' width='40' height='34' rx='7' fill='%23e7edf6'/%3E%3Crect x='6' y='6' width='18' height='8' rx='4' fill='%23d3deee'/%3E%3Crect x='13' y='21' width='22' height='3' rx='1.5' fill='%23b7c6dc'/%3E%3Crect x='13' y='28' width='15' height='3' rx='1.5' fill='%23c9d5e6'/%3E%3Ccircle cx='46' cy='33' r='9' fill='%23fff' stroke='%231f3a60' stroke-width='3'/%3E%3Cpath d='M52.5 39.5 58 45' stroke='%231f3a60' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E"); opacity: .9; }
+html:root body .view.life-enter .life-empty-art { animation: life-float 2.6s ease-in-out .3s 1 both; }
+@keyframes life-float { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+
+/* بی‌حرکت برای «کاهش حرکت» */
+html.life-calm .view.life-enter *, html.life-calm * { animation-duration: 0s !important; animation-delay: 0s !important; }
+@media (prefers-reduced-motion: reduce) { html:root body * { animation: none !important; transition: none !important; } }
+
+/* دور ۴ — نوبت‌دهی: گروه هر خط و ردیف کوچک */
+.appt-line { display: grid; gap: 6px; margin-block-end: 18px; }
+.appt-line-head { display: flex; align-items: center; gap: 8px; margin: 4px 2px 2px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.appt-line-head::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--line-c, var(--green)); }
+.appt-line-head em { display: inline-grid; place-items: center; min-inline-size: 22px; block-size: 22px; padding: 0 6px; border-radius: 11px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-style: normal; }
+.appt-line-head small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.appt-line-surgery { --line-c: #2360a5; } .appt-line-postop { --line-c: #0d7a73; } .appt-line-ampoule { --line-c: #6a4fc0; } .appt-line-beauty { --line-c: #a63a66; } .appt-line-nutrition { --line-c: #2c7a4b; } .appt-line-therapeutic { --line-c: #a8590b; } .appt-line-other { --line-c: #566070; }
+html:root body article.demo-record.appt-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; border-radius: 12px; border-inline-start: 3px solid var(--line-c, var(--line)); }
+.appt-row .appt-when { display: grid; line-height: 1.3; }
+.appt-row .appt-when b { font-size: 15px; color: var(--ink); }
+.appt-row .appt-when small, .appt-row .appt-who small { color: var(--muted); font-size: 12px; }
+.appt-row .appt-who { display: grid; min-inline-size: 0; }
+.appt-row .appt-who .row-open { justify-self: start; padding: 0; border: 0; background: none; color: var(--ink); font: 700 14px "Vazirmatn", sans-serif; cursor: pointer; }
+.appt-row .appt-who .row-open:hover { color: var(--hub-accent); }
+.appt-row .appt-who small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html:root body .appt-row .demo-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; border: 0; }
+.appt-row .appt-audit summary { color: var(--muted); font-size: 12px; cursor: pointer; }
+.appt-row .appt-audit[open] { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  html:root body article.demo-record.appt-row { grid-template-columns: 60px minmax(0, 1fr) auto; }
+  .appt-row .demo-actions, .appt-row .appt-audit { grid-column: 2 / -1; }
+}
+html:root body td.cell-clip { max-inline-size: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* دور ۴ — پیش‌نمایش لید: بخش مرحله و خلاصهٔ فشردهٔ پرونده */
+.lq-drawer .lq-stage, .lq-drawer .lq-summary { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.lq-drawer .lq-stage { border-inline-start: 3px solid var(--hub-accent, var(--green)); background: color-mix(in srgb, var(--hub-accent-soft, var(--green-soft)) 45%, var(--surface)); }
+.lq-drawer .lq-stage-noshow { border-inline-start-color: var(--danger); background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface)); }
+.lq-drawer .lq-stage-docs { border-inline-start-color: var(--amber); background: color-mix(in srgb, var(--amber-soft) 55%, var(--surface)); }
+.lq-drawer .lq-stage h3, .lq-drawer .lq-summary h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.lq-drawer .lq-stage p { margin: 0; font-size: 13px; }
+.lq-drawer dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 0; }
+.lq-drawer dl > div { display: grid; gap: 1px; min-inline-size: 0; }
+.lq-drawer dt { color: var(--muted); font-size: 12px; }
+.lq-drawer dd { margin: 0; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.lq-docs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lq-docs li { padding: 3px 10px; border-radius: 99px; font-size: 12px; }
+.lq-docs li.done { background: var(--ok-soft); color: var(--ok); }
+.lq-docs li.open { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--line); }
+.lq-drawer .lq-rebook { justify-self: start; }
+/* دکمهٔ «نوبت تازه» همان دکمهٔ بالای صفحه است؛ نسخهٔ داخل صفحه فقط برای رفتار می‌ماند */
+html:root body #view-appointments.appt-list #demo-new-booking { display: none; }
+.appt-row .appt-audit summary { list-style: none; } .appt-row .appt-audit summary::-webkit-details-marker { display: none; }
+html:root body .appt-row .demo-actions button { min-block-size: 30px; padding: 0 10px; font-size: 13px; }
+html:root body .appt-row .demo-actions .refresh-button { padding: 0 12px; border-radius: 9px; }

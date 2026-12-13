@@ -125,7 +125,7 @@ function roomForm(c) {
       if (date.value.trim()) data["نوبت عمل"] = parseSheetDate(date.value);
       demo.saveRoom(c.id, data); renderAll();
       const reservation=demo.state.surgeries.find(s=>s.caseId===c.id&&s.status==="planned");
-      if(reservation&&typeof pa==="object"){syncPatient?.();const fb=byId("room-save-status");setTimeout(()=>{if(!fb)return;if(pa.isObesity(reservation.type))fb.append(" ",action("آماده‌سازی قبل عمل",()=>{preopState.open=reservation.id;navigateToView("preopcheck");},"text-button"));else fb.append(" · عمل درمانی مرحلهٔ آماده‌سازی قبل عمل ندارد (فقط مالی و توضیحات روز عمل).");});}
+      if(reservation&&typeof pa==="object"){syncPatient?.();const fb=byId("room-save-status");setTimeout(()=>{if(!fb)return;if(pa.isObesity(reservation.type))fb.append(" ",action("مدارک عمل",()=>{preopState.open=reservation.id;navigateToView("preopcheck");},"text-button"));else fb.append(" · عمل درمانی مرحلهٔ آماده‌سازی قبل عمل ندارد (فقط مالی و توضیحات روز عمل).");});}
       report(reservation?`رزرو عمل ${dayLabel(reservation.date)} در ${reservation.location} ثبت شد؛ چک‌لیست قبل عمل ساخته شد و پرونده برای اطلاعات مالی آماده است.`:data["وضعیت عمل"]==="کنسل شده"?"لغو برنامهٔ عمل ثبت شد.":"اطلاعات اتاق قوتی ذخیره شد؛ هنوز نوبت عملی رزرو نشده است.");
     } catch (e) { report(e.message,true); }
   });

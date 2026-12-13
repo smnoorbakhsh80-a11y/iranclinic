@@ -176,7 +176,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js",
+    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -321,6 +321,7 @@ def _nb_origin():
 
 # نسخهٔ بدون واریزی‌های عمل از دادهٔ آبان، برای نقش‌های غیرمالی؛ با تغییر فایل دوباره ساخته می‌شود.
 _ABAN_PUBLIC_CACHE = {}
+_GZ_CACHE = {}
 
 class DataUnavailable(Exception):
     """A safe, user-facing data/source validation failure."""
@@ -1452,12 +1453,19 @@ class PortalHandler(BaseHTTPRequestHandler):
     store = None
     patients = None
 
-    def _send(self, status, body, content_type, extra_headers=None):
+    def _send(self, status, body, content_type, extra_headers=None, gz_key=None):
         payload = body if isinstance(body, bytes) else body.encode("utf-8")
         compress = (status == 200 and len(payload) > 4096 and content_type.startswith("application/json")
                     and "gzip" in (self.headers.get("Accept-Encoding") or ""))
         if compress:
-            payload = gzip.compress(payload, 5)
+            # فایل‌های بزرگ ثابت (اطلاعات آبان) فقط یک بار فشرده می‌شوند.
+            cached = _GZ_CACHE.get(gz_key) if gz_key else None
+            if cached is None:
+                cached = gzip.compress(payload, 5)
+                if gz_key:
+                    _GZ_CACHE.clear() if len(_GZ_CACHE) > 8 else None
+                    _GZ_CACHE[gz_key] = cached
+            payload = cached
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         if compress:
@@ -1680,6 +1688,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             # هر نقش فقط دادهٔ مجاز خودش را می‌گیرد (access.py).
             perms = ["*"] if self._is_manager() else auth.perms_of(auth.user_role(u))
             kind = access.profile(perms)
+            gz_key = ("aban", snapshot.stat().st_mtime_ns, kind)
             if kind == "all":
                 body = snapshot.read_bytes()
             else:
@@ -1688,7 +1697,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 if body is None:
                     body = json.dumps(access.filter_snapshot(json.loads(snapshot.read_bytes()), perms), ensure_ascii=False).encode("utf-8")
                     _ABAN_PUBLIC_CACHE[key] = body
-            self._send(200, body, "application/json; charset=utf-8")
+            self._send(200, body, "application/json; charset=utf-8", gz_key=gz_key)
             return
         if path == "/api/payroll/mine":
             # «پرداختی من»: فقط ردیف خود کاربر از حقوق ماه‌های بارگذاری‌شده (تطبیق نام چارت با نام شیت حقوق؛ فقط اگر یکتا باشد).

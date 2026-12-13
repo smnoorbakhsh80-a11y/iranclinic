@@ -8,16 +8,18 @@ LUCIDE["menu"] ||= '<path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/>'
 LUCIDE["x"] ||= '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
 
 // زبانه‌ها به ترتیب کار روزانه؛ صفحه‌های «hidden» زبانه ندارند ولی زیر همان گزینه باز می‌شوند (فرم کامل کارشناس، تقسیم لید).
+// هر بخش می‌تواند چند گروه داشته باشد (زبانه‌های دوسطحی): بالا گروه، پایین صفحه‌های همان گروه؛ هیچ صفحه‌ای پنهان نمی‌ماند.
+const hubG = groups => ({ g: groups, v: groups.flatMap(([, vs]) => vs) });
 const HUBS = [
   { id: "today", t: "امروز من", ic: "house", v: ["mydesk", "workdesk", "referrals", "myagenda"] },
   { id: "leads", t: "لیدها", ic: "phone-call", v: ["leads", "instagramleads", "websiteintake", "consults"], hidden: ["ccsalmani", "ccmohseni", "ccampoule", "saleswork", "surgeryleads", "ampoulepool", "callcenter"] },
-  { id: "cal", t: "نوبت‌ها", ic: "calendar-days", v: ["appointments", "clinicday", "schedule", "doctor", "groupsessions"] },
-  { id: "patients", t: "بیماران", ic: "user", v: ["patientfiles", "hospital", "preopcheck", "supportvisits", "postop", "nutrition", "ampoulefile", "beautycalls", "beautyconsult", "beautyrepeat", "beautyfile", "intake"] },
-  { id: "reception", t: "پذیرش و صندوق", ic: "clipboard-list", v: ["reception", "admitted", "billing", "patientaccount", "patientfinance", "surgerycontrol", "beautysales"] },
-  { id: "reports", t: "گزارش‌ها", ic: "chart-column", v: ["overview", "targets", "mgmtreport", "reportsmgmt", "myreport", "unitreports", "benchmark", "financial", "crm", "reports", "journeyentry"] },
-  { id: "finance", t: "مالی و انبار", ic: "wallet", v: ["fin-receipts", "fin-costs", "fin-pettycash", "fin-transfers", "fin-cheques", "fin-installments", "fin-deposits", "fin-vouchers", "fin-review", "fin-reports", "inv-factors", "inv-transfers", "inv-count", "inv-products", "fin-treasury", "fin-reconcile", "fin-bankrec", "fin-month", "fin-split", "fin-forecast", "fin-payroll", "fin-setup"] },
+  { id: "cal", t: "نوبت‌ها", ic: "calendar-days", v: ["appointments", "clinicday", "schedule", "groupsessions"] },
+  { id: "patients", t: "بیماران", ic: "user", ...hubG([["جراحی", ["patientfiles", "preopcheck", "doctor", "hospital", "supportvisits", "postop", "intake"]], ["آمپول و تغذیه", ["ampoulefile", "nutrition"]], ["زیبایی", ["beautyfile", "beautycalls", "beautyconsult", "beautyrepeat"]]]) },
+  { id: "reception", t: "پذیرش و صندوق", ic: "clipboard-list", ...hubG([["پذیرش", ["reception", "admitted"]], ["صندوق و حساب", ["billing", "patientaccount", "patientfinance", "surgerycontrol"]], ["زیبایی", ["beautysales"]]]) },
+  { id: "reports", t: "گزارش‌ها", ic: "chart-column", ...hubG([["مدیریت", ["overview", "targets", "mgmtreport", "benchmark", "financial"]], ["بخش‌ها", ["reportsmgmt", "myreport", "unitreports"]], ["داده", ["crm", "reports"]]]), hidden: ["journeyentry"] },
+  { id: "finance", t: "مالی و انبار", ic: "wallet", ...hubG([["دریافت و پرداخت", ["fin-receipts", "fin-costs", "fin-pettycash", "fin-transfers", "fin-deposits"]], ["چک و اقساط", ["fin-cheques", "fin-installments", "fin-treasury"]], ["اسناد و حساب‌ها", ["fin-vouchers", "fin-review", "fin-reconcile", "fin-bankrec", "fin-reports", "fin-month", "fin-split", "fin-forecast"]], ["انبار", ["inv-factors", "inv-transfers", "inv-count", "inv-products"]], ["حقوق و تنظیمات", ["fin-payroll", "fin-setup"]]]) },
   { id: "internal", t: "ارتباط داخلی", ic: "message-square-text", v: ["chat", "letters", "minutes", "planner", "admin"] },
-  { id: "marketing", t: "بازاریابی", ic: "megaphone", v: ["club", "sms", "voip", "contentplan", "contentsheet", "adsmanual"] },
+  { id: "marketing", t: "بازاریابی", ic: "megaphone", ...hubG([["تبلیغات و قیف", ["adsmanual"]], ["محتوا", ["contentplan", "contentsheet"]], ["باشگاه و تماس", ["club", "sms", "voip"]]]) },
 ];
 const HUBS_FOOT = [
   { id: "settings", t: "تنظیمات", ic: "settings", v: ["users", "connections", "auditlog", "integrationmap", "scenarios", "demowalkthrough"] },
@@ -27,8 +29,8 @@ const HUBS_FOOT = [
 const TAB_LABEL = {
   mydesk: "کارهای امروز", workdesk: "کارهای داخلی", referrals: "ارجاع بین بخش‌ها", myagenda: "تقویم من",
   leads: "همهٔ لیدها", instagramleads: "اینستاگرام", websiteintake: "فرم سایت", consults: "مشاورهٔ مالی و ویزیت آنلاین",
-  appointments: "نوبت‌دهی", clinicday: "روز مطب", schedule: "تقویم پزشکان", doctor: "روزهای جراحی", groupsessions: "جلسات گروهی",
-  patientfiles: "پرونده‌ها", hospital: "اتاق قوتی", preopcheck: "قبل عمل", supportvisits: "ویزیت پشتیبانی", postop: "تماس‌های روزانه", nutrition: "تغذیه", ampoulefile: "آمپول", beautycalls: "تماس زیبایی", beautyconsult: "مشاورهٔ زیبایی", beautyrepeat: "یادآوری تکرار", beautyfile: "پرونده‌های زیبایی", intake: "مدارک سایت",
+  appointments: "نوبت‌دهی", clinicday: "روز مطب", schedule: "تنظیم نوبت‌دهی", doctor: "روز جراحی", groupsessions: "جلسات گروهی",
+  patientfiles: "پرونده‌ها", hospital: "اتاق قوتی", preopcheck: "مدارک عمل", supportvisits: "ویزیت پشتیبانی", postop: "تماس‌های روزانه", nutrition: "تغذیه", ampoulefile: "آمپول", beautycalls: "تماس زیبایی", beautyconsult: "مشاورهٔ زیبایی", beautyrepeat: "یادآوری تکرار", beautyfile: "پرونده‌های زیبایی", intake: "مدارک سایت",
   reception: "ثبت پذیرش", admitted: "پذیرش‌شده‌های امروز", billing: "صندوق", patientaccount: "ودیعه و حساب", patientfinance: "مالی عمل", surgerycontrol: "کنترل اقلام عمل", beautysales: "فروش زیبایی",
   overview: "نمای کلی", targets: "هدف‌ها", mgmtreport: "گزارش مدیریت", reportsmgmt: "گزارش بخش‌ها", myreport: "گزارش بخش من", unitreports: "گزارش روزانه", benchmark: "بنچمارک", financial: "داشبورد مالی", crm: "سی‌آر‌ام", reports: "خلاصهٔ شیت‌ها", journeyentry: "سفر بیمار",
   "fin-receipts": "دریافت و پرداخت", "fin-costs": "هزینه و درآمد", "fin-pettycash": "تنخواه", "fin-transfers": "انتقال وجه", "fin-cheques": "چک‌ها", "fin-installments": "اقساط", "fin-deposits": "ودیعه‌ها", "fin-vouchers": "اسناد", "fin-review": "مرور حساب‌ها", "fin-reports": "گزارش‌های مالی", "inv-factors": "فاکتورها", "inv-transfers": "حواله‌ها", "inv-count": "انبارگردانی", "inv-products": "کالا و پکیج", "fin-treasury": "شرکت‌ها و صرافی", "fin-reconcile": "تطبیق مالی", "fin-bankrec": "مغایرت بانک", "fin-month": "دادهٔ ماه", "fin-split": "تقسیم سود", "fin-forecast": "پیش‌بینی", "fin-payroll": "حقوق", "fin-setup": "تعاریف پایه",
@@ -89,38 +91,41 @@ function protoBadges() {
   }
 }
 
-// زبانه‌های بخش بالای هر صفحه (مثل .seg نمونه)
+// زبانه‌های بخش بالای هر صفحه: اگر بخش چند گروه دارد، دو ردیف (گروه‌ها، سپس صفحه‌های همان گروه)
+const hubGroupOf = (h, v) => h.g?.find(([, vs]) => vs.includes(v));
 function protoTabs(view) {
   const h = hubOf(view), root = byId(`view-${view}`); if (!root) return;
   let tabs = byId("hub-tabs");
   const vs = h ? hubViews(h) : [];
   if (!h || vs.length < 2) { tabs?.remove(); return; }
   if (h.v.includes(view)) setHubLast(h, view);
-  if (!tabs) { tabs = el("div", undefined, "seg hub-tabs"); tabs.id = "hub-tabs"; tabs.setAttribute("role", "tablist"); }
-  tabs.setAttribute("aria-label", h.t); tabs.replaceChildren();
-  // حداکثر ۶ زبانه دیده می‌شود (صفحهٔ فعال همیشه)؛ بقیه زیر «بیشتر».
-  const MAX = 6, shown = vs.length > MAX + 1 ? vs.slice(0, MAX) : vs, rest = vs.filter(v => !shown.includes(v));
-  if (rest.includes(view)) { rest.splice(rest.indexOf(view), 1, shown.at(-1)); shown[shown.length - 1] = view; }
-  for (const v of shown) {
-    const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.setAttribute("role", "tab");
-    const on = v === view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
-    b.addEventListener("click", () => navigateToView(v)); tabs.append(b);
+  if (!tabs) { tabs = el("div", undefined, "hub-tabs2"); tabs.id = "hub-tabs"; }
+  tabs.replaceChildren(); tabs.setAttribute("aria-label", h.t);
+  const groups = (h.g || []).map(([t, gv]) => [t, gv.filter(viewOk)]).filter(([, gv]) => gv.length);
+  const cur = groups.find(([, gv]) => gv.includes(view)) || (groups.length ? null : ["", vs]);
+  const pagesOf = cur ? cur[1] : vs;
+  if (groups.length > 1) {
+    const row = el("div", undefined, "hub-groups"); row.setAttribute("role", "tablist"); row.setAttribute("aria-label", `گروه‌های ${h.t}`);
+    for (const [t, gv] of groups) {
+      const on = cur?.[0] === t, b = el("button", undefined, on ? "on" : ""); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on));
+      b.append(el("span", t)); if (gv.length > 1) b.append(el("em", faDigits(gv.length)));
+      b.addEventListener("click", () => { const last = hubLast({ id: `${h.id}:${t}` }); navigateToView(gv.includes(last) ? last : gv[0]); });
+      row.append(b);
+    }
+    tabs.append(row);
   }
-  if (rest.length) {
-    const more = el("details", undefined, "hub-more"), sum = el("summary"); sum.append(el("span", "بیشتر"), el("em", faDigits(rest.length)));
-    const list = el("div", undefined, "hub-more-list");
-    for (const v of rest) { const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.addEventListener("click", () => { more.open = false; navigateToView(v); }); list.append(b); }
-    more.append(sum, list); tabs.append(more);
-    // موبایل: نوار زبانه‌ها اسکرول دارد و فهرست را می‌بُرد؛ فهرست هنگام باز شدن به سطح صفحه می‌رود.
-    more.addEventListener("toggle", () => {
-      const mobile = matchMedia("(max-width: 900px)").matches;
-      if (more.open && mobile) { list.classList.add("hub-more-float"); document.body.append(list); setTimeout(() => document.addEventListener("click", function off(e) { if (!list.contains(e.target) && !sum.contains(e.target)) { more.open = false; document.removeEventListener("click", off); } }), 0); }
-      else if (!more.open && list.parentElement !== more) { list.classList.remove("hub-more-float"); more.append(list); }
-    });
-    for (const b of list.querySelectorAll("button")) b.addEventListener("click", () => { more.open = false; list.remove(); });
+  if (cur && groups.length > 1) setHubLast({ id: `${h.id}:${cur[0]}` }, view);
+  if (pagesOf.length > 1 || groups.length < 2) {
+    const seg = el("div", undefined, "seg hub-pages"); seg.setAttribute("role", "tablist"); seg.setAttribute("aria-label", cur?.[0] || h.t);
+    for (const v of pagesOf) {
+      const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.setAttribute("role", "tab");
+      const on = v === view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
+      b.addEventListener("click", () => navigateToView(v)); seg.append(b);
+    }
+    tabs.append(seg);
   }
   if (tabs.parentElement !== root || root.firstElementChild !== tabs) root.prepend(tabs);
-  tabs.querySelector(".on")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  for (const on of tabs.querySelectorAll(".on")) on.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
 // موبایل: نوار پایین چهارگانه (امروز، لیدها یا اولین بخش کاری، جست‌وجو، منو) و برگهٔ منو
@@ -476,3 +481,27 @@ function clinicalSummary(c) {
   card.append(dl, el("p", "فقط خواندنی؛ ثبت در بخش پزشک یا اتاق قوتی.", "muted")); return card;
 }
 if (typeof buildPatientOverview === "function") buildPatientOverview = (orig => function (c) { const root = orig(c), aside = root.querySelector(":scope > .p-file-aside"); if (aside && c.service === "surgery") aside.insertBefore(clinicalSummary(c), aside.children[1] || null); return root; })(buildPatientOverview);
+
+// ── دور ۴: دکمهٔ بالای صفحه متناسب با همان صفحه (به‌جای «لید تازه» همه‌جا) ─────────
+// لیدها ← لید تازه؛ نوبت‌ها ← نوبت تازه؛ پذیرش ← پذیرش تازه؛ گفت‌وگو ← پیام تازه؛ نامه‌ها ← نامهٔ تازه. جای دیگر دکمه‌ای نیست.
+function pageCtaFor(view) {
+  const h = hubOf(view)?.id;
+  if (h === "leads") return { t: "لید تازه", ic: "user-plus", ok: () => !!byId("v5-newlead")?.dataset.target, go: () => byId("v5-newlead")?.click() };
+  if (["appointments", "clinicday"].includes(view)) return { t: "نوبت تازه", ic: "calendar-plus", ok: () => canView("appointments"), go: () => { const go = () => byId("demo-new-booking")?.click(); if (view === "appointments") go(); else { navigateToView("appointments"); setTimeout(go, 60); } } };
+  if (["reception", "admitted"].includes(view)) return { t: "پذیرش تازه", ic: "clipboard-list", ok: () => canView("reception"), go: () => { if (view !== "reception") navigateToView("reception"); setTimeout(() => { const f = byId("demo-reception-form"); f?.scrollIntoView({ block: "start", behavior: "smooth" }); byId("demo-reception-appointment")?.focus(); }, 60); } };
+  if (view === "chat") return { t: "پیام تازه", ic: "message-square-text", ok: () => true, go: () => { const t = document.querySelector("#view-chat .chat-compose textarea"); t?.scrollIntoView({ block: "center", behavior: "smooth" }); t?.focus(); } };
+  if (view === "letters") return { t: "نامهٔ تازه", ic: "plus", ok: () => typeof lettersState === "object", go: () => { lettersState.open = "new"; renderLetters(); } };
+  return null;
+}
+function pageCta(view) {
+  const actions = document.querySelector(".topbar .topbar-actions"); if (!actions) return;
+  const old = byId("v5-newlead"); if (old) old.classList.add("cta-source");
+  let b = byId("page-cta");
+  if (!b) { b = el("button", undefined, "refresh-button page-cta"); b.type = "button"; b.id = "page-cta"; b.addEventListener("click", () => b._go?.()); actions.prepend(b); }
+  const c = view && pageCtaFor(view);
+  let ok = false; try { ok = !!c && c.ok(); } catch {}
+  b.hidden = !ok; if (!ok) return;
+  b.replaceChildren(icon(c.ic in LUCIDE ? c.ic : "plus"), el("span", c.t)); b._go = c.go;
+}
+document.addEventListener("clinic:view", e => setTimeout(() => pageCta(e.detail), 0));
+setTimeout(() => pageCta(document.querySelector(".view.active")?.id?.slice(5)), 300);
