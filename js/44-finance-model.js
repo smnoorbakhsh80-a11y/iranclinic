@@ -147,7 +147,7 @@ function createFinance(d, today) {
   const sumRows = rows => rows.reduce((s, p) => s + Number(p.amount || 0), 0);
 
   // دریافت/پرداخت (FN-02)
-  function saveReceipt({ direction, date, partyId, payments, desc = "", amount, installmentId = "" }) {
+  function saveReceipt({ direction, date, partyId, payments, desc = "", amount, installmentId = "", ref = "" }) {
     if (!["in", "out"].includes(direction)) fail("نوع (دریافت/پرداخت) را انتخاب کنید.");
     if (!payments?.length) fail("دست‌کم یک روش پرداخت لازم است.");
     if (amount !== undefined && amount !== "" && Number(amount) !== sumRows(payments)) fail("جمع ردیف‌های پرداخت با مبلغ سند برابر نیست.");
@@ -156,14 +156,14 @@ function createFinance(d, today) {
     const total = rows.reduce((s, r) => s + r.amount, 0);
     let inst; if (installmentId) { inst = F.installments.find(x => x.id === installmentId) || fail("قسط پیدا نشد."); if (inst.partyId !== partyId) fail("قسط مال همین طرف حساب نیست."); if (total > inst.amount - inst.paid) fail("مبلغ بیشتر از ماندهٔ قسط است."); }
     const lines = direction === "in" ? [...rows.map(r => ({ moein: r.moein, tafsili: r.tafsili, debit: r.amount })), { ...target, credit: total }] : [{ ...target, debit: total }, ...rows.map(r => ({ moein: r.moein, tafsili: r.tafsili, credit: r.amount }))];
-    const rec = { id: id("rcp"), direction, date, partyId, payments, total, desc, installmentId, cheques: ctx.cheques, at: now() };
+    const rec = { id: id("rcp"), direction, date, partyId, payments, total, desc, installmentId, cheques: ctx.cheques, ref: String(ref || "").trim().slice(0, 40), at: now() };
     rec.voucherId = post({ date, desc: `${direction === "in" ? "دریافت از" : "پرداخت به"} ${party(partyId).name}${desc ? ` · ${desc}` : ""}`, source: { kind: "receipt", id: rec.id }, lines }).id;
     if (inst) { inst.paid += total; inst.status = inst.paid >= inst.amount ? "paid" : "partial"; }
     for (const r of rows) if (r.deposit) r.deposit.used += r.amount;
     F.receipts.push(rec); return rec;
   }
   // هزینه/درآمد (FN-03، FN-15: هزینهٔ تنخواه تا تأیید حسابدار موقت)
-  function saveCost({ kind, date, costCenter, moein, tafsili = "", payments, desc = "" }) {
+  function saveCost({ kind, date, costCenter, moein, tafsili = "", payments, desc = "", ref = "" }) {
     if (!["cost", "income"].includes(kind)) fail("نوع (هزینه/درآمد) را انتخاب کنید.");
     if (!costCenter) fail("مرکز هزینه را انتخاب کنید.");
     if (!moein) fail(`حساب ${kind === "cost" ? "هزینه" : "درآمد"} را انتخاب کنید.`);
@@ -172,7 +172,7 @@ function createFinance(d, today) {
     if (!payments?.length) fail("روش پرداخت را مشخص کنید.");
     const rows = payments.map(p => paymentLine(p, kind === "cost" ? "out" : "in", { cheques: [] })), total = rows.reduce((s, r) => s + r.amount, 0), petty = rows.some(r => r.petty);
     const lines = kind === "cost" ? [{ moein, tafsili, debit: total }, ...rows.map(r => ({ moein: r.moein, tafsili: r.tafsili, credit: r.amount }))] : [...rows.map(r => ({ moein: r.moein, tafsili: r.tafsili, debit: r.amount })), { moein, tafsili, credit: total }];
-    const rec = { id: id("cost"), kind, date, costCenter, moein, tafsili, payments, total, desc, petty, by: F.user || "", approval: petty ? { status: "pending" } : null, at: now() };
+    const rec = { id: id("cost"), kind, date, costCenter, moein, tafsili, payments, total, desc, petty, ref: String(ref || "").trim().slice(0, 40), by: F.user || "", approval: petty ? { status: "pending" } : null, at: now() };
     rec.voucherId = post({ date, desc: `${acc(moein).name}${desc ? ` · ${desc}` : ""}`, source: { kind: "cost", id: rec.id }, costCenter, lines, type: petty ? "temp" : "final" }).id;
     F.costs.push(rec); return rec;
   }
@@ -520,7 +520,7 @@ function createFinance(d, today) {
   function saveIssue({ date, warehouseId, costCenter, lines, desc = "", caseId = "" }) {
     day(date, "تاریخ حواله"); wh(warehouseId); if (!costCenters.some(c => c.id === costCenter)) fail("مرکز هزینه را انتخاب کنید."); if (!lines?.length) fail("دست‌کم یک کالا لازم است.");
     const t = { id: id("iss"), no: F.issues.length + 1, date, warehouseId, costCenter, caseId, desc, lines: [], at: now(), by: F.user || "" }, rows = [];
-    for (const l of lines) { const p = product(l.productId), m = stockOut({ productId: p.id, warehouseId, qty: l.qty, date, source: { kind: "issue", id: t.id }, costCenter, post: false }); t.lines.push({ productId: p.id, qty: -m.qty, cost: m.cost, moveId: m.id }); if (m.cost) rows.push({ moein: usageExpense(p), debit: m.cost, desc: p.name }, { moein: "010501", tafsili: `product:${p.id}`, credit: m.cost }); }
+    for (const l of lines) { const p = product(l.productId), w = l.warehouseId ? wh(l.warehouseId).id : warehouseId, m = stockOut({ productId: p.id, warehouseId: w, qty: l.qty, date, source: { kind: "issue", id: t.id }, costCenter, post: false }); t.lines.push({ productId: p.id, qty: -m.qty, cost: m.cost, moveId: m.id, ...(w !== wh(warehouseId).id ? { warehouseId: w } : {}) }); if (m.cost) rows.push({ moein: usageExpense(p), debit: m.cost, desc: p.name }, { moein: "010501", tafsili: `product:${p.id}`, credit: m.cost }); }
     t.total = t.lines.reduce((s, l) => s + l.cost, 0);
     if (rows.length) t.voucherId = post({ date, desc: `حوالهٔ مصرف ${t.no} · ${wh(warehouseId).name} به ${costCenters.find(c => c.id === costCenter).name}${desc ? ` · ${desc}` : ""}`, source: { kind: "issue", id: t.id }, costCenter, lines: rows }).id;
     F.issues.push(t); return t;

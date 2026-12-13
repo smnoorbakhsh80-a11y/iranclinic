@@ -253,7 +253,7 @@ if (typeof chatThread === "function") chatThread = (orig => function (c, ...rest
 
 // ── ۱۳. بازاریابی یکپارچه: منبع/کمپین ← لید ← نوبت ← حضور ← عمل ← درآمد؛ با CPL، CAC و ROI (جایگزین صفحهٔ «سفر بیمار») ──
 // ROI = درآمد پذیرش همان بیماران ÷ هزینه. عمل و درآمد برای لیدهای همان بازه تا امروز شمرده می‌شود؛ برای عمل، بازهٔ ۳۰ تا ۶۰ روز پیش دقیق‌تر است.
-const mkState = { preset: "cohort" };
+const mkState = { preset: "cohort", source: "all" };
 const MK_PRESETS = [["cohort", "لیدهای ۳۰ تا ۶۰ روز پیش"], ["month", "این ماه"], ["prev", "ماه قبل"], ["d90", "۹۰ روز اخیر"]];
 function mkRange(p) {
   const t = todayISO;
@@ -292,7 +292,13 @@ function mkSection() {
   const head = el("div", undefined, "mk-head"); head.append(el("h3", "قیف و بازده تبلیغات"), el("small", `${dayLabel(from)} تا ${dayLabel(to)}`, "muted"));
   const chips = el("div", undefined, "tg-chips mk-chips"); for (const [id, t] of MK_PRESETS) { const b = el("button", t, mkState.preset === id ? "on" : ""); b.type = "button"; b.setAttribute("aria-pressed", String(mkState.preset === id)); b.addEventListener("click", () => { mkState.preset = id; renderAdsPage(); }); chips.append(b); }
   head.append(chips); box.append(head);
-  const T = rows.reduce((s, r) => { for (const k of ["cost", "leads", "booked", "came", "surgery", "revenue"]) s[k] += r[k]; return s; }, { cost: 0, leads: 0, booked: 0, came: 0, surgery: 0, revenue: 0 });
+  // دور ۵: اول منبع را انتخاب کن؛ شاخص‌ها برای همان منبع. مقایسهٔ همهٔ منابع جمع‌شده است.
+  if (!rows.some(r => r.source === mkState.source)) mkState.source = "all";
+  const srcBar = el("div", undefined, "seg mk-sources"); srcBar.setAttribute("aria-label", "منبع");
+  for (const [k, t] of [["all", "همهٔ منابع"], ...rows.map(r => [r.source, r.source])]) { const b = el("button", t, mkState.source === k ? "on" : ""); b.type = "button"; b.addEventListener("click", () => { mkState.source = k; renderAdsPage(); }); srcBar.append(b); }
+  box.append(srcBar);
+  const pick = mkState.source === "all" ? rows : rows.filter(r => r.source === mkState.source);
+  const T = pick.reduce((s, r) => { for (const k of ["cost", "leads", "booked", "came", "surgery", "revenue"]) s[k] += r[k]; return s; }, { cost: 0, leads: 0, booked: 0, came: 0, surgery: 0, revenue: 0 });
   const pct = (a, b) => b ? `${Math.round(a * 100 / b).toLocaleString("fa-IR")}٪` : "—";
   // قیف پله‌ای
   const steps = el("div", undefined, "mk-steps");
@@ -314,9 +320,10 @@ function mkSection() {
     tr.append(el("td", r.source), el("td", mkToman(r.cost)), el("td", faDigits(r.leads)), el("td", `${faDigits(r.booked)} · ${pct(r.booked, r.leads)}`), el("td", faDigits(r.came)), el("td", faDigits(r.surgery)), el("td", mkToman(r.cpl)), el("td", mkToman(r.cac)), el("td", mkToman(r.revenue)), roi); tb.append(tr);
   }
   if (!rows.length) { const tr = el("tr"), td = el("td", "در این بازه لید یا هزینه‌ای ثبت نشده است.", "bt-empty"); td.colSpan = 10; tr.append(td); tb.append(tr); }
-  box.append(wrap, el("p", "عمل و درآمد تا امروز برای لیدهای همین بازه شمرده می‌شود. لید تازه هنوز فرصت عمل نداشته؛ برای تصمیم دربارهٔ بودجه، «لیدهای ۳۰ تا ۶۰ روز پیش» را ببینید.", "muted mk-note"));
+  const cmp = el("details", undefined, "mk-compare"); cmp.append(el("summary", `مقایسهٔ همهٔ منابع (${faDigits(rows.length)})`), wrap); box.append(cmp);
+  box.append(el("p", "عمل و درآمد تا امروز برای لیدهای همین بازه شمرده می‌شود. لید تازه هنوز فرصت عمل نداشته؛ برای تصمیم دربارهٔ بودجه، «لیدهای ۳۰ تا ۶۰ روز پیش» را ببینید.", "muted mk-note"));
   return box;
 }
-if (typeof renderAdsPage === "function") { renderAdsPage = (orig => function (...a) { const r = orig.apply(this, a); try { if (!adsState.open) { const root = byId("adsmanual-root"), bar = root?.querySelector(":scope > .list-filters"); if (root) (bar ? bar.after(mkSection()) : root.prepend(mkSection())); } } catch (e) { console.warn(e); } return r; })(renderAdsPage); internalRenderers.adsmanual = renderAdsPage; }
+if (typeof renderAdsPage === "function") { renderAdsPage = (orig => function (...a) { const r = orig.apply(this, a); try { if (!adsState.open) { const root = byId("adsmanual-root"), bar = root?.querySelector(":scope > .list-filters"); if (root) { const sec = mkSection(); bar ? bar.after(sec) : root.prepend(sec); const rest = []; for (let n = sec.nextElementSibling; n; n = n.nextElementSibling) if (!n.matches(".data-message,[id$='-status']")) rest.push(n); if (rest.length) { const fold = el("details", undefined, "mk-compare mk-campaigns"); fold.append(el("summary", "فهرست کمپین‌ها و هزینه‌ها"), ...rest); root.append(fold); } } } } catch (e) { console.warn(e); } return r; })(renderAdsPage); internalRenderers.adsmanual = renderAdsPage; }
 if (typeof TAB_LABEL === "object") TAB_LABEL.adsmanual = "قیف و تبلیغات";
 if (typeof titles === "object") titles.adsmanual = "بازاریابی: قیف، هزینه و بازده";

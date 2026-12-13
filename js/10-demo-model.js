@@ -344,6 +344,24 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const a = book({personId, service, provider, department, date, time, source, owner:"پذیرش", createdFrom:"reception", recordedBy}, true);
     return setStatus(a.id, "arrived");
   }
+  // دور ۵: پذیرش بدون نوبت با بخش پیش‌فرض ساخته می‌شود؛ اگر در فرم پذیرش بخش دیگری (مثلاً آمپول) و پزشک دیگری انتخاب شد،
+  // پیش از ثبت پذیرش، نوبت و پرونده به همان بخش و پزشک منتقل می‌شود تا پرونده «مشاوره جراحی» نشود.
+  function retargetWalkIn(appointmentId, { service, department, provider } = {}) {
+    const a = appointment(appointmentId);
+    if (!a.walkIn || a.status !== "arrived" || state.receptions.some(r => r.appointmentId === a.id)) return a;
+    if (!Object.hasOwn(services, service)) throw new Error("خدمت معتبر نیست.");
+    const dep = bookingDepartment({ service, department: department || defaultDepartment(service) });
+    const prov = provider ? cleanProvider(provider) : a.provider;
+    if (a.service === service) { a.department = dep; a.provider = prov; return a; }
+    const old = state.cases.find(c => c.id === a.caseId);
+    if (old) { old.appointmentIds = old.appointmentIds.filter(x => x !== a.id);
+      const used = old.appointmentIds.length || state.receptions.some(r => r.caseId === old.id) || state.surgeries.some(x => x.caseId === old.id) || state.leads.some(l => l.id === old.leadId);
+      if (!used) state.cases.splice(state.cases.indexOf(old), 1); }
+    const from = services[a.service];
+    Object.assign(a, { service, department: dep, provider: prov, category: service === "ampoule" ? "ampoule" : service === "beauty" ? "beauty" : /تغذیه/.test(dep) ? "nutrition" : "obesity", caseId: null, status: "booked" });
+    setStatus(a.id, "arrived"); a.history.at(-1).text = `بخش نوبت از ${from} به ${services[service]} تغییر کرد؛ حضور ثبت شد`;
+    return a;
+  }
   function book(input, walkIn = false) {
     validate(input, undefined, walkIn);
     const meta=bookingMeta(input);
@@ -970,7 +988,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     }
     return out;
   }
-  return { targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  return { retargetWalkIn, targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 

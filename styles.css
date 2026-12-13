@@ -3364,7 +3364,7 @@ html body #v5-newlead.cta-source { display: none; }
 .p-hub[data-hub="reports"], html[data-hub="reports"] { --hub-accent: #4351b0; --hub-accent-soft: #eceefb; }
 .p-hub[data-hub="finance"], html[data-hub="finance"] { --hub-accent: #2c7a4b; --hub-accent-soft: #e4f3ea; }
 .p-hub[data-hub="internal"], html[data-hub="internal"] { --hub-accent: #0a72a8; --hub-accent-soft: #e1f1f9; }
-.p-hub[data-hub="marketing"], html[data-hub="marketing"] { --hub-accent: #a63a66; --hub-accent-soft: #f9e8ef; }
+
 .p-hub[data-hub="settings"], html[data-hub="settings"], html[data-hub="me"] { --hub-accent: #566070; --hub-accent-soft: #eef0f3; }
 
 /* منو: آیکن هر بخش در کاشی رنگی کوچک؛ بخش فعال با زمینهٔ همان رنگ */
@@ -3605,3 +3605,70 @@ html:root body #view-reception > details.panel > summary::after { content: "+"; 
 html:root body #view-reception > details.panel[open] > summary::after { content: "−"; }
 html:root body #view-reception > details.panel:not([open]) { padding-block: 12px; min-height: 0; }
 html:root body a.r4-link { color: inherit; text-decoration: none; display: contents; }
+html:root body .rec-items small.warn { color: var(--danger); }
+html:root body table[data-vc="1"] tbody tr:not(.group-row) { cursor: pointer; }
+html:root body table[data-vc="1"] tbody tr:not(.group-row):hover td { background: var(--hover); }
+
+/* دور ۵ — نوار زبانه‌ها: یک قاب مشخص، چسبان بالای صفحه؛ گروه فعال پر رنگِ همان بخش، صفحه‌ها زیرش با خط جدا */
+html:root body #hub-tabs.hub-tabs2 { position: sticky; inset-block-start: 8px; z-index: 6; justify-items: stretch; gap: 0; padding: 6px; margin-block-end: 18px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 18px -12px rgba(15, 30, 60, .35); }
+html:root body #hub-tabs .hub-groups { border-block-end: 0; gap: 6px; padding: 2px; }
+html:root body #hub-tabs .hub-groups button { min-block-size: 38px; margin: 0; border: 0; border-radius: 10px; padding: 0 14px; font-weight: 600; color: var(--muted); }
+html:root body #hub-tabs .hub-groups button:hover { background: var(--hover); color: var(--ink); }
+html:root body #hub-tabs .hub-groups button.on { background: var(--hub-accent, var(--green)); color: #fff; }
+html:root body #hub-tabs .hub-groups button.on em { background: rgba(255, 255, 255, .25); color: #fff; }
+html:root body #hub-tabs .hub-groups + .hub-pages { margin-block-start: 6px; padding-block-start: 6px; border-block-start: 1px solid var(--line); }
+html:root body #hub-tabs .hub-pages { gap: 4px; padding: 2px; background: transparent; border: 0; }
+html:root body #hub-tabs .hub-pages button { border: 0; border-radius: 9px; padding: 6px 12px; min-block-size: 34px; background: transparent; color: var(--muted); font-weight: 500; }
+html:root body #hub-tabs .hub-pages button:hover { background: var(--hover); color: var(--ink); }
+html:root body #hub-tabs .hub-pages button.on { background: var(--hub-accent-soft, var(--green-soft)); color: var(--hub-accent, var(--green)); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hub-accent, var(--green)) 35%, transparent); }
+/* دور ۵ — خط‌های نوبت */
+html:root body .appt-linebar { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 14px; padding: 6px; background: var(--surface-2); border-radius: 12px; }
+html:root body .appt-chip { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: #fff; color: var(--ink); font-weight: 600; cursor: pointer; }
+html:root body .appt-chip::before { content: ""; inline-size: 10px; block-size: 10px; border-radius: 3px; background: var(--line-c, var(--green)); }
+html:root body .appt-chip-all::before { display: none; }
+html:root body .appt-chip em { font-style: normal; font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 8px; padding: 1px 7px; }
+html:root body .appt-chip.on { border-color: var(--line-c, var(--green)); background: color-mix(in srgb, var(--line-c, var(--green)) 10%, #fff); color: var(--line-c, var(--green)); }
+html:root body .appt-chip-surgery { --line-c: #2360a5; } html:root body .appt-chip-postop { --line-c: #0d7a73; } html:root body .appt-chip-ampoule { --line-c: #6a4fc0; } html:root body .appt-chip-beauty { --line-c: #a63a66; } html:root body .appt-chip-nutrition { --line-c: #2c7a4b; } html:root body .appt-chip-therapeutic { --line-c: #a8590b; } html:root body .appt-chip-other { --line-c: #566070; }
+html:root body section.appt-line { gap: 0; padding: 0 0 6px; border: 1px solid color-mix(in srgb, var(--line-c, var(--green)) 30%, var(--line)); border-radius: 14px; overflow: hidden; background: #fff; }
+html:root body section.appt-line .appt-line-head { margin: 0 0 6px; padding: 10px 14px; background: color-mix(in srgb, var(--line-c, var(--green)) 10%, #fff); color: var(--line-c, var(--green)); border-block-end: 1px solid color-mix(in srgb, var(--line-c, var(--green)) 20%, transparent); }
+html:root body section.appt-line .appt-row { margin: 4px 8px; border-inline-start: 4px solid var(--line-c, var(--green)); }
+.p-hub[data-hub="beauty"], html[data-hub="beauty"] { --hub-accent: #b0477a; --hub-accent-soft: #fbe9f2; }
+.p-hub[data-hub="marketing"], html[data-hub="marketing"] { --hub-accent: #c2552d; --hub-accent-soft: #fcede6; }
+html:root body .bflow { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 14px; padding: 4px; background: #fff; border: 1px solid #f0d3e2; border-radius: 12px; counter-reset: bf; }
+html:root body .bflow-step { counter-increment: bf; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
+html:root body .bflow-step::before { content: counter(bf, persian); display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: 50%; background: #fbe9f2; color: #b0477a; font-size: 12px; }
+html:root body .bflow-step:not(:last-child)::after { content: ""; inline-size: 14px; block-size: 1px; background: #e9c3d6; margin-inline-start: 8px; }
+html:root body .bflow-step:hover { background: #fdf3f8; color: var(--ink); }
+html:root body .bflow-step.on { background: #b0477a; color: #fff; }
+html:root body .bflow-step.on::before { background: rgba(255,255,255,.25); color: #fff; }
+html:root body .r5-mine { display: grid; gap: 8px; }
+html:root body .r5-mine h2 { margin: 0; font-size: 16px; }
+html:root body .r5-mine-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+html:root body .r5-mine-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+html:root body .r5-mine-list li small { margin-inline-start: auto; }
+html:root body .r5-mine-list li small.late { color: var(--danger); font-weight: 600; }
+html:root body .r5-dec { margin-block-end: 14px; }
+/* دور ۵: نامه و صورتجلسه مثل گفت‌وگو */
+html:root body .r5-chat-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-block-end: 8px; }
+html:root body .r5-chat-chips { flex-wrap: wrap; }
+html:root body .r5-chat-filters { margin-block-end: 10px; }
+html:root body .r5-chat-filters > summary { cursor: pointer; color: var(--green-dark); font-size: 13px; padding: 4px 2px; }
+html:root body .r5-chat-filters > .panel.list-filters { margin-block-start: 6px; }
+html:root body .r5-chat { list-style: none; margin: 0; padding: 4px 0; }
+html:root body .r5-chat-day { padding: 10px 18px 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+html:root body .r5-chat-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 18px; cursor: pointer; border-block-start: 1px solid var(--line); }
+html:root body .r5-chat-day + .r5-chat-item, html:root body .r5-chat > .r5-chat-item:first-child { border-block-start: 0; }
+html:root body .r5-chat-item:hover { background: var(--hover); }
+html:root body .r5-av { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 50%; background: var(--green-soft); color: var(--green); font-weight: 700; font-size: 15px; }
+html:root body .r5-chat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+html:root body .r5-chat-head .row-open { font-weight: 600; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root body .r5-chat-head time { flex: none; font-size: 12px; }
+html:root body .r5-chat-sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root body .r5-chat-sub b { color: var(--ink); font-weight: 600; }
+html:root body .r5-chat-item.unread .row-open { font-weight: 800; }
+html:root body .r5-chat-item.unread .r5-av { background: var(--green); color: #fff; }
+html:root body .r5-chat-empty { padding: 22px 18px; text-align: center; }
+@media (max-width: 600px) { html:root body .r5-chat-item { grid-template-columns: 34px minmax(0, 1fr); padding: 12px; } html:root body .r5-av { inline-size: 34px; block-size: 34px; } html:root body .r5-chat-item > .tag { grid-column: 2; justify-self: start; } }
+html:root body .mk-sources { flex-wrap: wrap; margin-block: 4px 12px; }
+html:root body .mk-compare { margin-block-start: 12px; }
+html:root body .mk-compare > summary { cursor: pointer; color: var(--green-dark); font-size: 13px; padding: 6px 2px; }

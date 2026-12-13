@@ -9,7 +9,7 @@ try {
 
   // مالی: انتقال بانک/صندوق از فرم دریافت و پرداخت، مرور حساب‌ها (تراز) و مرور اسناد، تحلیل ماهانهٔ عمل
   await run(`navigateToView('fin-receipts');finState['fin-receipts'].open='new';rerenderFin()`); await wait(40);
-  await run(`const f=document.querySelector('#fin-receipts-root form');const sels=[...f.querySelectorAll('select')];const pk=sels.find(s=>[...s.options].some(o=>o.value==='place'));pk.value='place';pk.dispatchEvent(new Event('change'));const amt=[...f.querySelectorAll('input')].find(i=>i.getAttribute('aria-label')==='مبلغ (ریال)'||i.closest('.bt-field')?.querySelector('span')?.textContent==='مبلغ (ریال)');amt.value='5000000';f.requestSubmit()`); await wait(40);
+  await run(`const f=document.querySelector('#fin-receipts-root form');const sels=[...f.querySelectorAll('select')];const dr=sels.find(s=>[...s.options].some(o=>o.value==='out'));dr.value='in';dr.dispatchEvent(new Event('change'));const pk=sels.find(s=>[...s.options].some(o=>o.value==='place'));pk.value='place';pk.dispatchEvent(new Event('change'));const amt=[...f.querySelectorAll('input')].find(i=>i.getAttribute('aria-label')==='مبلغ (ریال)'||i.closest('.bt-field')?.querySelector('span')?.textContent==='مبلغ (ریال)');amt.value='5000000';f.requestSubmit()`); await wait(40);
   assert.ok(await run(`fin.data.transfers.some(t=>t.amount===5000000)`), 'bank/box counterparty saved as transfer');
   assert.ok(await run(`[...document.querySelectorAll('#fin-receipts-root td')].some(td=>td.textContent==='انتقال بانک/صندوق')`));
   await run(`navigateToView('fin-review');rerenderFin()`); await wait(40);

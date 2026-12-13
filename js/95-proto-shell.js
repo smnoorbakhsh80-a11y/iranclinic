@@ -14,9 +14,12 @@ const HUBS = [
   { id: "today", t: "امروز من", ic: "house", v: ["mydesk", "workdesk", "referrals", "myagenda"] },
   { id: "leads", t: "لیدها", ic: "phone-call", v: ["leads", "instagramleads", "websiteintake", "consults"], hidden: ["ccsalmani", "ccmohseni", "ccampoule", "saleswork", "surgeryleads", "ampoulepool", "callcenter"] },
   { id: "cal", t: "نوبت‌ها", ic: "calendar-days", v: ["appointments", "clinicday", "schedule", "groupsessions"] },
-  { id: "patients", t: "بیماران", ic: "user", ...hubG([["جراحی", ["patientfiles", "preopcheck", "doctor", "hospital", "supportvisits", "postop", "intake"]], ["آمپول و تغذیه", ["ampoulefile", "nutrition"]], ["زیبایی", ["beautyfile", "beautycalls", "beautyconsult", "beautyrepeat"]]]) },
-  { id: "reception", t: "پذیرش و صندوق", ic: "clipboard-list", ...hubG([["پذیرش", ["reception", "admitted"]], ["صندوق و حساب", ["billing", "patientaccount", "patientfinance", "surgerycontrol"]], ["زیبایی", ["beautysales"]]]) },
-  { id: "reports", t: "گزارش‌ها", ic: "chart-column", ...hubG([["مدیریت", ["overview", "targets", "mgmtreport", "benchmark", "financial"]], ["بخش‌ها", ["reportsmgmt", "myreport", "unitreports"]], ["داده", ["crm", "reports"]]]), hidden: ["journeyentry"] },
+  { id: "patients", t: "بیماران", ic: "user", ...hubG([["جراحی", ["patientfiles", "hospital", "preopcheck", "doctor", "supportvisits", "postop", "intake"]], ["آمپول و تغذیه", ["ampoulefile", "nutrition"]]]) },
+  { id: "reception", t: "پذیرش و صندوق", ic: "clipboard-list", ...hubG([["پذیرش", ["reception", "admitted"]], ["صندوق و حساب", ["billing", "patientaccount", "patientfinance", "surgerycontrol"]]]) },
+  // دور ۵: همهٔ صفحه‌های زیبایی در یک بخش؛ مسیر زیبایی مثل جراحی (تماس ← مشاوره ← نوبت ← پذیرش ← فروش و مالی ← تکرار).
+  { id: "beauty", t: "زیبایی", ic: "sparkles", ...hubG([["تماس و مشاوره", ["beautycalls", "beautyconsult", "beautyrepeat"]], ["پرونده و فروش", ["beautyfile", "beautysales"]], ["گزارش", ["beautyentry"]]]) },
+  // دور ۵: گزارش‌ها جمع‌وجور — پنج صفحه در دو گروه؛ بقیه از جست‌وجو یا پیوند همان صفحه باز می‌شوند.
+  { id: "reports", t: "گزارش‌ها", ic: "chart-column", ...hubG([["مدیریت", ["overview", "mgmtreport", "targets"]], ["بخش‌ها", ["reportsmgmt", "myreport", "unitreports"]]]), hidden: ["journeyentry", "benchmark", "financial", "crm", "reports"] },
   { id: "finance", t: "مالی و انبار", ic: "wallet", ...hubG([["دریافت و پرداخت", ["fin-receipts", "fin-costs", "fin-pettycash", "fin-transfers", "fin-deposits"]], ["چک و اقساط", ["fin-cheques", "fin-installments", "fin-treasury"]], ["اسناد و حساب‌ها", ["fin-vouchers", "fin-review", "fin-reconcile", "fin-bankrec", "fin-reports", "fin-month", "fin-split", "fin-forecast"]], ["انبار", ["inv-factors", "inv-transfers", "inv-count", "inv-products"]], ["حقوق و تنظیمات", ["fin-payroll", "fin-setup"]]]) },
   { id: "internal", t: "ارتباط داخلی", ic: "message-square-text", v: ["chat", "letters", "minutes", "planner", "admin"] },
   { id: "marketing", t: "بازاریابی", ic: "megaphone", ...hubG([["تبلیغات و قیف", ["adsmanual"]], ["محتوا", ["contentplan", "contentsheet"]], ["باشگاه و تماس", ["club", "sms", "voip"]]]) },
@@ -41,12 +44,12 @@ const TAB_LABEL = {
 };
 const ALL_HUBS = [...HUBS, ...HUBS_FOOT];
 const hubOf = view => ALL_HUBS.find(h => h.v.includes(view) || h.hidden?.includes(view));
-const viewOk = v => !!byId(`view-${v}`) && (typeof canView !== "function" || !session.authorized || canView(v));
+const viewOk = v => !!byId(`view-${v}`) && (typeof canView !== "function" || !session.authorized || canView(v)) && !(v === "myreport" && typeof can === "function" && can("reports")); // مدیر «گزارش بخش من» ندارد
 const hubViews = h => h.v.filter(viewOk);
 const HUB_LAST_KEY = "hub-last";
 function hubLast(h) { try { return JSON.parse(localStorage.getItem(HUB_LAST_KEY) || "{}")[h.id]; } catch { return null; } }
 function setHubLast(h, v) { try { const o = JSON.parse(localStorage.getItem(HUB_LAST_KEY) || "{}"); o[h.id] = v; localStorage.setItem(HUB_LAST_KEY, JSON.stringify(o)); } catch {} }
-function openHub(h) { const vs = hubViews(h), last = hubLast(h); const v = vs.includes(last) ? last : vs[0]; if (v) navigateToView(v); closeProtoSheet(); }
+function openHub(h) { const v = hubViews(h)[0]; if (v) navigateToView(v); closeProtoSheet(); } // دور ۵: ورود به هر بخش همیشه از صفحهٔ اول، نه آخرین صفحهٔ دیده‌شده
 
 function hubLink(h, cls = "") {
   const a = el("a", undefined, `p-hub ${cls}`.trim()); a.href = `#${hubViews(h)[0] || ""}`; a.dataset.hub = h.id;
@@ -108,8 +111,8 @@ function protoTabs(view) {
     const row = el("div", undefined, "hub-groups"); row.setAttribute("role", "tablist"); row.setAttribute("aria-label", `گروه‌های ${h.t}`);
     for (const [t, gv] of groups) {
       const on = cur?.[0] === t, b = el("button", undefined, on ? "on" : ""); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on));
-      b.append(el("span", t)); if (gv.length > 1) b.append(el("em", faDigits(gv.length))); { const last = hubLast({ id: `${h.id}:${t}` }); b.dataset.href = `#${gv.includes(last) ? last : gv[0]}`; }
-      b.addEventListener("click", () => { const last = hubLast({ id: `${h.id}:${t}` }); navigateToView(gv.includes(last) ? last : gv[0]); });
+      b.append(el("span", t)); if (gv.length > 1) b.append(el("em", faDigits(gv.length))); b.dataset.href = `#${gv[0]}`;
+      b.addEventListener("click", () => navigateToView(gv[0]));
       row.append(b);
     }
     tabs.append(row);
@@ -125,7 +128,8 @@ function protoTabs(view) {
     tabs.append(seg);
   }
   if (tabs.parentElement !== root || root.firstElementChild !== tabs) root.prepend(tabs);
-  for (const on of tabs.querySelectorAll(".on")) on.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  // فقط خود ردیف زبانه‌ها جابه‌جا می‌شود؛ scrollIntoView کل صفحه را به پهلو می‌برد و منو از دید خارج می‌شد.
+  for (const on of tabs.querySelectorAll(".on")) { const p = on.parentElement; if (p.scrollWidth <= p.clientWidth + 1) continue; const r = on.getBoundingClientRect(), pr = p.getBoundingClientRect(); if (r.left < pr.left) p.scrollLeft -= pr.left - r.left + 12; else if (r.right > pr.right) p.scrollLeft += r.right - pr.right + 12; }
 }
 
 // موبایل: نوار پایین چهارگانه (امروز، لیدها یا اولین بخش کاری، جست‌وجو، منو) و برگهٔ منو

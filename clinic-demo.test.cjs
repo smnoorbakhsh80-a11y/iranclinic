@@ -73,6 +73,14 @@ test('reception saves an edited national code to the case and the person; reject
  const b=d.book(input(d,{time:'11:00'}));d.setStatus(b.id,'arrived');d.admit(b.id,'اولین مراجعه','ثبت نشده','ثبت نشده',{nationalCode:'۰۰۱۲۳۴۵۶۷۸'});
  const c=d.state.cases.find(x=>x.id===b.caseId);assert.equal(c.emr.identity.nationalCode,'0012345678');assert.equal(d.people.find(p=>p.id===c.personId).nationalCode,'0012345678');
 });
+test('walk-in moved to ampoule with its doctor before reception: no surgery case left behind',()=>{
+ const d=create(()=>new Date('2026-11-11T08:00:00Z')),pid=d.people[5].id,n=d.state.cases.length;
+ const a=d.registerWalkIn({personId:pid,service:'surgery',recordedBy:'پذیرش'});assert.equal(d.state.cases.length,n+1);
+ d.retargetWalkIn(a.id,{service:'ampoule',provider:'دکتر نمونهٔ آمپول'});
+ const c=d.state.cases.find(x=>x.id===a.caseId);assert.equal(a.service,'ampoule');assert.equal(a.provider,'دکتر نمونهٔ آمپول');assert.equal(c.service,'ampoule');
+ assert.equal(d.state.cases.filter(x=>x.personId===pid&&x.service==='surgery').length,0);assert.equal(d.state.cases.length,n+1);
+ d.admit(a.id,'اولین مراجعه','ثبت نشده','ثبت نشده');assert.equal(d.retargetWalkIn(a.id,{service:'surgery'}).service,'ampoule');
+});
 test("booking is distinct from attendance and case creation", () => {
   const d = create(); const a = d.book(input(d));
   assert.equal(a.status, "booked"); assert.equal(d.state.cases.length, 0);

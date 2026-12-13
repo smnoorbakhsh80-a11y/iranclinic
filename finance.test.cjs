@@ -229,6 +229,18 @@ test("F5 issue to a cost center lowers stock and posts one balanced expense vouc
   assert.equal(v.source.kind, "issue"); assert.equal(v.costCenter, "clinic"); assert.equal(v.total, t.total); assert.ok(t.total > 0); assert.ok(balanced(f));
   assert.throws(() => f.saveIssue({ date: DAY, warehouseId: "wh-clinic", costCenter: "", lines: [{ productId: "p-gloves", qty: 1 }] }), /مرکز هزینه/);
 });
+test("issue line may take stock from another warehouse (reception reads the warehouse that holds the item)", () => {
+  const { f } = setup(); f.stockIn({ productId: "p-gloves", warehouseId: "wh-central", qty: 10, unitCost: 1000, date: DAY, source: { kind: "test" } });
+  const c0 = f.stock("p-gloves", "wh-central"), k0 = f.stock("p-gloves", "wh-clinic");
+  const t = f.saveIssue({ date: DAY, warehouseId: "wh-clinic", costCenter: "clinic", lines: [{ productId: "p-gloves", qty: 4, warehouseId: "wh-central" }] });
+  assert.equal(f.stock("p-gloves", "wh-central"), c0 - 4); assert.equal(f.stock("p-gloves", "wh-clinic"), k0); assert.equal(t.lines[0].warehouseId, "wh-central"); assert.ok(balanced(f));
+});
+test("receipt and cost keep the manual reference number (شماره عطف)", () => {
+  const { d, f } = setup(); const r = f.saveReceipt({ direction: "in", date: DAY, partyId: P(d), payments: [{ method: "cash", amount: 1000, boxId: "box-cash" }], ref: " ۱۲۳ " });
+  assert.equal(r.ref, "۱۲۳");
+  const c = f.saveCost({ kind: "cost", date: DAY, costCenter: "clinic", moein: f.selectableExpenses()[0].code, payments: [{ method: "cash", amount: 500, boxId: "box-cash" }], ref: "R-9" });
+  assert.equal(c.ref, "R-9"); assert.ok(balanced(f));
+});
 test("discount above 10% needs a manager approval; within the cap it does not", () => {
   const { d, f } = setup(), p = P(d), base = { date: DAY, patientId: p, lines: [{ serviceId: "sv-visit" }], acceptDebt: true };
   // ویزیت جراحی ۸۰۰ هزار تومان = ۸ میلیون ریال؛ سقف ۱۰٪ = ۸۰۰ هزار ریال.

@@ -48,7 +48,7 @@ const assert = require('node:assert/strict');
     assert.ok(await run(`document.querySelector('#view-fin-receipts').hidden`));
     await as('finance'); await go('fin-receipts');
     await run(`finState['fin-receipts'].open='new';rerenderFin()`); await wait(20);
-    await run(set('#fin-receipts-root', 'طرف حساب', 'demo-person-1') + ';' + pay('#fin-receipts-root', 0, 'pos', '۲ میلیون') + `;document.querySelector('#fin-receipts-root form').requestSubmit()`); await wait(40);
+    await run(set('#fin-receipts-root', 'نوع', 'in') + ';' + set('#fin-receipts-root', 'طرف حساب از نوع', 'party') + ';' + set('#fin-receipts-root', 'طرف حساب', 'demo-person-1') + ';' + pay('#fin-receipts-root', 0, 'pos', '۲ میلیون') + `;document.querySelector('#fin-receipts-root form').requestSubmit()`); await wait(40);
     assert.ok((await status('fin-receipts')).includes('سند'), await status('fin-receipts'));
     console.log('PASS receipt by POS: «۲ میلیون» rial saved with an automatic voucher; finance pages closed to other staff.');
 
@@ -66,7 +66,7 @@ const assert = require('node:assert/strict');
 
     // Cheque: received in a receipt, then deposited and cleared.
     await go('fin-receipts'); await run(`finState['fin-receipts'].open='new';rerenderFin()`); await wait(20);
-    await run(set('#fin-receipts-root', 'طرف حساب', 'demo-person-2') + ';' + pay('#fin-receipts-root', 0, 'cheque', '۳۰ میلیون', `const f=r.querySelectorAll('.pay-fields input');f[0].value='9001';f[1].value='بانک ج';f[3].value='1405/09/20';`) + `;document.querySelector('#fin-receipts-root form').requestSubmit()`); await wait(40);
+    await run(set('#fin-receipts-root', 'نوع', 'in') + ';' + set('#fin-receipts-root', 'طرف حساب از نوع', 'party') + ';' + set('#fin-receipts-root', 'طرف حساب', 'demo-person-2') + ';' + pay('#fin-receipts-root', 0, 'cheque', '۳۰ میلیون', `const f=r.querySelectorAll('.pay-fields input');f[0].value='9001';f[1].value='بانک ج';f[3].value='1405/09/20';`) + `;document.querySelector('#fin-receipts-root form').requestSubmit()`); await wait(40);
     assert.ok((await status('fin-receipts')).includes('سند'), await status('fin-receipts'));
     assert.ok(await run(`fin.data.cheques.some(c=>c.no==='9001')`), await status('fin-receipts'));
     await go('fin-cheques');

@@ -57,11 +57,12 @@ function bankDebitNotice(bank, amount, date = "") {
   const end = fin.journal().filter(j => j.moein === "010201" && j.tafsili === `bank:${bank}` && (!date || j.voucher.date <= date)).reduce((n,j) => n+j.debit-j.credit,0) - amount;
   return end < 0 ? `هشدار: ماندهٔ پس از پرداخت در ${placeName("bank:" + bank)} برابر ${rial(end)} است.` : "";
 }
-function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId = () => "", methods = ["cash", "pos", "card", "bank", "online", "cheque", "credit", "party", "deposit"], fixedBox = "", factor = false } = {}) {
+const fail2 = m => { throw new Error(m); };
+function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId = () => "", methods = ["cash", "pos", "card", "bank", "online", "cheque", "credit", "party", "deposit"], fixedBox = "", factor = false, manual = false } = {}) {
   const dirOf = typeof dirArg === "function" ? dirArg : () => dirArg;
   const box = el("div", undefined, "pay-rows"), rows = el("div"), total = el("p", undefined, "muted");
-  const add = (m = methods[0]) => {
-    const r = el("div", undefined, "checklist-add pay-row"), method = finSel(methods.map(k => [k, fin.methods[k]]), m), amount = finMoney(), slot = el("span", undefined, "pay-fields"); method.setAttribute("aria-label", "روش"); amount.setAttribute("aria-label", "مبلغ (ریال)");
+  const add = (m = manual ? "" : methods[0]) => {
+    const r = el("div", undefined, "checklist-add pay-row"), method = finSel(methods.map(k => [k, fin.methods[k]]), m, manual ? "روش را انتخاب کنید" : undefined), amount = finMoney(), slot = el("span", undefined, "pay-fields"); method.setAttribute("aria-label", "روش"); amount.setAttribute("aria-label", "مبلغ (ریال)");
     const inputs = {};
     const draw = () => {
       slot.replaceChildren(); for (const k of Object.keys(inputs)) delete inputs[k];
@@ -77,11 +78,11 @@ function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId
         inputs.chequeId.addEventListener("change", () => { const c = available.find(c => c.id === inputs.chequeId.value); amount.value = c ? formatRial(String(c.amount)) : ""; sum(); });
       } else amount.readOnly = false;
       if (v === "cheque") { put("chequeNo", textInput("", 30), "شمارهٔ چک"); if (dirOf() === "in") { put("chequeBank", textInput("", 60), "بانک صادرکننده"); put("sayadi", textInput("", 20), "شمارهٔ صیادی"); } else put("bankId", finSel(fin.banks.filter(b => b.hasCheque).map(b => [b.id, bankLabel(b)]), "bank-a"), "حساب جاری"); put("dueDate", dateInput(""), "سررسید"); }
-      if (v === "credit" || v === "party") put("partyId", finSel(fin.parties.filter(p => p.type !== "patient").map(p => [p.id, p.name]), "", "طرف حساب"), "طرف حساب");
+      if (v === "credit" || v === "party") { put("partyId", finSel(fin.parties.filter(p => p.type !== "patient").map(p => [p.id, p.name]), "", "طرف حساب"), "طرف حساب"); inputs.partyId.dataset.searchable = "1"; }
       if (v === "deposit") put("depositId", finSel(fin.data.deposits.filter(dp => dp.patientId === patientId() && fin.depositFree(dp) > 0).map(dp => [dp.id, `ودیعهٔ ${jalaliText(dp.date)} · آزاد ${rial(fin.depositFree(dp))}`]), "", "ودیعهٔ آزاد بیمار"), "ودیعه");
     };
     method.addEventListener("change", () => { draw(); sum(); }); amount.addEventListener("input", sum); amount.addEventListener("blur", sum); slot.addEventListener("change", sum); draw();
-    r.read = () => ({ method: method.value, amount: finRead(amount), ...Object.fromEntries(Object.entries(inputs).map(([k, n]) => [k, k === "dueDate" ? readDate(n) : n.value.trim()])) });
+    r.read = () => ({ method: method.value || (finRead(amount) ? fail2("روش هر ردیف را انتخاب کنید.") : ""), amount: finRead(amount), ...Object.fromEntries(Object.entries(inputs).map(([k, n]) => [k, k === "dueDate" ? readDate(n) : n.value.trim()])) });
     r.append(method, amount, slot, action("حذف", () => { r.remove(); sum(); }, "text-button")); rows.append(r);
   };
   const sum = () => { let t = 0; for (const r of rows.children) { try { t += r.read().amount; } catch { } } total.textContent = `جمع پرداخت: ${rial(t)}`;
@@ -110,17 +111,17 @@ function renderReceipts(root) {
   const s = finS("fin-receipts", { dir: "all" });
   finPage(root, "fin-receipts", {
     filters: [dateRangeControl(s, rerenderFin, "تاریخ"), selectFilter("نوع", [["all", "همه"], ["in", "دریافت"], ["out", "پرداخت"]], s.dir, v => { s.dir = v; rerenderFin(); })], newLabel: "دریافت/پرداخت جدید",
-    list: r => finTable(r, ["شمارهٔ سند", "تاریخ", "نوع", "طرف حساب", "روش‌ها", "مبلغ", "توضیح"], [...fin.data.receipts.filter(x => inRange(x.date, s) && (s.dir === "all" || x.direction === s.dir)).map(x => ({ at: x.date, row: [voucherNo(x.voucherId), jalaliText(x.date), x.direction === "in" ? "دریافت" : "پرداخت", partyName(x.partyId), x.payments.map(p => fin.methods[p.method]).join("، "), rial(x.total), x.desc] })),
-      ...(s.dir === "all" ? fin.data.transfers.filter(x => inRange(x.date, s)).map(x => ({ at: x.date, row: [voucherNo(x.voucherId), jalaliText(x.date), "انتقال بانک/صندوق", `از ${placeName(x.from)} به ${placeName(x.to)}`, "انتقال", rial(x.amount), x.desc] })) : [])].sort((a2, b2) => b2.at.localeCompare(a2.at)).map(x => x.row), "دریافت یا پرداختی در این بازه نیست."),
+    list: r => finTable(r, ["تاریخ", "شمارهٔ ثابت", "شمارهٔ عطف", "نوع", "طرف حساب", "روش", "بدهکار", "بستانکار", "توضیحات"], [...fin.data.receipts.filter(x => inRange(x.date, s) && (s.dir === "all" || x.direction === s.dir)).map(x => ({ at: x.date, row: [jalaliText(x.date), voucherNo(x.voucherId), x.ref || "—", x.direction === "in" ? "دریافت" : "پرداخت", partyName(x.partyId), x.payments.map(p => fin.methods[p.method]).join("، "), x.direction === "in" ? rial(x.total) : "—", x.direction === "out" ? rial(x.total) : "—", x.desc] })),
+      ...(s.dir === "all" ? fin.data.transfers.filter(x => inRange(x.date, s)).map(x => ({ at: x.date, row: [jalaliText(x.date), voucherNo(x.voucherId), "—", "انتقال بانک/صندوق", `از ${placeName(x.from)} به ${placeName(x.to)}`, "انتقال", rial(x.amount), rial(x.amount), x.desc] })) : [])].sort((a2, b2) => b2.at.localeCompare(a2.at)).map(x => x.row), "دریافت یا پرداختی در این بازه نیست."),
     form: () => {
       const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "سربرگ");
-      const dir = field(g, "نوع", finSel([["in", "دریافت"], ["out", "پرداخت"]], "in")), date = field(g, "تاریخ", dateInput(todayISO));
+      const dir = field(g, "نوع", finSel([["in", "دریافت"], ["out", "پرداخت"]], "", "انتخاب کنید")), date = field(g, "تاریخ", dateInput(todayISO)), ref = field(g, "شمارهٔ عطف", textInput("", 40)); ref.placeholder = "شمارهٔ فیش، رسید یا نامه";
       // طرف حساب می‌تواند شخص، بانک یا صندوق باشد؛ بانک و صندوق = سند انتقال وجه بین دو حساب خود کلینیک.
       const places = [...fin.boxes.map(b => [`box:${b.id}`, `صندوق · ${b.name}`]), ...fin.banks.map(b => [`bank:${b.id}`, `بانک · ${bankLabel(b)}`])];
-      const pk = field(g, "طرف حساب از نوع", finSel([["party", "شخص یا طرف حساب"], ["place", "بانک یا صندوق"]], "party")), party = partyPicker(g);
+      const pk = field(g, "طرف حساب از نوع", finSel([["party", "شخص یا طرف حساب"], ["place", "بانک یا صندوق"]], "", "انتخاب کنید")), party = partyPicker(g);
       const cp = field(g, "بانک یا صندوق طرف حساب", finSel(places, places[0]?.[0] || "")), ours = field(g, "از/به حساب کلینیک", finSel(places, places[1]?.[0] || "")), amt = field(g, "مبلغ (ریال)", finMoney()), desc = field(g, "توضیحات", textInput("", 200), true);
-      const pg = section(form, "روش‌ها", "جمع ردیف‌ها مبلغ سند است."), pays = paymentsEditor({ direction: () => dir.value, dateOf:()=>readDate(date), patientId: () => party.get() }); field(pg, "ردیف‌ها", pays, true);
-      const syncKind = () => { const place = pk.value === "place"; for (const n of [party.type, party.select]) n.closest(".bt-field").hidden = place; for (const n of [cp, ours, amt]) n.closest(".bt-field").hidden = !place; pg.closest("fieldset").hidden = place; ours.closest(".bt-field").querySelector("span").textContent = dir.value === "in" ? "واریز به حساب کلینیک" : "پرداخت از حساب کلینیک"; };
+      const pg = section(form, "روش‌ها", "جمع ردیف‌ها مبلغ سند است."), pays = paymentsEditor({ direction: () => dir.value, dateOf:()=>readDate(date), patientId: () => party.get(), manual: true }); field(pg, "ردیف‌ها", pays, true);
+      const syncKind = () => { const place = pk.value === "place", person = pk.value === "party"; for (const n of [party.type, party.select]) n.closest(".bt-field").hidden = !person; for (const n of [cp, ours, amt]) n.closest(".bt-field").hidden = !place; pg.closest("fieldset").hidden = !person; ours.closest(".bt-field").querySelector("span").textContent = dir.value === "in" ? "واریز به حساب کلینیک" : "پرداخت از حساب کلینیک"; };
       const warning = el("p", "", "data-message warning"); form.append(warning);
       const syncWarning = () => { try { const from = (dir.value === "in" ? cp : ours).value;
         warning.textContent = pk.value === "place" && from.startsWith("bank:") ? bankDebitNotice(from.slice(5),finRead(amt),readDate(date)) : "";
@@ -130,9 +131,9 @@ function renderReceipts(root) {
       pk.addEventListener("change", syncKind); dir.addEventListener("change", syncKind); syncKind();
       dir.addEventListener("change", () => pays.querySelectorAll(".pay-row > select:first-child").forEach(s => s.dispatchEvent(new Event("change"))));
       actionsBar(form, submitButton("ثبت و صدور سند"));
-      form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("fin-receipts"), () => { finUser();
-        if (pk.value === "place") { const t = fin.saveTransfer({ date: readDate(date), from: dir.value === "in" ? cp.value : ours.value, to: dir.value === "in" ? ours.value : cp.value, amount: Number(normalizeDigits(amt.value).replace(/\D/g, "")), desc: desc.value }); finDone("fin-receipts", `ثبت شد؛ سند ${voucherNo(t.voucherId)} · ${rial(t.amount)}`); return; }
-        if (!party.get()) throw new Error("طرف حساب را انتخاب کنید."); const r = fin.saveReceipt({ direction: dir.value, date: readDate(date), partyId: party.get(), payments: pays.read(), desc: desc.value }); finDone("fin-receipts", `ثبت شد؛ سند ${voucherNo(r.voucherId)} · ${rial(r.total)}`); }); });
+      form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("fin-receipts"), () => { finUser(); if (!dir.value) throw new Error("نوع (دریافت یا پرداخت) را انتخاب کنید."); if (!pk.value) throw new Error("نوع طرف حساب را انتخاب کنید.");
+        if (pk.value === "place") { const t = fin.saveTransfer({ date: readDate(date), from: dir.value === "in" ? cp.value : ours.value, to: dir.value === "in" ? ours.value : cp.value, amount: Number(normalizeDigits(amt.value).replace(/\D/g, "")), desc: [ref.value.trim() && `عطف ${ref.value.trim()}`, desc.value].filter(Boolean).join(" · ") }); finDone("fin-receipts", `ثبت شد؛ سند ${voucherNo(t.voucherId)} · ${rial(t.amount)}`); return; }
+        if (!party.get()) throw new Error("طرف حساب را انتخاب کنید."); const r = fin.saveReceipt({ direction: dir.value, date: readDate(date), partyId: party.get(), payments: pays.read(), desc: desc.value, ref: ref.value }); finDone("fin-receipts", `ثبت شد؛ سند ${voucherNo(r.voucherId)} · ${rial(r.total)}`); }); });
       return form;
     },
   });
@@ -140,24 +141,24 @@ function renderReceipts(root) {
 // ── هزینه و درآمد ──────────────────────────────────────────────
 function costForm(key, { pettyBox = "" } = {}) {
   const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "سربرگ", pettyBox ? "هزینهٔ تنخواه تا تأیید حسابدار «موقت» است." : "");
-  const kind = field(g, "نوع", finSel(pettyBox ? [["cost", "هزینه"]] : [["cost", "هزینه"], ["income", "درآمد"]], "cost")), date = field(g, "تاریخ", dateInput(todayISO));
+  const kind = field(g, "نوع", finSel(pettyBox ? [["cost", "هزینه"]] : [["cost", "هزینه"], ["income", "درآمد"]], pettyBox ? "cost" : "", pettyBox ? undefined : "انتخاب کنید")), date = field(g, "تاریخ", dateInput(todayISO)), ref = field(g, "شمارهٔ عطف", textInput("", 40)); ref.placeholder = "شمارهٔ فاکتور یا رسید";
   const cc = field(g, "مرکز هزینه", finSel(fin.costCenters.map(c => [c.id, `${c.name} (سی‌آر‌ام: ${c.crm})`]), pettyBox === "petty-beauty" ? "beauty" : "", "انتخاب کنید"));
-  const accSel = field(g, "حساب", el("select")); const fillAcc = () => options(accSel, [{ id: "", name: "انتخاب کنید" }, ...(kind.value === "cost" ? fin.selectableExpenses() : fin.accounts.filter(a => a.code.startsWith("07"))).map(a => ({ id: a.code, name: `${faDigits(a.code)} · ${a.name}` }))], ""); kind.addEventListener("change", fillAcc); fillAcc();
+  const accSel = field(g, "حساب", el("select")); const fillAcc = () => options(accSel, [{ id: "", name: "انتخاب کنید" }, ...(kind.value === "cost" ? fin.selectableExpenses() : kind.value === "income" ? fin.accounts.filter(a => a.code.startsWith("07")) : []).map(a => ({ id: a.code, name: `${faDigits(a.code)} · ${a.name}` }))], ""); kind.addEventListener("change", fillAcc); fillAcc();
   const desc = field(g, "توضیحات", textInput("", 200), true);
   const warn = el("small", "", "data-message warning");
   const checkCenter = () => { warn.textContent = cc.value ? "" : "مرکز هزینه را انتخاب کنید؛ سند با همان مرکز انتخابی ثبت می‌شود."; };
   cc.addEventListener("change", checkCenter); checkCenter(); g.append(warn);
-  const pg = section(form, "پرداخت"), pays = paymentsEditor({ direction: () => kind.value === "cost" ? "out" : "in", dateOf:()=>readDate(date), methods: pettyBox ? ["cash"] : ["cash", "pos", "card", "bank", "cheque", "credit"], fixedBox: pettyBox }); field(pg, "ردیف‌ها", pays, true);
+  const pg = section(form, "پرداخت"), pays = paymentsEditor({ direction: () => kind.value === "cost" ? "out" : "in", dateOf:()=>readDate(date), methods: pettyBox ? ["cash"] : ["cash", "pos", "card", "bank", "cheque", "credit"], fixedBox: pettyBox, manual: !pettyBox }); field(pg, "ردیف‌ها", pays, true);
   date.addEventListener("change",pays.refreshNotice); kind.addEventListener("change",pays.refreshNotice);
   actionsBar(form, submitButton("ثبت"));
-  form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus(key), () => { finUser(); if (!cc.value) throw Error("مرکز هزینه را انتخاب کنید."); const c = fin.saveCost({ kind: kind.value, date: readDate(date), costCenter: cc.value, moein: accSel.value, payments: pays.read(), desc: desc.value }); finDone(key, `ثبت شد؛ سند ${voucherNo(c.voucherId)}${c.petty ? " · منتظر تأیید حسابدار" : ""}`); }); });
+  form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus(key), () => { finUser(); if (!cc.value) throw Error("مرکز هزینه را انتخاب کنید."); const c = fin.saveCost({ kind: kind.value, date: readDate(date), costCenter: cc.value, moein: accSel.value, payments: pays.read(), desc: desc.value, ref: ref.value }); finDone(key, `ثبت شد؛ سند ${voucherNo(c.voucherId)}${c.petty ? " · منتظر تأیید حسابدار" : ""}`); }); });
   return form;
 }
 function renderCosts(root) {
   const s = finS("fin-costs", { kind: "all", cc: "all" });
   finPage(root, "fin-costs", {
     filters: [dateRangeControl(s, rerenderFin, "تاریخ"), selectFilter("نوع", [["all", "همه"], ["cost", "هزینه"], ["income", "درآمد"]], s.kind, v => { s.kind = v; rerenderFin(); }), selectFilter("مرکز هزینه", [["all", "همه"], ...fin.costCenters.map(c => [c.id, c.name])], s.cc, v => { s.cc = v; rerenderFin(); })], newLabel: "هزینه/درآمد جدید",
-    list: r => finTable(r, ["شمارهٔ سند", "تاریخ", "نوع", "حساب", "مرکز هزینه", "مبلغ", "وضعیت", "توضیح"], fin.data.costs.filter(x => inRange(x.date, s) && (s.kind === "all" || x.kind === s.kind) && (s.cc === "all" || x.costCenter === s.cc)).slice().reverse().map(x => [voucherNo(x.voucherId), jalaliText(x.date), x.kind === "cost" ? "هزینه" : "درآمد", fin.accounts.find(a => a.code === x.moein)?.name, fin.costCenters.find(c => c.id === x.costCenter)?.name, rial(x.total), x.petty ? ({ pending: "منتظر تأیید", approved: "تأییدشده", returned: "برگشتی" })[x.approval.status] : "قطعی", x.desc]), "ثبتی در این بازه نیست."),
+    list: r => finTable(r, ["تاریخ", "شمارهٔ ثابت", "شمارهٔ عطف", "نوع", "مرکز هزینه", "حساب", "بدهکار", "بستانکار", "وضعیت", "توضیحات"], fin.data.costs.filter(x => inRange(x.date, s) && (s.kind === "all" || x.kind === s.kind) && (s.cc === "all" || x.costCenter === s.cc)).slice().reverse().map(x => [jalaliText(x.date), voucherNo(x.voucherId), x.ref || "—", x.kind === "cost" ? "هزینه" : "درآمد", fin.costCenters.find(c => c.id === x.costCenter)?.name, fin.accounts.find(a => a.code === x.moein)?.name, x.kind === "cost" ? rial(x.total) : "—", x.kind === "income" ? rial(x.total) : "—", x.petty ? ({ pending: "منتظر تأیید", approved: "تأییدشده", returned: "برگشتی" })[x.approval.status] : "قطعی", x.desc]), "ثبتی در این بازه نیست."),
     form: () => costForm("fin-costs"),
   });
 }
@@ -204,7 +205,7 @@ function renderCheques(root) {
   for (const c of list) {
     const tr = el("tr"); for (const v of [faDigits(c.no), c.direction === "in" ? "دریافتی" : "پرداختی", c.bank, c.partyId ? partyName(c.partyId) : "—", rial(c.amount), c.dueDate ? jalaliText(c.dueDate) : "—", fin.chequeStatus[c.status]]) tr.append(el("td", v));
     const td = el("td"), next = fin.transitions[c.direction][c.status] || [];
-    if (next.length) { const to = finSel(next.map(k => [k, fin.chequeStatus[k]]), next[0]), bank = finSel(fin.banks.map(b => [b.id, bankLabel(b)]), c.bankId || "bank-a"), pt = finSel(fin.parties.filter(p => p.type !== "patient").map(p => [p.id, p.name]), "", "خرج به"), fee = finMoney(); fee.placeholder = "کارمزد برگشت"; for (const [n, l] of [[to, "تغییر وضعیت به"], [bank, "بانک"], [pt, "خرج به طرف حساب"], [fee, "کارمزد برگشت"]]) n.setAttribute("aria-label", l); td.append(to, bank, pt, fee, action("ثبت", () => guarded(finStatus("fin-cheques"), () => { finUser(); fin.chequeAction(c.id, to.value, { bankId: bank.value, partyId: pt.value, fee: finRead(fee) }); rerenderFin(); message(finStatus("fin-cheques"), `چک ${faDigits(c.no)}: ${fin.chequeStatus[to.value]}`); }), "text-button")); }
+    if (next.length) { const to = finSel(next.map(k => [k, fin.chequeStatus[k]]), next[0]), bank = finSel(fin.banks.map(b => [b.id, bankLabel(b)]), c.bankId || "bank-a"), pt = finSel(fin.parties.filter(p => p.type !== "patient").map(p => [p.id, p.name]), "", "خرج به"), fee = finMoney(); pt.dataset.searchable = "1"; fee.placeholder = "کارمزد برگشت"; for (const [n, l] of [[to, "تغییر وضعیت به"], [bank, "بانک"], [pt, "خرج به طرف حساب"], [fee, "کارمزد برگشت"]]) n.setAttribute("aria-label", l); td.append(to, bank, pt, fee, action("ثبت", () => guarded(finStatus("fin-cheques"), () => { finUser(); fin.chequeAction(c.id, to.value, { bankId: bank.value, partyId: pt.value, fee: finRead(fee) }); rerenderFin(); message(finStatus("fin-cheques"), `چک ${faDigits(c.no)}: ${fin.chequeStatus[to.value]}`); }), "text-button")); }
     tr.append(td); body.append(tr);
   }
   if (!list.length) emptyRow(body, "چکی با این فیلتر نیست.", 8);
@@ -452,7 +453,7 @@ function receptionPaymentDetails(r, bill) {
 }
 function receptionCorrectionForm(r) {
   if (!r?.invoice || r.importedHistorical || !["surgery","beauty","ampoule"].includes(demo.state.cases.find(c => c.id === r.caseId)?.service) ||
-      !(can("fin") || can("fin-reception") || can("finance-p") || (can("beauty") && demo.state.cases.find(c => c.id === r.caseId)?.service === "beauty")) || fin.data.bills.some(b => b.appointmentId === r.appointmentId)) return el("span");
+      !(can("fin") || can("fin-reception") || can("finance-p") || can("reception") || (can("beauty") && demo.state.cases.find(c => c.id === r.caseId)?.service === "beauty")) || fin.data.bills.some(b => b.appointmentId === r.appointmentId)) return el("span");
   const detail = el("details", undefined, "bt-section"), wrap = el("div", undefined, "bt-grid"), inv = r.invoice;
   detail.append(el("summary", "اصلاح مالی پذیرش"), wrap);
   const expectedVoucher = fin.data.vouchers.find(v => v.source?.kind === "reception" && v.source.id === r.id && v.status === "active")?.id || "";

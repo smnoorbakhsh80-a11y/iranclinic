@@ -3,7 +3,7 @@
 // و Enter اولین گزینهٔ پیدا شده را انتخاب می‌کند (یا از خود فهرست، که حالا فقط گزینه‌های پیدا شده را دارد). خود فهرست کشویی همان می‌ماند.
 const ssNorm = v => normalizeDigits(String(v || "")).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[‌\s]+/g, " ").trim().toLowerCase();
 function attachSelectSearch(sel) {
-  if (sel.dataset.search || sel.multiple || sel.hidden || sel.options.length < 10 || !sel.closest("label") || sel.closest(".jalali-picker, .data-tools, .minutes-row, header, .topbar, .app-header, .internal-me, .list-filters")) return;
+  if (sel.dataset.search || sel.multiple || sel.hidden || (sel.options.length < 10 && !sel.dataset.searchable) || (!sel.closest("label") && !sel.dataset.searchable) || sel.closest(".jalali-picker, .data-tools, .minutes-row, header, .topbar, .app-header, .internal-me, .list-filters")) return;
   sel.dataset.search = "1";
   const box = el("input", undefined, "select-search"); box.type = "search"; box.placeholder = "جست‌وجو در فهرست…"; box.setAttribute("aria-label", `جست‌وجو در ${sel.getAttribute("aria-label") || sel.closest("label")?.querySelector("span")?.textContent || "فهرست"}`);
   sel.after(box); box.hidden = true;
