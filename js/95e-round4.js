@@ -151,3 +151,172 @@ if (typeof openLeadDrawer === "function") openLeadDrawer = (orig => function (l,
 })(openLeadDrawer);
 // فهرست نوبت‌ها گاهی پیش از این فایل ساخته می‌شود؛ هر بار کارت تازه آمد، فشرده می‌شود.
 { const t = byId("demo-appointments"); if (t) { let busy = false; new MutationObserver(() => { if (busy || !t.querySelector(":scope > article.demo-record:not(.appt-row)")) return; busy = true; try { apptCompact(); } finally { busy = false; } }).observe(t, { childList: true }); apptCompact(); } }
+
+// ── ۱۰. پروندهٔ پشتیبانی و ویزیت بعد عمل: کوتاه‌تر؛ «ثبت تماس» بالا و باز، بقیه بسته با یک خط خلاصه ──
+function r4Fold(fs, title, meta, open = false) {
+  const d = el("details", undefined, `r4-fold ${[...fs.classList].filter(c => c !== "bt-section").join(" ")}`.trim()), s = el("summary"), body = el("div", undefined, "r4-fold-body");
+  s.append(el("b", title)); if (meta) s.append(el("small", meta)); d.append(s, body); d.open = open;
+  for (const n of [...fs.childNodes]) if (n.nodeName !== "LEGEND") body.append(n);
+  fs.replaceWith(d); return d;
+}
+if (typeof svRecord === "function") svRecord = (orig => function (c) {
+  const rec = orig(c);
+  try {
+    const legend = t => [...rec.querySelectorAll(":scope > fieldset.bt-section")].find(f => f.querySelector(":scope > legend")?.textContent.startsWith(t));
+    const steps = rec.querySelector(".sv-steps"), call = legend("ثبت تماس");
+    if (call && steps) steps.after(call);
+    const fus = svFollowups(c.id), done = fus.filter(f => f.status === "done").length, cur = fus.find(f => f.status !== "done");
+    const v = legend("ویزیت‌های بعد عمل"); if (v) r4Fold(v, "ویزیت‌های بعد عمل", `${faDigits(done)} از ${faDigits(fus.length)} انجام${cur ? ` · جاری: ${cur.label}` : ""}`);
+    const st = legend("آزمایش، نسخه"); if (st) r4Fold(st, "آزمایش، نسخه و نظر پزشک هر مرحله", cur ? `مرحلهٔ جاری: ${cur.label}` : "");
+    const w = legend("روند کاهش وزن"); if (w) r4Fold(w, "روند کاهش وزن", "");
+    const contacts = svContacts().filter(x => x.caseId === c.id), lastC = contacts.at(-1);
+    const h = legend("سوابق تماس"); if (h) r4Fold(h, "سوابق تماس", contacts.length ? `${faDigits(contacts.length)} تماس · آخرین: ${lastC.result}` : "تماسی ثبت نشده");
+    const sum = rec.querySelector(".sv-summary"); if (sum) { sum.classList.add("r4-fold"); const s0 = sum.querySelector("summary"); s0.replaceChildren(el("b", "خلاصهٔ بالینی و نظر پزشکان"), el("small", "قد، وزن، بیماری‌ها و نظر هر پزشک")); }
+    rec.classList.add("r4-compact");
+  } catch (e) { console.warn(e); }
+  return rec;
+})(svRecord);
+
+// ── ۱۲. گفت‌وگو مثل تلگرام: فهرست گفت‌وگوها کنار، پیام‌ها حبابی، ارسال با Enter؛ جزئیات (اعضا و واحدها) بسته تا خواسته شود ──
+const tgHue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+function tgAvatar(name, kind) {
+  const a = el("span", myInitials ? myInitials(name) || "؟" : String(name).slice(0, 1), `tg-av${kind === "channel" ? " ch" : ""}`);
+  const h = tgHue(name); a.style.background = `hsl(${h} 45% 92%)`; a.style.color = `hsl(${h} 45% 32%)`; return a;
+}
+const tgTime = at => { if (!at) return ""; const d = isoDay(at); if (d === todayISO) return faDigits(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" }).format(new Date(at))); return dayLabel(d).replace(/\s*[۰-۹]{4}$/, ""); };
+if (typeof renderChat === "function") renderChat = function () {
+  const root = byId("chat-root"); if (!root) return; root.replaceChildren();
+  const current = chatState.open && internal.chats.find(c => c.id === chatState.open && c.members.includes(internal.me));
+  if (current) internalModel.markRead(current);
+  const tg = el("div", undefined, `tg${current ? " has-open" : ""}`), side = el("aside", undefined, "tg-side"), pane = el("section", undefined, "tg-pane");
+  // بالای فهرست: جست‌وجو، نوع، گفت‌وگوی تازه
+  const top = el("div", undefined, "tg-top"), q = el("input"); q.type = "search"; q.placeholder = "جست‌وجوی گفت‌وگو"; q.value = chatState.q || ""; q.setAttribute("aria-label", "جست‌وجوی گفت‌وگو");
+  const chips = el("div", undefined, "tg-chips");
+  for (const [id, t] of [["all", "همه"], ["unread", "خوانده‌نشده"], ["group", "گروه‌ها"], ["channel", "کانال‌ها"], ["direct", "خصوصی"]]) {
+    const on = id === "unread" ? chatState.unread === "unread" : chatState.kind === id && chatState.unread !== "unread";
+    const b = el("button", t, on ? "on" : ""); b.type = "button"; b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => { if (id === "unread") { chatState.unread = chatState.unread === "unread" ? "all" : "unread"; chatState.kind = "all"; } else { chatState.kind = id; chatState.unread = "all"; } renderChat(); });
+    chips.append(b);
+  }
+  const who = staffSelect("", "گفت‌وگوی تازه با…"); who.querySelector(`option[value="${internal.me}"]`)?.remove(); who.classList.add("tg-new"); who.setAttribute("aria-label", "گفت‌وگوی تازه با همکار");
+  who.addEventListener("change", () => { if (!who.value) return; chatState.open = internalModel.directChat(who.value).id; renderChat(); });
+  top.append(q, chips, who); side.append(top);
+  const list = el("div", undefined, "tg-list"); list.setAttribute("role", "list"); side.append(list);
+  const draw = () => {
+    list.replaceChildren(); const term = (chatState.q || "").trim();
+    const shown = visibleChats().filter(c => (chatState.kind === "all" || c.kind === chatState.kind) && (chatState.unread === "all" || internalModel.unread(c)) && (!term || chatName(c).includes(term) || c.messages.some(m => m.text?.includes(term))))
+      .sort((a, b) => (b.messages.at(-1)?.at || "").localeCompare(a.messages.at(-1)?.at || ""));
+    for (const c of shown) {
+      const last = c.messages.at(-1), n = internalModel.unread(c), item = el("div", undefined, `tg-item${current?.id === c.id ? " on" : ""}${n ? " unread" : ""}`); item.setAttribute("role", "listitem");
+      const mid = el("div", undefined, "tg-mid"), nm = el("button", chatName(c), "row-open"); nm.type = "button";
+      const prev = el("small", last ? `${last.from === internal.me ? "شما" : last.from === "system" ? "" : staffName(last.from)}${last.from === "system" ? "" : ": "}${last.text}` : "هنوز پیامی نیست");
+      mid.append(nm, prev);
+      const meta = el("div", undefined, "tg-meta"); meta.append(el("time", tgTime(last?.at))); if (n) meta.append(el("em", faDigits(n)));
+      item.append(tgAvatar(chatName(c), c.kind), mid, meta);
+      const open = () => { chatState.open = c.id; renderChat(); };
+      nm.addEventListener("click", e => { e.stopPropagation(); open(); }); item.addEventListener("click", open);
+      list.append(item);
+    }
+    if (!shown.length) { const e = el("p", "گفت‌وگویی با این فیلتر نیست.", "tg-empty"); list.append(e); }
+  };
+  q.addEventListener("input", () => { chatState.q = q.value; draw(); });
+  draw();
+  if (current) {
+    const back = action("بازگشت به فهرست", () => { chatState.open = null; renderChat(); }, "text-button cc-back tg-back");
+    pane.append(back, chatThread(current));
+  } else {
+    const all = visibleChats(), unread = all.filter(c => internalModel.unread(c)).length, e = el("div", undefined, "tg-welcome");
+    e.append(el("span", undefined, "life-empty-art"), el("h3", "یک گفت‌وگو را انتخاب کنید"), el("p", `${faDigits(all.length)} گفت‌وگو${unread ? ` · ${faDigits(unread)} خوانده‌نشده` : ""}`, "muted"));
+    pane.append(e);
+  }
+  tg.append(side, pane); root.append(tg);
+  const msgs = pane.querySelector(".chat-messages"); if (msgs) requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
+};
+if (typeof chatThread === "function") chatThread = (orig => function (c, ...rest) {
+  const rec = orig.call(this, c, ...rest);
+  try {
+    rec.classList.add("tg-thread");
+    const head = rec.querySelector(".cc-record-head"); if (head) head.prepend(tgAvatar(chatName(c), c.kind));
+    const mem = rec.querySelector(".chat-members");
+    if (mem) { const d = el("details", undefined, "tg-info"), s = el("summary", `اعضا و واحدها · ${faDigits(c.members.length)} نفر`); mem.replaceWith(d); d.append(s, mem); }
+    for (const li of rec.querySelectorAll(".chat-messages > li:not(.chat-day):not(.system)")) {
+      const foot = li.querySelector(".chat-foot"); if (!foot) continue;
+      const t = foot.querySelector("small"); if (t) { const at = t.textContent; t.textContent = at.split(/[,،]\s*/).at(-1) || at; t.title = at; }
+    }
+    const form = rec.querySelector(".chat-compose"), text = form?.querySelector("textarea");
+    if (text) { text.rows = 1; text.placeholder = "پیام… (Enter ارسال، Shift+Enter خط تازه)";
+      text.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); form.requestSubmit(); } });
+      text.addEventListener("input", () => { text.style.height = "auto"; text.style.height = `${Math.min(140, text.scrollHeight)}px`; }); }
+  } catch (e) { console.warn(e); }
+  return rec;
+})(chatThread);
+
+// ── ۱۳. بازاریابی یکپارچه: منبع/کمپین ← لید ← نوبت ← حضور ← عمل ← درآمد؛ با CPL، CAC و ROI (جایگزین صفحهٔ «سفر بیمار») ──
+// ROI = درآمد پذیرش همان بیماران ÷ هزینه. عمل و درآمد برای لیدهای همان بازه تا امروز شمرده می‌شود؛ برای عمل، بازهٔ ۳۰ تا ۶۰ روز پیش دقیق‌تر است.
+const mkState = { preset: "cohort" };
+const MK_PRESETS = [["cohort", "لیدهای ۳۰ تا ۶۰ روز پیش"], ["month", "این ماه"], ["prev", "ماه قبل"], ["d90", "۹۰ روز اخیر"]];
+function mkRange(p) {
+  const t = todayISO;
+  if (p === "cohort") return [addDays(t, -60), addDays(t, -30)];
+  if (p === "d90") return [addDays(t, -89), t];
+  const m0 = typeof jalaliMonthStart === "function" ? jalaliMonthStart(t) : addDays(t, -29);
+  if (p === "month") return [m0, t];
+  const pm = jalaliMonthStart(addDays(m0, -1)); return [pm, addDays(m0, -1)];
+}
+function mkCost(from, to) { // هزینهٔ هر منبع در بازه، به نسبت روزهای کمپین (ریال)
+  const out = {}, day = s => Date.parse(`${s}T12:00:00Z`) / 864e5;
+  for (const a of ads.data.list) { const n = day(a.end) - day(a.start) + 1, lo = Math.max(day(a.start), day(from)), hi = Math.min(day(a.end), day(to)); if (hi < lo || n <= 0) continue; out[a.source] = (out[a.source] || 0) + a.costRial * (hi - lo + 1) / n; }
+  return out;
+}
+const mkNet = r => { const v = r.invoice || {}; return Math.max(0, (v.amount || 0) - (v.centerDiscount || 0) - (v.doctorDiscount || 0) - (v.festivalDiscount || 0)); };
+function mkFunnel(from, to) {
+  const st = demo.state, cost = mkCost(from, to), rows = {};
+  const leads = st.leads.filter(l => (l.receivedDate || "") >= from && (l.receivedDate || "") <= to);
+  for (const l of leads) { const k = l.source || "نامشخص"; (rows[k] ||= { source: k, leads: 0, people: new Set() }).leads++; rows[k].people.add(l.personId); }
+  for (const k of Object.keys(cost)) rows[k] ||= { source: k, leads: 0, people: new Set() };
+  const caseOf = new Map(st.cases.map(c => [c.id, c]));
+  for (const r of Object.values(rows)) {
+    const p = r.people; r.cost = Math.round(cost[r.source] || 0);
+    r.booked = [...p].filter(id => st.appointments.some(a => a.personId === id && a.date >= from)).length;
+    r.came = [...p].filter(id => st.appointments.some(a => a.personId === id && a.status === "arrived" && a.date >= from)).length;
+    r.surgery = [...p].filter(id => st.surgeries.some(s => s.status !== "cancelled" && s.date >= from && caseOf.get(s.caseId)?.personId === id)).length;
+    r.revenue = st.receptions.filter(x => p.has(caseOf.get(x.caseId)?.personId) && String(x.at || "").slice(0, 10) >= from).reduce((s, x) => s + mkNet(x), 0);
+    r.cpl = r.leads && r.cost ? r.cost / r.leads : 0; r.cac = r.surgery && r.cost ? r.cost / r.surgery : 0; r.roi = r.cost ? r.revenue / r.cost : 0;
+  }
+  return Object.values(rows).filter(r => r.leads || r.cost).sort((a, b) => b.cost - a.cost || b.leads - a.leads);
+}
+const mkToman = rial => rial ? `${Math.round(rial / 10).toLocaleString("fa-IR")}` : "—";
+const mkRoi = x => x ? `${x.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} برابر` : "—";
+function mkSection() {
+  const box = el("section", undefined, "mk-funnel"), [from, to] = mkRange(mkState.preset), rows = mkFunnel(from, to);
+  const head = el("div", undefined, "mk-head"); head.append(el("h3", "قیف و بازده تبلیغات"), el("small", `${dayLabel(from)} تا ${dayLabel(to)}`, "muted"));
+  const chips = el("div", undefined, "tg-chips mk-chips"); for (const [id, t] of MK_PRESETS) { const b = el("button", t, mkState.preset === id ? "on" : ""); b.type = "button"; b.setAttribute("aria-pressed", String(mkState.preset === id)); b.addEventListener("click", () => { mkState.preset = id; renderAdsPage(); }); chips.append(b); }
+  head.append(chips); box.append(head);
+  const T = rows.reduce((s, r) => { for (const k of ["cost", "leads", "booked", "came", "surgery", "revenue"]) s[k] += r[k]; return s; }, { cost: 0, leads: 0, booked: 0, came: 0, surgery: 0, revenue: 0 });
+  const pct = (a, b) => b ? `${Math.round(a * 100 / b).toLocaleString("fa-IR")}٪` : "—";
+  // قیف پله‌ای
+  const steps = el("div", undefined, "mk-steps");
+  for (const [t, n, conv] of [["لید", T.leads, ""], ["نوبت", T.booked, pct(T.booked, T.leads)], ["حضور", T.came, pct(T.came, T.booked)], ["عمل", T.surgery, pct(T.surgery, T.came)]]) {
+    const s = el("div", undefined, "mk-step"), bar = el("i"); bar.style.inlineSize = `${T.leads ? Math.max(6, Math.round(n * 100 / T.leads)) : 6}%`;
+    s.append(el("span", t), el("b", faDigits(n)), conv ? el("small", `${conv} از قبلی`) : el("small", "ورودی"), bar); steps.append(s);
+  }
+  box.append(steps);
+  const kpi = el("div", undefined, "demo-metrics mk-kpis");
+  for (const [t, v, f] of [["هزینه (تومان)", mkToman(T.cost), "سهم روزهای کمپین در بازه"], ["CPL · هزینهٔ هر لید", mkToman(T.leads && T.cost / T.leads), "تومان"], ["CAC · هزینهٔ هر عمل", mkToman(T.surgery && T.cost / T.surgery), "تومان"], ["درآمد پذیرش همین بیماران", mkToman(T.revenue), "تومان"], ["ROI · درآمد به هزینه", mkRoi(T.cost && T.revenue / T.cost), T.cost ? (T.revenue >= T.cost ? "سودآور" : "زیر هزینه") : "هزینه ثبت نشده"]]) {
+    const c = el("article", undefined, "panel demo-metric"); c.append(el("span", t), el("strong", v), el("small", f)); kpi.append(c);
+  }
+  box.append(kpi);
+  const wrap = el("div", undefined, "list-table bt-table-scroll"), t = el("table", undefined, "bt-table mk-table"), hr = el("tr"), tb = el("tbody");
+  for (const h of ["منبع", "هزینه (تومان)", "لید", "نوبت", "حضور", "عمل", "CPL", "CAC", "درآمد (تومان)", "ROI"]) hr.append(el("th", h));
+  const th = el("thead"); th.append(hr); t.append(th, tb); wrap.append(t);
+  for (const r of rows) {
+    const tr = el("tr"), roi = el("td", mkRoi(r.roi), r.cost ? (r.roi >= 1 ? "mk-good" : "mk-bad") : "muted");
+    tr.append(el("td", r.source), el("td", mkToman(r.cost)), el("td", faDigits(r.leads)), el("td", `${faDigits(r.booked)} · ${pct(r.booked, r.leads)}`), el("td", faDigits(r.came)), el("td", faDigits(r.surgery)), el("td", mkToman(r.cpl)), el("td", mkToman(r.cac)), el("td", mkToman(r.revenue)), roi); tb.append(tr);
+  }
+  if (!rows.length) { const tr = el("tr"), td = el("td", "در این بازه لید یا هزینه‌ای ثبت نشده است.", "bt-empty"); td.colSpan = 10; tr.append(td); tb.append(tr); }
+  box.append(wrap, el("p", "عمل و درآمد تا امروز برای لیدهای همین بازه شمرده می‌شود. لید تازه هنوز فرصت عمل نداشته؛ برای تصمیم دربارهٔ بودجه، «لیدهای ۳۰ تا ۶۰ روز پیش» را ببینید.", "muted mk-note"));
+  return box;
+}
+if (typeof renderAdsPage === "function") { renderAdsPage = (orig => function (...a) { const r = orig.apply(this, a); try { if (!adsState.open) { const root = byId("adsmanual-root"), bar = root?.querySelector(":scope > .list-filters"); if (root) (bar ? bar.after(mkSection()) : root.prepend(mkSection())); } } catch (e) { console.warn(e); } return r; })(renderAdsPage); internalRenderers.adsmanual = renderAdsPage; }
+if (typeof TAB_LABEL === "object") TAB_LABEL.adsmanual = "قیف و تبلیغات";
+if (typeof titles === "object") titles.adsmanual = "بازاریابی: قیف، هزینه و بازده";

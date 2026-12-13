@@ -23,18 +23,18 @@ function lifeEnter(view) {
 // شمارش عددها از صفر تا مقدار (رقم فارسی و جداکنندهٔ هزارگان حفظ می‌شود)
 const FA = "۰۱۲۳۴۵۶۷۸۹";
 const lifeToEn = s => String(s).replace(/[۰-۹]/g, d => FA.indexOf(d)).replace(/[٬,]/g, "");
-const lifeFa = n => Math.round(n).toLocaleString("fa-IR");
 function lifeCount(root) {
+  // متن واقعی عدد هرگز عوض نمی‌شود؛ شمارش فقط روی آن کشیده می‌شود (شمارندهٔ CSS با رقم فارسی) و بعد برداشته می‌شود.
   if (LIFE_CALM) return;
-  const sel = ".demo-metric strong, .desk-stat strong, .desk-n, .desk-hello-num, .dash-val, .lq-card strong, .ov-num, .dec-n, .kpi-n, .m-cards strong, .summary-card strong";
+  const sel = ".demo-metric strong, .desk-stat strong, .desk-n, .desk-hello-num, .dash-val, .lq-card strong, .ov-num, .dec-n, .kpi-n, .m-cards strong, .summary-card strong, .mk-step b";
   for (const n of root.querySelectorAll(sel)) {
     if (n.dataset.counted || n.children.length) continue;
     const raw = n.textContent.trim(); if (!/^[۰-۹0-9][۰-۹0-9٬,]*$/.test(raw)) continue;
-    const to = Number(lifeToEn(raw)); if (!Number.isFinite(to) || to < 2) continue;
-    n.dataset.counted = "1"; const t0 = performance.now(), dur = Math.min(900, 380 + String(to).length * 60);
-    const step = t => { if (n.textContent.trim() !== raw && !n.dataset.counting) return; const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      n.dataset.counting = "1"; n.textContent = lifeFa(to * e); if (k < 1) requestAnimationFrame(step); else { n.textContent = raw; delete n.dataset.counting; } };
-    requestAnimationFrame(step);
+    const to = Number(lifeToEn(raw)); if (!Number.isFinite(to) || to < 2 || to > 2e9) continue;
+    n.dataset.counted = "1"; n.style.setProperty("--life-to", String(to)); n.style.setProperty("--life-c", getComputedStyle(n).color);
+    n.style.setProperty("--life-d", `${Math.min(900, 380 + String(to).length * 60)}ms`);
+    n.classList.add("life-counting"); n.addEventListener("animationend", () => n.classList.remove("life-counting"), { once: true });
+    setTimeout(() => n.classList.remove("life-counting"), 1200);
   }
 }
 
