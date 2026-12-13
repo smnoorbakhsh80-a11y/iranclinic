@@ -138,3 +138,79 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
 // بعد از ورود (نقش و دسترسی معلوم می‌شود) منو دوباره ساخته می‌شود
 let protoPending = document.body.classList.contains("session-pending");
 new MutationObserver(() => { const p = document.body.classList.contains("session-pending"); if (protoPending && !p) protoRefresh(); protoPending = p; }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+// ---------- «امروز من» عین نمونهٔ دمو: پیشرفت امروز، کارهای امروز با زبانه (همه، تماس، ویزیت، مدارک) و ردیف هر بیمار ----------
+const deskTab = { k: "all" };
+function deskTasks() {
+  const st = demo.state, t = todayISO, unit = myUnit(), own = leadsMyOwner(), mine = l => own === "all" || l.owner === own;
+  const r = { preset: "today", ...rangeFor("today") }, out = [], seen = new Set();
+  const boss = unit === "management", wantCalls = unit === "callcenter" || boss || own !== "all", wantVisits = ["reception", "room", "nutrition", "beauty"].includes(unit) || wantCalls, wantDocs = ["room", "support"].includes(unit) || wantCalls;
+  const hot = l => { try { return leadWarmth(l).level === "hot"; } catch { return false; } };
+  const touchedToday = l => (l.history || []).some(h => String(h.at || "").slice(0, 10) === t && /ویرایش پرونده|نتیجهٔ تماس|پیگیری/.test(h.text || ""));
+  if (wantCalls) for (const l of st.leads) {
+    if (!mine(l) || l.importedHistorical) continue; const s = ccState(l);
+    if (ccMatches(s, "today", r)) { seen.add(l.id); out.push({ k: "call", l, p: l.personId, sub: `پیگیری ${faDigits(s.open?.attempt || 1)} · ${demo.services[l.service] || ""}`, when: tehranDay(s.open.dueAt) < t ? "عقب‌افتاده" : "سررسید امروز", hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
+    else if (!s.result && (l.receivedDate || "") <= t && (l.receivedDate || "") >= addDaysIso(t, -3)) { seen.add(l.id); out.push({ k: "call", l, p: l.personId, sub: `لید تازه از ${l.source || "منبع نامشخص"}`, when: l.receivedDate === t ? "امروز" : dayLabel(l.receivedDate), hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
+    else if (touchedToday(l)) out.push({ k: "call", l, p: l.personId, sub: "تماس امروز ثبت شد", when: "انجام شد", done: true, act: "پرونده", run: () => openLeadDrawer(l) });
+  }
+  if (wantVisits) for (const a of st.appointments) {
+    if (a.date !== t || !["booked", "arrived"].includes(a.status)) continue;
+    const l = a.leadId && st.leads.find(x => x.id === a.leadId); if (own !== "all" && unit === "callcenter" && l && !mine(l)) continue;
+    out.push({ k: "visit", l, p: a.personId, sub: appointmentServiceLabel(a), when: a.time ? faDigits(a.time) : "امروز", done: a.status === "arrived", act: "پرونده", run: () => l && l.owner ? openLeadDrawer(l) : navigateToView("clinicday") });
+  }
+  if (wantDocs) for (const s of st.surgeries) {
+    if (s.status !== "planned" || s.date < t || s.date > addDaysIso(t, 14)) continue;
+    let missing = 0; try { missing = demo.mizitoChecklist(s.caseId).filter(i => i.index !== undefined && !i.done).length; } catch {}
+    if (!missing) continue; const c = st.cases.find(x => x.id === s.caseId);
+    out.push({ k: "docs", p: c?.personId, sub: `مدارک قبل عمل ناقص: ${faDigits(missing)} مورد`, when: `عمل ${dayLabel(s.date)}`, act: "بررسی", run: () => navigateToView("preopcheck") });
+  }
+  return out.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (b.hot ? 1 : 0) - (a.hot ? 1 : 0));
+}
+function deskTaskCard(tasks) {
+  const card = el("section", undefined, "p-card p-tasks"), head = el("div", undefined, "p-card-head");
+  head.append(el("h2", "کارهای امروز"));
+  const seg = el("div", undefined, "seg"); seg.setAttribute("role", "tablist"); seg.setAttribute("aria-label", "نوع کار");
+  const count = k => tasks.filter(x => !x.done && (k === "all" || x.k === k)).length;
+  for (const [k, t, ic] of [["all", "همه", "sparkles"], ["call", "تماس", "phone-call"], ["visit", "ویزیت", "stethoscope"], ["docs", "مدارک", "file-text"]]) {
+    if (k !== "all" && !tasks.some(x => x.k === k)) continue;
+    const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); const on = deskTab.k === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
+    b.append(icon(ic), el("span", t), el("em", faDigits(count(k)))); b.addEventListener("click", () => { deskTab.k = k; renderDesk(); }); seg.append(b);
+  }
+  head.append(seg); card.append(head);
+  const ul = el("ul", undefined, "task-list"), shown = tasks.filter(x => deskTab.k === "all" || x.k === deskTab.k);
+  for (const x of shown.slice(0, 40)) {
+    const name = x.p ? person(x.p) : "—", li = el("li", undefined, `task${x.done ? " is-done" : ""}`);
+    const body = el("div", undefined, "t-body"), b = el("b", name); if (x.hot) { const d = el("span", "", "dot hot"); d.title = "داغ"; d.setAttribute("aria-label", "داغ"); b.append(d); }
+    body.append(b, el("span", x.sub));
+    const meta = el("div", undefined, "t-meta"), tm = el("time"); tm.append(icon("clock"), el("span", x.when)); meta.append(tm);
+    const btn = el("button", undefined, `p-btn sm${x.act === "تماس" && !x.done ? " soft" : ""}`); btn.type = "button"; if (x.act === "تماس") btn.append(icon("phone-call")); btn.append(el("span", x.act)); btn.addEventListener("click", x.run);
+    li.append(x.done ? Object.assign(el("span", undefined, "t-check"), {}) : avatar(name), body, meta, btn);
+    if (x.done) li.firstChild.append(icon("circle-check"));
+    ul.append(li);
+  }
+  if (!shown.length) ul.append(el("li", "کاری در این دسته نمانده است.", "p-empty"));
+  if (shown.length > 40) ul.append(el("li", `و ${faDigits(shown.length - 40)} کار دیگر`, "p-empty"));
+  card.append(ul); return card;
+}
+renderDesk = (orig => function () {
+  orig.apply(this, arguments);
+  const root = byId("mydesk-root"); if (!root) return;
+  let tasks = []; try { tasks = deskTasks(); } catch (e) { console.warn(e); }
+  const open = tasks.filter(x => !x.done).length, done = tasks.filter(x => x.done).length;
+  // پیشرفت امروز
+  const hello = root.querySelector(".desk-hello");
+  if (hello) {
+    hello.querySelector(".desk-hello-num")?.remove();
+    const pr = el("div", undefined, "p-progress"), tot = open + done;
+    const ic = el("span", undefined, "p-progress-ico"); ic.append(icon("circle-check"));
+    const tx = el("div"); tx.append(el("span", "پیشرفت امروز"), el("b", `${faDigits(done)} از ${faDigits(tot)} کار`));
+    const bar = el("div", undefined, "p-bar-line"), fill = el("i"); fill.style.width = `${tot ? Math.round(done / tot * 100) : 0}%`; bar.append(fill);
+    pr.append(ic, tx, bar); hello.append(pr);
+    const sub = [...hello.querySelectorAll(".desk-hello-text p")].at(-1); if (sub && tot) sub.textContent = `${units[myUnit()] || ""} · ${open ? `${faDigits(open)} کار باز دارید` : "کار بازی ندارید"}`;
+  }
+  // کارهای امروز: کارت نمونه به‌جای فهرست صف‌ها؛ صف‌های بخش زیرش جمع‌شده
+  const main = root.querySelector(".desk-main"); if (!main) return;
+  const queues = [...main.children].filter(n => !n.matches("h3.desk-h"));
+  main.replaceChildren(deskTaskCard(tasks));
+  if (queues.length) { const det = el("details", undefined, "p-card p-queues"); det.append(el("summary", "صف‌های بخش (همهٔ کارهای باز بخش شما)")); queues.forEach(n => det.append(n)); main.append(det); }
+})(renderDesk);
