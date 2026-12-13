@@ -704,3 +704,93 @@ function v5NavCounts() {
 }
 let v5CountT = 0; const v5CountSoon = () => { clearTimeout(v5CountT); v5CountT = setTimeout(v5NavCounts, 120); };
 document.addEventListener("clinic:view", v5CountSoon); byId("internal-me")?.addEventListener("change", v5CountSoon); document.addEventListener("DOMContentLoaded", v5CountSoon);
+
+// ---------- بند ۶: پنجرهٔ تأیید پرتال، بازگرداندن، تاریخچهٔ تغییرات، هشدار ویرایش هم‌زمان، اعلان‌های دسترس‌پذیر ----------
+// پنجرهٔ تأیید خود پرتال (به‌جای پنجرهٔ مرورگر). دکمهٔ پیش‌فرض «انصراف» است تا Enter تصادفی چیزی را پاک نکند.
+function portalConfirm({ title, body = "", ok = "تأیید", danger = true }) {
+  return new Promise(resolve => {
+    const d = el("dialog", undefined, "pc-dialog"), h = el("h2", title), id = `pc-${Date.now()}`;
+    h.id = id; d.setAttribute("aria-labelledby", id);
+    const bar = el("div", undefined, "pc-actions"), no = el("button", "انصراف", "text-button"), yes = el("button", ok, danger ? "refresh-button pc-danger" : "refresh-button");
+    no.type = yes.type = "button"; bar.append(yes, no); d.append(h); if (body) d.append(el("p", body)); d.append(bar);
+    let done = false; const end = v => { if (done) return; done = true; d.close(); d.remove(); resolve(v); };
+    yes.addEventListener("click", () => end(true)); no.addEventListener("click", () => end(false));
+    d.addEventListener("cancel", e => { e.preventDefault(); end(false); });
+    d.addEventListener("click", e => { if (e.target === d) end(false); });
+    document.body.append(d); d.showModal(); no.focus();
+  });
+}
+// بازگرداندن: پیش از اقدام از مجموعه‌های درگیر نسخه برمی‌دارد و تا ۸ ثانیه می‌شود همان‌ها را برگرداند (شیء‌ها در جای خود بازنویسی می‌شوند).
+function undoSnapshot(colls) { return colls.map(k => [k, structuredClone(demo.state[k] || [])]); }
+function undoRestore(snap) {
+  for (const [k, items] of snap) {
+    const cur = demo.state[k] ||= [], byKey = new Map(cur.filter(x => x?.id).map(x => [x.id, x]));
+    const back = items.map(x => { const o = x?.id && byKey.get(x.id); if (!o) return x; for (const p of Object.keys(o)) delete o[p]; return Object.assign(o, x); });
+    cur.splice(0, cur.length, ...back);
+  }
+  try { typeof renderAll === "function" && renderAll(); } catch {}
+  const v = location.hash.slice(1); if (v) navigateToView(v);
+  if (typeof storeSoon === "function") storeSoon();
+}
+async function askThen(opts, fn) {
+  if (!(await portalConfirm(opts))) return;
+  const snap = opts.undo ? undoSnapshot(opts.undo) : null;
+  try { fn(); } catch (e) { v5Toast(e.message || "انجام نشد.", "circle-alert", "error"); return; }
+  if (snap) v5Toast(opts.done || "انجام شد.", "circle-check", "status", { label: "بازگرداندن", run: () => { undoRestore(snap); v5Toast("بازگردانده شد.", "circle-check"); } });
+}
+// اعلان‌ها: خطا با role=alert (فوری خوانده می‌شود)، بقیه با role=status؛ اعلانِ دارای «بازگرداندن» کلیک‌پذیر است و ۸ ثانیه می‌ماند.
+v5Toast = (orig => function (text, iconName = "circle-check", kind = "status", undo = null) {
+  orig.call(this, text, iconName);
+  const t = document.querySelector(".v5-toast"); if (!t) return;
+  t.setAttribute("role", kind === "error" ? "alert" : "status"); t.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+  t.classList.toggle("is-error", kind === "error"); t.classList.toggle("has-undo", !!undo);
+  if (undo) { const b = el("button", undo.label, "v5-toast-undo"); b.type = "button"; b.addEventListener("click", () => { clearTimeout(t._h); t.classList.remove("show"); undo.run(); }); t.append(b); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 8000); }
+})(v5Toast);
+message = (orig => function (id, text, error = false) {
+  orig.apply(this, arguments); const n = byId(id);
+  if (n && (n.getAttribute("role") || error)) { n.setAttribute("role", error ? "alert" : "status"); n.setAttribute("aria-live", error ? "assertive" : "polite"); }
+})(message);
+LUCIDE["circle-alert"] ||= '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>';
+
+// تاریخچهٔ تغییرات هر پرونده: هر ثبت از پروندهٔ کارشناس، نام فیلدهای عوض‌شده و ثبت‌کننده را در سابقهٔ همان لید می‌گذارد.
+function whoAmI() { return session.user?.name || (typeof myName === "function" && myName()) || internal.me || "کاربر"; }
+saveOperatorRow = (orig => function (lead, values) {
+  let before = {}; try { before = sheetValues(lead); } catch {}
+  const r = orig.apply(this, arguments);
+  const changed = Object.keys(values || {}).filter(k => String(values[k] ?? "").trim() !== String(before[k] ?? "").trim());
+  if (changed.length && Array.isArray(lead.history)) {
+    const names = changed.slice(0, 4).join("، ") + (changed.length > 4 ? ` و ${faDigits(changed.length - 4)} مورد دیگر` : "");
+    lead.history.push({ at: new Date(demo.now()).toISOString(), text: `ویرایش پرونده: ${names}`, by: whoAmI() });
+  }
+  return r;
+})(saveOperatorRow);
+ccRecord = (orig => function (l) {
+  const record = orig.apply(this, arguments), more = record.querySelector("details.cc-more");
+  const items = (l.history || []).slice(-12);
+  if (more && items.length) {
+    const fs = el("fieldset", undefined, "bt-section cc-changes"); fs.append(el("legend", "تاریخچهٔ تغییرات"), el("small", "آخرین ثبت‌ها و ویرایش‌های همین پرونده؛ تازه‌ترین بالا."));
+    const list = renderHistory(items.map(h => ({ at: h.at, text: h.by ? `${h.text} · ${h.by}` : h.text }))); fs.append(list); more.append(fs);
+  }
+  // هشدار ویرایش هم‌زمان: اگر همکار در ده دقیقهٔ اخیر همین پرونده را عوض کرده
+  const hit = [touchedBy.get(l.id), touchedBy.get(l.personId)].filter(Boolean).sort((a, b) => b.at - a.at)[0];
+  if (hit && Date.now() - hit.at < 10 * 60e3) record.querySelector(".cc-head-strip")?.prepend(coEditNote(hit));
+  return record;
+})(ccRecord);
+
+// هشدار ویرایش هم‌زمان: تغییرهای دریافتی از همکاران (فقط در اجرای واقعی) علامت می‌خورند؛ ادغام فیلدبه‌فیلد را خود همگام‌سازی انجام می‌دهد.
+const touchedBy = new Map();
+function coEditNote(hit) {
+  const p = el("p", `${hit.u} همین پرونده را ساعت ${new Date(hit.at).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })} تغییر داد؛ تغییرها ادغام شد. پیش از ثبت، فیلدها را دوباره ببینید.`, "cc-coedit");
+  p.setAttribute("role", "alert"); return p;
+}
+if (typeof storeApply === "function") storeApply = (orig => function (ch) {
+  const r = orig.apply(this, arguments);
+  try {
+    if (r && ch?.u && storeState?.ready && !session.demo && ch.u !== session.user?.username) {
+      const hit = { u: ch.u, at: Date.now() }; touchedBy.set(ch.id, hit); if (ch.d?.leadId) touchedBy.set(ch.d.leadId, hit); if (ch.d?.personId) touchedBy.set(ch.d.personId, hit);
+      const open = document.querySelector(".view.active .cc-record[data-lead-id]");
+      if (open && [open.dataset.leadId, open.dataset.personId].some(x => x && touchedBy.get(x) === hit) && !open.querySelector(".cc-coedit")) open.querySelector(".cc-head-strip")?.prepend(coEditNote(hit));
+    }
+  } catch {}
+  return r;
+})(storeApply);

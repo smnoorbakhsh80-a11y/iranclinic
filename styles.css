@@ -2965,3 +2965,22 @@ html[data-world="rial"] .lq-quick-inline .lq-btn { inline-size: 30px; block-size
 html[data-world="rial"] tr:hover .lq-quick-inline .lq-btn { opacity: 1; }
 html[data-world="rial"] .sidebar .nav-item > .v5-badge, html[data-world="rial"] .sidebar .nav-quick-item > .v5-badge { margin-inline-start: auto; }
 @media (max-width: 700px) { html[data-world="rial"] .cc-record-head.is-sticky { position: static; } }
+
+/* بند ۶ — پنجرهٔ تأیید، بازگرداندن، اعلان خطا، تاریخچه، هشدار ویرایش هم‌زمان */
+html[data-world="rial"] .pc-dialog { inline-size: min(420px, calc(100vw - 32px)); padding: 22px 22px 18px; border: 0; border-radius: 18px; background: var(--surface, #fff); color: var(--ink); box-shadow: 0 24px 60px -20px rgba(22, 36, 58, .45); }
+html[data-world="rial"] .pc-dialog::backdrop { background: rgba(22, 36, 58, .35); }
+html[data-world="rial"] .pc-dialog h2 { margin: 0 0 8px; font-size: 17px; }
+html[data-world="rial"] .pc-dialog p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.9; }
+html[data-world="rial"] .pc-actions { display: flex; gap: 10px; align-items: center; }
+html[data-world="rial"] .pc-actions button { min-block-size: 44px; padding-inline: 18px; }
+html[data-world="rial"] .refresh-button.pc-danger { background: var(--danger); border-color: var(--danger); }
+html[data-world="rial"] .v5-toast.has-undo { pointer-events: auto; }
+html[data-world="rial"] .v5-toast.is-error { background: var(--danger); }
+html[data-world="rial"] .v5-toast.is-error svg { color: #fff; }
+html[data-world="rial"] .v5-toast-undo { margin-inline-start: 6px; padding: 6px 12px; min-block-size: 32px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 10px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+html[data-world="rial"] .v5-toast-undo:hover { background: rgba(255, 255, 255, .14); }
+html[data-world="rial"] .cc-coedit { flex-basis: 100%; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--amber-soft); color: var(--amber); font-size: 13px; font-weight: 600; }
+html[data-world="rial"] .cc-changes .demo-timeline { max-block-size: 260px; overflow: auto; }
+html[data-world="rial"] .v5-toast { max-inline-size: calc(100vw - 32px); }
+html[data-world="rial"] .v5-toast > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
+html[data-world="rial"] .v5-toast.has-undo { inline-size: max-content; }

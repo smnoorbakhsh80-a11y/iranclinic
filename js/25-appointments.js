@@ -17,7 +17,8 @@ function renderAppointments() {
         catch (error) { message("demo-appointment-status", error.message, true); }
       }));
       for (const [label, status] of [["عدم مراجعه", "no_show"], ["لغو نوبت", "cancelled"]]) {
-        controls.append(action(label, () => { demo.setStatus(a.id, status); if (editingId === a.id) resetForm(); renderAll(); message("demo-appointment-status", statusLabels[status]); }, "text-button"));
+        const run = () => { demo.setStatus(a.id, status); if (editingId === a.id) resetForm(); renderAll(); message("demo-appointment-status", statusLabels[status]); };
+        controls.append(action(label, status === "cancelled" ? () => askThen({ title: "نوبت لغو شود؟", body: "نوبت از برنامهٔ روز برداشته می‌شود.", ok: "لغو نوبت", undo: ["appointments"], done: "نوبت لغو شد." }, run) : run, "text-button"));
       }
     }
     if (a.status !== "arrived") controls.append(action(a.status === "booked" ? "تغییر زمان" : "نوبت مجدد", () => edit(a), "text-button"));

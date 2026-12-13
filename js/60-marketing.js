@@ -60,7 +60,7 @@ function renderAdsPage() {
     newSource.placeholder = "مثلاً ایزوویزیت";
     co.inputMode = "decimal";
     co.addEventListener("blur", () => { const raw = normalizeDigits(co.value).replace(/[,٬]/g, ""); if (raw && /^\d+(?:\.\d+)?$/.test(raw)) co.value = tomanNumber(Number(raw) * 10); });
-    actionsBar(f, submitButton("ذخیره"), ...(a.id ? [action("حذف کمپین", () => { ads.remove(a.id); syncAdCosts(); adsState.open = null; renderAdsPage(); }, "text-button")] : []));
+    actionsBar(f, submitButton("ذخیره"), ...(a.id ? [action("حذف کمپین", () => askThen({ title: "کمپین حذف شود؟", body: "کمپین و هزینه‌های ثبت‌شده‌اش از گزارش تبلیغات برداشته می‌شود. این کار برگشت ندارد.", ok: "حذف کمپین" }, () => { ads.remove(a.id); syncAdCosts(); adsState.open = null; renderAdsPage(); }), "text-button")] : []));
     f.addEventListener("submit", e => { e.preventDefault(); guarded("adsmanual-status", () => { ads.save({ id: a.id, start: readDate(st), end: readDate(en) || readDate(st), method: me.value, source: newSource.value.trim() ? rememberAdSource(newSource.value) : so.value, campaign: ca.value, goal: go.value, costToman: normalizeDigits(co.value).replace(/[,٬]/g, ""), owner: ow.value, note: no.value }, demo.sources); syncAdCosts(); storeSoon(); adsState.open = null; renderAdsPage(); message("adsmanual-status", "کمپین ذخیره شد؛ هزینه در گزارش فروش (هر لید و هر عمل) اعمال شد."); }); });
     root.append(action("بازگشت", () => { adsState.open = null; renderAdsPage(); }, "text-button cc-back"), f); return;
   }

@@ -37,7 +37,7 @@ function renderOperations() {
     const card = el("article", undefined, "panel demo-record");
     card.append(el("h3", person(c.personId)), el("p", `${s.type} · ${s.location} · ${dateLabel(s.date, "").split("،")[0]}`), el("p", `پشتیبان تعیین‌شده: ${s.supportOwner}`), el("span", s.status === "planned" ? "برنامه‌ریزی‌شده؛ انجام تأیید نشده" : s.status === "completed" ? `انجام‌شده · ${s.actualDate}` : "لغوشده", "tag neutral"));
     const controls = el("div", undefined, "demo-actions"); controls.append(action("پروندهٔ مرتبط", () => openCase(c.id), "text-button"));
-    if (s.status === "planned") controls.append(action("لغو برنامهٔ عمل", () => { demo.cancelSurgery(s.id); renderAll(); message("demo-hospital-status", "برنامهٔ عمل لغو شد؛ وضعیت انجام عمل در پرونده تغییری نکرد."); }, "text-button"));
+    if (s.status === "planned") controls.append(action("لغو برنامهٔ عمل", () => askThen({ title: "برنامهٔ عمل لغو شود؟", body: "نوبت عمل از تقویم برداشته می‌شود؛ وضعیت انجام عمل در پرونده تغییری نمی‌کند.", ok: "لغو برنامهٔ عمل", undo: ["surgeries", "cases"], done: "برنامهٔ عمل لغو شد." }, () => { demo.cancelSurgery(s.id); renderAll(); message("demo-hospital-status", "برنامهٔ عمل لغو شد؛ وضعیت انجام عمل در پرونده تغییری نکرد."); }), "text-button"));
     if (s.status === "planned") {
       const button=action("مرحلهٔ دکتر و تکمیل اتاق عمل",()=>{renderDoctor();byId("demo-doctor-surgery").value=s.id;navigateToView("doctor");},"text-button");button.disabled=demo.timeline(journeyForCase(c.id).id).steps[demo.timeline(journeyForCase(c.id).id).current]?.key!=="doctor";controls.append(button);
     }
