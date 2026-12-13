@@ -2984,3 +2984,20 @@ html[data-world="rial"] .cc-changes .demo-timeline { max-block-size: 260px; over
 html[data-world="rial"] .v5-toast { max-inline-size: calc(100vw - 32px); }
 html[data-world="rial"] .v5-toast > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
 html[data-world="rial"] .v5-toast.has-undo { inline-size: max-content; }
+
+/* بند ۷ — اسکلت بارگذاری: تا نشست و دادهٔ پایه آماده نشده، به‌جای صفحهٔ خالی یا نیمه‌پر */
+.boot-skeleton { display: none; }
+html body.session-pending:not(.auth-locked) .boot-skeleton { display: grid; gap: 18px; padding-block: 8px; }
+html body.session-pending:not(.auth-locked) .main-content > .view { display: none; }
+.bs-head { display: grid; gap: 10px; }
+.bs-line, .bs-card, .bs-row { display: block; border-radius: 12px; background: linear-gradient(90deg, #e3e8ef 0%, #f1f4f8 50%, #e3e8ef 100%) 0 0 / 200% 100%; animation: bs-shimmer 1.4s ease-in-out infinite; }
+.bs-line { block-size: 14px; }
+.bs-line.w40 { inline-size: 40%; block-size: 26px; }
+.bs-line.w25 { inline-size: 25%; }
+.bs-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.bs-card { block-size: 112px; border-radius: 18px; }
+.bs-table { display: grid; gap: 8px; padding: 14px; border-radius: 18px; background: #fff; }
+.bs-row { block-size: 40px; }
+@keyframes bs-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (max-width: 700px) { .bs-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bs-card { block-size: 96px; } }
+@media (prefers-reduced-motion: reduce) { .bs-line, .bs-card, .bs-row { animation: none; } }
