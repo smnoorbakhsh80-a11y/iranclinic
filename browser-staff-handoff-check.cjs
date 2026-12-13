@@ -33,7 +33,7 @@ try{
  assert.equal(await run(`document.querySelector('.view.active').id`),'view-hospital');
  console.log('PASS room is accessible without manager; date-only save explains missing fields; complete reservation is confirmed inline.');
  await c.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await run(`document.querySelector('#room-save-status').scrollIntoView({block:'center'})`);await c.sleep(300);assert.ok(await run(`document.querySelector('#room-save-status').getBoundingClientRect().bottom<=document.querySelector('.sidebar').getBoundingClientRect().top`));await c.shot('/tmp/clinic-room-save-mobile.png');
+ await run(`document.querySelector('#room-save-status').scrollIntoView({block:'center'})`);await c.sleep(300);assert.ok(await run(`document.querySelector('#room-save-status').getBoundingClientRect().bottom<=document.querySelector('#p-bar').getBoundingClientRect().top`));await c.shot('/tmp/clinic-room-save-mobile.png');
  assert.ok(await run(`document.documentElement.scrollWidth<=innerWidth+1`));assert.deepEqual(c.logs.filter(l=>l.startsWith('EXC')),[]);
  console.log('PASS mobile room save feedback, no overflow and no JavaScript exceptions.');
 }finally{await c.send('Browser.close');c.close();}

@@ -2567,7 +2567,7 @@ html[data-world="rial"] .sidebar .nav-section-toggle { letter-spacing: -.2px; pa
   html[data-world="rial"] table.m-cards thead { display: none; }
   html[data-world="rial"] table.m-cards tbody tr { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 0 0 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
   html[data-world="rial"] table.m-cards tbody td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 0; border: 0; min-height: 0; white-space: normal; text-align: start; }
-  html[data-world="rial"] table.m-cards tbody td[data-label]::before { content: attr(data-label); flex: none; font-size: 12px; color: var(--muted); }
+  html[data-world="rial"] table.m-cards tbody td[data-label]::before { content: attr(data-label); font-size: 12px; color: var(--muted); }
   html[data-world="rial"] table.m-cards tbody td:first-child { font-size: 15px; font-weight: 600; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
   html[data-world="rial"] table.m-cards tbody td:first-child::before { display: none; }
   html[data-world="rial"] table.m-cards tbody td:empty { display: none; }
@@ -3020,3 +3020,55 @@ html[data-world="rial"] .list-table td.lq-who { white-space: nowrap; }
 html[data-world="rial"] .list-table td.lq-who > * { vertical-align: middle; }
 html[data-world="rial"] .list-table td.lq-who .lq-av { margin-inline-end: 10px; }
 html[data-world="rial"] .list-table td.lq-who .lq-av { display: inline-grid; }
+
+/* ── پوستهٔ نمونهٔ دمو (prototype): منوی ۹ گزینه‌ای، زبانه‌های بخش، نوار پایین موبایل ── */
+html:root body.proto-shell .sidebar > :not(.brand):not(#p-nav):not(#p-foot) { display: none; }
+html:root body.proto-shell #page-crumbs { display: none; }
+html[data-world="rial"] body.proto-shell .sidebar { display: flex; flex-direction: column; gap: 8px; padding: 22px 16px; }
+html[data-world="rial"] body.proto-shell .sidebar .brand { padding: 4px 8px 18px; }
+.p-nav, .p-foot { display: grid; gap: 2px; }
+.p-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.p-hub { display: flex; align-items: center; gap: 12px; min-block-size: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: 600 14px "Vazirmatn", sans-serif; text-decoration: none; cursor: pointer; transition: background .2s, color .2s; }
+.p-hub svg { inline-size: 20px; block-size: 20px; flex: none; }
+.p-hub:hover { background: var(--surface-2); color: var(--ink); }
+.p-hub.on { background: var(--green-soft); color: var(--green); }
+.p-hub em { margin-inline-start: auto; padding: 1px 9px; border-radius: 99px; background: var(--green); color: #fff; font-style: normal; font-size: 12px; }
+.p-me { display: flex; align-items: center; gap: 10px; padding: 10px 8px 0; color: var(--ink); text-decoration: none; }
+.p-me b { display: block; font-size: 13px; } .p-me small { display: block; color: var(--muted); font-size: 12px; }
+.p-me .av { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 12px; font-weight: 700; flex: none; }
+.p-me.on b { color: var(--green); }
+/* زبانه‌های قرصی بخش (.seg نمونه) */
+.hub-tabs { display: flex; gap: 4px; inline-size: fit-content; max-inline-size: 100%; margin: 0 0 20px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); overflow-x: auto; scrollbar-width: none; }
+.hub-tabs::-webkit-scrollbar { display: none; }
+.hub-tabs button { flex: none; display: inline-flex; align-items: center; min-block-size: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 600 13px "Vazirmatn", sans-serif; white-space: nowrap; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+.hub-tabs button:hover { color: var(--ink); }
+.hub-tabs button.on { background: var(--surface); color: var(--green); box-shadow: 0 1px 3px rgba(22, 36, 58, .10); }
+/* موبایل: نوار پایین چهارگانه و برگهٔ بخش‌ها */
+.p-bar, .p-sheet { display: none; }
+@media (max-width: 700px) {
+  html:root body.proto-shell .sidebar { display: none; }
+  body.proto-shell .p-bar { position: fixed; inset: auto 0 0 0; z-index: 60; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px -12px rgba(22, 36, 58, .18); }
+  .p-bar .p-hub { flex-direction: column; justify-content: center; gap: 2px; min-block-size: 54px; padding: 4px; font-size: 12px; text-align: center; }
+  .p-bar .p-hub em { position: absolute; margin: 0; transform: translate(-14px, -14px); }
+  .p-bar .p-hub { position: relative; }
+  body.proto-shell.p-sheet-open .p-sheet { position: fixed; inset: 0; z-index: 59; display: flex; align-items: flex-end; background: rgba(22, 36, 58, .25); }
+  .p-sheet-box { inline-size: 100%; max-block-size: 78vh; overflow: auto; padding: 18px 16px 90px; border-radius: 22px 22px 0 0; background: var(--surface); }
+  .p-sheet-box h2 { margin: 0 4px 10px; font-size: 15px; }
+  .p-sheet-box .p-nav { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .p-sheet-box .p-hub { border: 1px solid var(--line); }
+  html[data-world="rial"] body.proto-shell .main-content { padding-bottom: 96px; }
+  .hub-tabs { inline-size: auto; }
+}
+@media (max-width: 700px) {
+  html[data-world="rial"] .main-content .list-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+  html[data-world="rial"] .main-content .list-filters > * { flex: 1 1 100%; min-inline-size: 0; }
+  html[data-world="rial"] .main-content .list-filters .range-control { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html[data-world="rial"] .main-content .list-filters .range-control > label:first-child { grid-column: 1 / -1; }
+  html[data-world="rial"] .main-content .list-filters :is(select, input) { inline-size: 100%; min-inline-size: 0; }
+}
+@media (max-width: 700px) {
+  html[data-world="rial"] table.m-cards tbody td { flex-wrap: wrap; min-inline-size: 0; overflow-wrap: anywhere; }
+  html[data-world="rial"] table.m-cards tbody td > * { max-inline-size: 100%; }
+  html[data-world="rial"] .list-table:has(table.m-cards) { max-inline-size: 100%; }
+}
+@media (max-width: 700px) { html[data-world="rial"] table.m-cards tbody td[data-label]::before { flex: 0 1 auto; max-inline-size: 45%; } }

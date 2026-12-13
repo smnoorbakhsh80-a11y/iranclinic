@@ -83,7 +83,7 @@ try {
   // ۴. موبایل: منوی پایین چهارتایی، بدون سرریز
   await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await run(`navigateToView('mydesk')`); await wait(60);
   assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth+1`), true);
-  assert.ok(await run(`(()=>{const items=[...document.querySelectorAll('.sidebar .nav-list > .nav-item')].filter(b=>b.getBoundingClientRect().height>0);const r=items.map(b=>b.getBoundingClientRect());return items.length===4&&r.every(x=>x.top>=r[0].top-1&&x.bottom<=innerHeight+1)})()`), 'four bottom items on one row');
+  assert.ok(await run(`(()=>{const items=[...document.querySelectorAll('#p-bar > .p-hub')].filter(b=>b.getBoundingClientRect().height>0);const r=items.map(b=>b.getBoundingClientRect());return items.length===4&&r.every(x=>x.top>=r[0].top-1&&x.bottom<=innerHeight+1)})()`), 'four bottom items on one row');
   for (const v of ['schedule', 'groupsessions', 'myagenda', 'fin-review']) { await run(`navigateToView('${v}')`); await wait(40); assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth+1`), true, `${v} fits 390px`); }
   console.log('PASS mobile: bottom bar of four, new pages fit 390px.');
 } catch (e) { console.error(e); process.exitCode = 1; } finally { await c.send('Browser.close').catch(() => {}); c.close(); }
