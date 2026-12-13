@@ -84,7 +84,9 @@ class Store:
             return {"version": v, "applied": applied, "conflicts": conflicts}
 
     def pull(self, since, allowed, limit=5000):
-        rows = self.db.execute("SELECT coll, id, data, deleted, version, user FROM records WHERE version > ? ORDER BY version LIMIT ?", (int(since), int(limit))).fetchall()
+        # اتصال مشترک است؛ بدون قفل، خواندن می‌تواند ثبت نیمه‌تمام همکار را ببیند.
+        with self.lock:
+            rows = self.db.execute("SELECT coll, id, data, deleted, version, user FROM records WHERE version > ? ORDER BY version LIMIT ?", (int(since), int(limit))).fetchall()
         out, top = [], int(since)
         for coll, rid, data, deleted, version, user in rows:
             top = version
@@ -92,6 +94,10 @@ class Store:
                 continue
             out.append({"c": coll, "id": rid, "v": version, "u": user, **({"del": True} if deleted else {"d": json.loads(data)})})
         return {"version": top, "changes": out, "more": len(rows) == limit}
+
+    def exists(self, coll, rid):
+        with self.lock:
+            return self.db.execute("SELECT 1 FROM records WHERE coll=? AND id=? AND deleted=0", (coll, rid)).fetchone() is not None
 
     def mark_sent(self, key):
         """پیامک یا پیام بیرونی با همان شناسه فقط یک بار فرستاده می‌شود، حتی اگر دو مرورگر هم‌زمان بخواهند."""

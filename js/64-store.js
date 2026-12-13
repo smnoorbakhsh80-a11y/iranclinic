@@ -35,13 +35,21 @@ function storeSnapshot() {
   for (const [c, coll] of storeRoots()) for (const [id, rec] of storeRecords(coll)) { let j; try { j = JSON.stringify(rec); } catch { continue; } if (j !== undefined) now.set(storeKey(c, id), j); }
   return now;
 }
+// فقط هنگام دریافت دسته‌ای: شمارهٔ ردیف هر شناسه یک بار ساخته می‌شود تا با دادهٔ زیاد صفحه قفل نکند.
+let storeIndex = null;
+function storeFind(coll, id) {
+  if (!storeIndex) return coll.findIndex(x => x && String(x.id) === id);
+  let map = storeIndex.get(coll);
+  if (!map) { map = new Map(); coll.forEach((x, i) => { if (x && !map.has(String(x.id))) map.set(String(x.id), i); }); storeIndex.set(coll, map); }
+  return map.get(id) ?? -1;
+}
 function storeApply(ch) {
   const coll = storeRoots().find(([n]) => n === ch.c)?.[1]; if (!coll) return false;
   if (Array.isArray(coll)) {
-    if (ch.id === "__all__") { if (!ch.del && Array.isArray(ch.d)) coll.splice(0, coll.length, ...ch.d); return true; }
-    const i = coll.findIndex(x => x && String(x.id) === ch.id);
-    if (ch.del) { if (i >= 0) coll.splice(i, 1); return true; }
-    if (i >= 0 && coll[i] && typeof coll[i] === "object" && ch.d && typeof ch.d === "object") { for (const k of Object.keys(coll[i])) delete coll[i][k]; Object.assign(coll[i], ch.d); } else if (i >= 0) coll[i] = ch.d; else coll.push(ch.d);
+    if (ch.id === "__all__") { if (!ch.del && Array.isArray(ch.d)) coll.splice(0, coll.length, ...ch.d); storeIndex?.delete(coll); return true; }
+    const i = storeFind(coll, ch.id);
+    if (ch.del) { if (i >= 0) { coll.splice(i, 1); storeIndex?.delete(coll); } return true; }
+    if (i >= 0 && coll[i] && typeof coll[i] === "object" && ch.d && typeof ch.d === "object") { for (const k of Object.keys(coll[i])) delete coll[i][k]; Object.assign(coll[i], ch.d); } else if (i >= 0) coll[i] = ch.d; else { coll.push(ch.d); storeIndex?.get(coll)?.set(ch.id, coll.length - 1); }
     return true;
   }
   if (ch.del) delete coll[ch.id];
@@ -54,7 +62,9 @@ async function storePull() {
   for (let guard = 0; guard < 200; guard++) {
     const r = await fetch(`/api/store/pull?since=${storeState.version}`, { credentials: "same-origin", cache: "no-store" }); if (r.status === 401) { storeState.expired = true; throw Error("نشست شما تمام شده؛ دوباره وارد شوید."); } if (!r.ok) throw Error("خواندن ثبت‌های ذخیره‌شده ناموفق بود.");
     const body = await r.json();
+    storeIndex = new Map();
     for (const ch of body.changes) { storeState.versions.set(storeKey(ch.c, ch.id), ch.v); if (storeApply(ch)) { applied++; storeState.hashes.set(storeKey(ch.c, ch.id), ch.del ? undefined : JSON.stringify(ch.d)); if (ch.del) storeState.hashes.delete(storeKey(ch.c, ch.id)); } }
+    storeIndex = null;
     storeState.version = Math.max(storeState.version, body.version); if (!body.more) break;
   }
   // ثبت‌های قدیمیِ ذخیره‌شده ممکن است مرحلهٔ تکراری (مثل دو «تماس ۷۲ ساعته») برگردانند؛ بعد از هر دریافت ادغام می‌شوند.
@@ -84,6 +94,8 @@ async function storePush() {
     if (!r.ok) { storeKeepPending(changes); throw Error((await r.json().catch(() => ({}))).error || "ذخیره نشد."); }
     const res = await r.json().catch(() => ({}));
     for (const a of res.applied || []) { const k = storeKey(a.c, a.id); storeState.versions.set(k, a.v); if (now.has(k)) next.set(k, now.get(k)); else next.delete(k); }
+    // نقش این کاربر اجازهٔ این تغییر را ندارد: دوباره فرستاده نمی‌شود و به کاربر گفته می‌شود.
+    for (const d of res.denied || []) { const k = storeKey(d.c, d.id); if (now.has(k)) next.set(k, now.get(k)); else next.delete(k); storeState.denied = (storeState.denied || 0) + 1; }
     // تعارض: همکار همین رکورد را هم‌زمان عوض کرده؛ ادغام فیلدبه‌فیلد و ارسال دوباره در نوبت بعد.
     for (const cf of res.conflicts || []) { const k = storeKey(cf.c, cf.id); storeState.versions.set(k, cf.v); merged++;
       if (cf.del) { next.delete(k); continue; }
@@ -114,6 +126,7 @@ function storeIndicator() {
   let b = byId("store-status"); if (!b) { b = el("div", "", "store-status"); b.id = "store-status"; b.setAttribute("role", "status"); document.body.append(b); }
   b.classList.toggle("warning", !!storeState.error);
   b.replaceChildren(el("span", storeState.error ? `ذخیره نشد: ${storeState.error}` : storeState.lastSaved ? `ذخیره شد · ${new Date(storeState.lastSaved).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}` : "ثبت‌ها روی سرور ذخیره می‌شود"));
+  if (storeState.denied) b.append(el("span", `${storeState.denied.toLocaleString("fa-IR")} تغییر به‌دلیل سطح دسترسی ثبت نشد`));
   if (storeState.expired) b.append(action("ورود دوباره", () => location.reload(), "text-button"));
   else if (storeState.error && !storeState.ready) b.append(action("بارگذاری دوباره", () => location.reload(), "text-button"));
   if (storeState.pendingRemote) b.append(action("ثبت تازهٔ همکاران رسید؛ نمایش", () => { storeState.pendingRemote = false; storeRerender(true); }, "text-button"));

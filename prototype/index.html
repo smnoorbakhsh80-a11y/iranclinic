@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f6fb">
+  <title>پرتال کلینیک · نمونهٔ طراحی تازه</title>
+  <link rel="stylesheet" href="proto.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side" aria-label="منوی اصلی">
+      <a class="brand" href="#today"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 18V6h3l4 5 4-5h3v12"/><path d="M8 18v-5m8 5v-5"/></svg></span><span><b>کلینیک ایرانمنش</b><small>پرتال کارکنان</small></span></a>
+      <nav class="nav"><span class="nav-ind" aria-hidden="true"></span>
+        <a href="#today" data-nav="today"><i data-ico="home"></i><span>امروز من</span></a>
+        <a href="#leads" data-nav="leads"><i data-ico="phone"></i><span>لیدها</span><em>۴۸</em></a>
+        <a href="#calendar" data-nav="calendar"><i data-ico="calendar"></i><span>نوبت‌ها</span></a>
+        <a href="#patient" data-nav="patient"><i data-ico="user"></i><span>بیماران</span></a>
+        <a href="#reception" data-nav="reception"><i data-ico="clipboard"></i><span>پذیرش و صندوق</span></a>
+        <a href="#reports" data-nav="reports"><i data-ico="chart"></i><span>گزارش‌ها</span></a>
+      </nav>
+      <div class="side-foot">
+        <a href="#settings" data-nav="settings"><i data-ico="settings"></i><span>تنظیمات</span></a>
+        <div class="me"><span class="av av-3">م‌ن</span><span><b>مهدی نوربخش</b><small>مدیر کلینیک</small></span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <label class="search"><i data-ico="search"></i><input type="search" readonly placeholder="جست‌وجوی بیمار، شماره یا صفحه…"><kbd>⌘K</kbd></label>
+        <div class="top-actions">
+          <button class="icon-btn" type="button" aria-label="اعلان‌ها"><i data-ico="bell"></i><i></i></button>
+          <button class="btn primary" type="button" data-new-lead><i data-ico="plus"></i>لید تازه</button>
+        </div>
+      </header>
+
+      <!-- ۱) امروز من -->
+      <section class="screen" id="s-today" data-screen="today">
+        <div class="hello">
+          <div><h1>صبح بخیر، مهدی</h1><p id="today-date"></p></div>
+          <div class="progress" aria-label="پیشرفت امروز"><span class="ring-ico" data-ico="target"></span><div><span>پیشرفت امروز</span><b><span id="done-n">۰</span> از <span id="all-n">۰</span> کار</b></div><div class="bar"><i id="done-bar"></i></div></div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="grid-today">
+          <div class="card tasks">
+            <div class="card-head"><h2>کارهای امروز</h2>
+              <div class="seg" role="tablist" id="task-tabs"></div>
+            </div>
+            <ul class="task-list" id="task-list"></ul>
+          </div>
+          <div class="col">
+            <div class="card">
+              <div class="card-head"><h2>برنامهٔ امروز کلینیک</h2><a class="link" href="#calendar">تقویم</a></div>
+              <ol class="timeline-day" id="day-list"></ol>
+            </div>
+            <div class="card soft">
+              <div class="card-head"><h2>ارجاع‌های تازه به شما</h2></div>
+              <ul class="mini-list" id="ref-list"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ۲) لیدها -->
+      <section class="screen" id="s-leads" data-screen="leads" hidden>
+        <div class="page-head">
+          <div><h1>لیدها</h1><p>همهٔ لیدها در یک صفحه؛ صف و منبع را از بالا انتخاب کنید.</p></div>
+        </div>
+        <div class="queues" id="queues" role="tablist"></div>
+        <div class="card table-card">
+          <div class="filters">
+            <button class="chip" type="button"><i data-ico="sparkle"></i>منبع: همه</button>
+            <button class="chip" type="button"><i data-ico="user"></i>مسئول: همه</button>
+            <button class="chip" type="button"><i data-ico="flame"></i>گرمی: همه</button>
+            <button class="chip" type="button"><i data-ico="calendar"></i>بازه: این هفته</button>
+            <span class="count"><b id="lead-count"></b> لید</span>
+          </div>
+          <table class="tbl">
+            <thead><tr><th>مراجع</th><th>خدمت</th><th>منبع</th><th>گرمی</th><th>وضعیت</th><th>قدم بعد</th><th>مسئول</th></tr></thead>
+            <tbody id="lead-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ۳) پروندهٔ بیمار -->
+      <section class="screen" id="s-patient" data-screen="patient" hidden>
+        <a class="back link" href="#leads">بازگشت به لیدها</a>
+        <div class="card p-head">
+          <div class="p-who"><span class="av av-2 lg">س‌ر</span><div><h1>سارا رحیمی</h1><p>جراحی اسلیو · اینستاگرام · مسئول: سلمانی</p><div class="tags"><span class="pill blue">نوبت گرفته</span><span class="pill warm">داغ</span><span class="pill">BMI ۳۸٫۴</span></div></div></div>
+          <div class="p-actions"><a class="btn primary" href="tel:"><i data-ico="phone"></i>تماس</a><button class="btn" type="button"><i data-ico="calendar"></i>نوبت تازه</button><button class="btn" type="button"><i data-ico="clipboard"></i>پذیرش</button></div>
+          <ol class="journey" id="journey"></ol>
+        </div>
+        <div class="grid-patient">
+          <div class="card">
+            <div class="card-head"><div class="tabs" id="p-tabs"></div></div>
+            <div id="p-body"></div>
+          </div>
+          <div class="col">
+            <div class="card next">
+              <span class="next-art" aria-hidden="true"></span>
+              <h2>قدم بعدی</h2>
+              <p class="big">ویزیت جراح · سه‌شنبه ۲۵ آذر، ساعت ۱۷:۳۰</p>
+              <p class="muted">یادآور پیامکی یک روز قبل خودکار می‌رود.</p>
+              <div class="row-btns"><button class="btn primary" type="button">ثبت حضور</button><button class="btn ghost" type="button">جابه‌جایی نوبت</button></div>
+            </div>
+            <div class="card">
+              <h2>اطلاعات اصلی</h2>
+              <dl class="facts" id="facts"></dl>
+            </div>
+            <div class="card">
+              <h2>حساب بیمار</h2>
+              <dl class="facts money">
+                <div><dt>ودیعه دریافتی</dt><dd>۵۰٬۰۰۰٬۰۰۰ ریال</dd></div>
+                <div><dt>پیش‌فاکتور عمل</dt><dd>۹۸۰٬۰۰۰٬۰۰۰ ریال</dd></div>
+                <div><dt>مانده</dt><dd class="strong">۹۳۰٬۰۰۰٬۰۰۰ ریال</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen placeholder" data-screen="other" hidden><div class="card"><h1>این صفحه در نمونه نیست</h1><p>در این نمونه سه صفحه ساخته شده: «امروز من»، «لیدها» و «پروندهٔ بیمار».</p></div></section>
+    </main>
+  </div>
+
+  <!-- پنجرهٔ کناری: پیش‌نمایش سریع لید و ثبت نتیجهٔ تماس بدون ترک فهرست -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" aria-label="پیش‌نمایش لید" hidden>
+    <header><div class="p-who"><span class="av" id="d-av"></span><div><h2 id="d-name"></h2><p id="d-sub"></p></div></div><button class="icon-btn" type="button" id="d-close" aria-label="بستن"><i data-ico="x"></i></button></header>
+    <div class="d-body">
+      <a class="btn primary wide" id="d-call" href="tel:"><i data-ico="phone"></i>تماس با بیمار</a>
+      <fieldset class="result"><legend>نتیجهٔ تماس</legend><div class="opts" id="d-results"></div></fieldset>
+      <label class="field">قدم بعد<select><option>پیگیری ۴۸ ساعته</option><option>نوبت مطب</option><option>مشاورهٔ مالی</option><option>بستن لید</option></select></label>
+      <label class="field">یادداشت<textarea rows="3" maxlength="300" placeholder="خلاصهٔ گفت‌وگو…"></textarea></label>
+      <div class="row-btns"><button class="btn primary" type="button" id="d-save">ثبت</button><a class="btn ghost" href="#patient" id="d-open">پروندهٔ کامل</a></div>
+    </div>
+  </aside>
+  <div class="palette-wrap" id="palette" hidden>
+    <div class="palette" role="dialog" aria-label="جست‌وجو">
+      <label class="p-search"><i data-ico="search"></i><input id="p-input" placeholder="نام بیمار، صفحه یا کار…" autocomplete="off"><kbd>Esc</kbd></label>
+      <ul class="p-list" id="p-list" role="listbox"></ul>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="proto.js"></script>
+</body>
+</html>

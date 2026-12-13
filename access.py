@@ -1,0 +1,72 @@
+"""چه کسی چه داده‌ای را می‌گیرد و چه چیزی را می‌تواند تغییر دهد. ورودی: مجوزهای نقش (auth.perms_of)."""
+
+FINANCE = {"fin", "finance-p", "fin-reception", "room-fin"}
+CARE = {"support", "doctor", "reception", "surgery", "booking"}
+ACCOUNTING = ("accounting-receipts", "accounting-costs-payments", "factors", "sanads")
+CLINICAL_STAGES = {"support", "doctor", "consult"}
+CLINICAL_SETS = ("reception-list", "doctor-appointments", "surgery-appointments")
+
+
+def _staff(perms):
+    """نقشی که غیر از صفحه‌های عمومی هیچ کار بیمار یا مالی ندارد (خدمات)."""
+    return "*" not in perms and not set(perms) & (FINANCE | CARE | {"sales", "beauty", "club", "marketing", "reports"})
+
+
+def profile(perms):
+    p = set(perms)
+    if "*" in p:
+        return "all"
+    if _staff(p):
+        return "none"
+    parts = []
+    if p & {"fin", "finance-p", "room-fin"}:
+        parts.append("fin")
+    if p & CARE:
+        parts.append("care")
+    return "+".join(parts) or "basic"
+
+
+def filter_snapshot(data, perms):
+    """نسخهٔ مجاز فایل آبان برای این نقش. ساختار حفظ می‌شود (فهرست خالی) تا صفحه‌ها نشکنند."""
+    kind = profile(perms)
+    if kind == "all":
+        return data
+    money, care = "fin" in kind, "care" in kind
+    out = dict(data)
+    records = data.get("records", [])
+    if not money:
+        records = [r for r in records if r.get("stage") != "surgeryfinance"]
+    if not care:
+        records = [r for r in records if r.get("stage") not in CLINICAL_STAGES]
+    if kind == "none":
+        records = []
+        out.update({k: [] for k in ("surgerySchedule", "surgeryDays", "beautySales") if k in out})
+    out["records"] = records
+    external = data.get("externalImport")
+    if external:
+        hidden = set()
+        if not money:
+            hidden.update(ACCOUNTING)
+        if not care:
+            hidden.update(CLINICAL_SETS)
+        crm = {k: ([] if kind == "none" or k in hidden else v) for k, v in external.get("crm", {}).items()}
+        out["externalImport"] = dict(external, crm=crm)
+        if not care:
+            out["externalImport"]["tasks"] = []
+    return out
+
+
+def write_denied(perms, change, exists):
+    """True = این نقش اجازهٔ این تغییر را ندارد. exists: رکورد از قبل روی سرور هست."""
+    p = set(perms)
+    if "*" in p:
+        return False
+    coll = str(change.get("c", ""))
+    if _staff(p):
+        return not (coll == "tasks" or coll.startswith("internal."))
+    if coll.startswith("fin.") and not p & FINANCE:
+        # ثبت تازه مجاز است (سند خودکار از کار بخش‌ها)؛ حذف هیچ رکورد مالی و دست‌کاری سند و حساب موجود مجاز نیست.
+        if "surgery" in p and coll != "fin.banks" and not change.get("del"):
+            return False  # ثبت مالی عمل (اتاق قوتی)
+        return bool(change.get("del")) or (coll in ("fin.vouchers", "fin.banks") and exists)
+    return False

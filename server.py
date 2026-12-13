@@ -5,6 +5,7 @@ import argparse
 import base64
 import datetime
 import getpass
+import gzip
 import hashlib
 import hmac
 import json
@@ -34,6 +35,7 @@ import crm_reports
 import finance_uploads
 import store as portal_store
 import integrations
+import access  # noqa: E402
 import auth
 import patient_portal
 
@@ -1432,8 +1434,15 @@ class PortalHandler(BaseHTTPRequestHandler):
 
     def _send(self, status, body, content_type, extra_headers=None):
         payload = body if isinstance(body, bytes) else body.encode("utf-8")
+        compress = (status == 200 and len(payload) > 4096 and content_type.startswith("application/json")
+                    and "gzip" in (self.headers.get("Accept-Encoding") or ""))
+        if compress:
+            payload = gzip.compress(payload, 5)
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        if compress:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(payload)))
         for name, value in SECURITY_HEADERS.items():
             if name == "Cache-Control" and extra_headers and "Cache-Control" in extra_headers:
@@ -1648,15 +1657,17 @@ class PortalHandler(BaseHTTPRequestHandler):
             if not snapshot.exists():
                 self._send(503, json.dumps({"error": "فایل اطلاعات آبان ساخته نشده است (scripts/aban_review.py)."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
-            body = snapshot.read_bytes()
-            # واریزی‌های عمل (شیت «ثبت واریزی»: حساب و مبلغ) فقط برای مدیر، واحد مالی و اتاق قوتی؛ بقیه بدون این ردیف‌ها.
-            if not (self._is_manager() or any(self._can(p) for p in ("fin", "finance-p", "room-fin"))):
-                key = snapshot.stat().st_mtime_ns
-                if _ABAN_PUBLIC_CACHE.get("key") != key:
-                    data = json.loads(body)
-                    data["records"] = [r for r in data.get("records", []) if r.get("stage") != "surgeryfinance"]
-                    _ABAN_PUBLIC_CACHE.update(key=key, body=json.dumps(data, ensure_ascii=False).encode("utf-8"))
-                body = _ABAN_PUBLIC_CACHE["body"]
+            # هر نقش فقط دادهٔ مجاز خودش را می‌گیرد (access.py).
+            perms = ["*"] if self._is_manager() else auth.perms_of(auth.user_role(u))
+            kind = access.profile(perms)
+            if kind == "all":
+                body = snapshot.read_bytes()
+            else:
+                key = (snapshot.stat().st_mtime_ns, kind)
+                body = _ABAN_PUBLIC_CACHE.get(key)
+                if body is None:
+                    body = json.dumps(access.filter_snapshot(json.loads(snapshot.read_bytes()), perms), ensure_ascii=False).encode("utf-8")
+                    _ABAN_PUBLIC_CACHE[key] = body
             self._send(200, body, "application/json; charset=utf-8")
             return
         if path == "/api/payroll/mine":
@@ -1954,6 +1965,10 @@ class PortalHandler(BaseHTTPRequestHandler):
                 and (c.get("c") not in ("fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns", "fin.fixedAssets", "fin.services", "fin.products")
                      or self._is_manager() or self._can("fin"))
             ]
+            perms = ["*"] if self._is_manager() else auth.perms_of(auth.user_role(u))
+            ok = [c for c in ok if not access.write_denied(perms, c, self.store.exists(str(c.get("c", "")), str(c.get("id", ""))))]
+            accepted = {(c.get("c"), c.get("id")) for c in ok}
+            denied = [{"c": c.get("c"), "id": c.get("id")} for c in changes if isinstance(c, dict) and (c.get("c"), c.get("id")) not in accepted]
             correction = payload.get("receptionCorrection") is True
             if correction and (not (self._is_manager() or any(self._can(p) for p in ("fin", "fin-reception", "finance-p")))
                     or len(ok) != len(changes) or not 3 <= len(ok) <= 5
@@ -1973,7 +1988,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             # رکوردهای مالیِ تعارضی فقط به نقش‌های مالی برگردانده می‌شود.
             res["conflicts"] = [c for c in res["conflicts"] if self._store_allowed(c["c"])] if callable(getattr(self, "_store_allowed", None)) else res["conflicts"]
-            self._send(200, json.dumps({**res, "saved": len(res["applied"]), "skipped": len(changes) - len(ok)}, ensure_ascii=False), "application/json; charset=utf-8")
+            self._send(200, json.dumps({**res, "saved": len(res["applied"]), "skipped": len(changes) - len(ok), "denied": denied}, ensure_ascii=False), "application/json; charset=utf-8")
             return
 
         if path == "/api/finance/upload":

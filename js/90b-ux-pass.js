@@ -217,3 +217,173 @@ function maybeSendBrief() {
     .then(r => r.json().then(j => { if (r.ok) localStorage.setItem("brief-sent", today); else if (r.status === 503 || r.status === 403) localStorage.setItem("brief-sent", today); return j; })).catch(() => {});
 }
 setTimeout(maybeSendBrief, 60e3); setInterval(maybeSendBrief, 15 * 60e3);
+
+// ---------- UI v5: حرکت و تعامل سراسری (نمونهٔ تأییدشدهٔ مدیر) ----------
+const v5Calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// نشانگر لغزان منو: یک قرص زیر گزینهٔ فعال که با تغییر صفحه سُر می‌خورد
+function v5NavIndicator() {
+  const side = document.querySelector(".sidebar"); if (!side) return;
+  const list = [...side.querySelectorAll(".nav-list")].find(n => !n.hidden); if (!list) return;
+  let ind = list.querySelector(":scope > .nav-ind");
+  if (!ind) { side.querySelectorAll(".nav-ind").forEach(x => x.remove()); ind = el("span", "", "nav-ind"); ind.setAttribute("aria-hidden", "true"); list.prepend(ind); }
+  const desk = matchMedia("(min-width: 701px)").matches;
+  const act = [...list.querySelectorAll(".nav-item.active")].find(b => b.offsetParent && b.getClientRects().length);
+  if (side.classList.contains("has-ind") !== desk) side.classList.toggle("has-ind", desk);
+  if (!desk || !act) { if (ind.classList.contains("on")) ind.classList.remove("on"); return; }
+  const lr = list.getBoundingClientRect(), ar = act.getBoundingClientRect();
+  const first = !ind.classList.contains("on");
+  if (first) ind.style.transition = "none";
+  ind.style.transform = `translateY(${ar.top - lr.top + list.scrollTop}px)`; ind.style.height = `${ar.height}px`;
+  if (!ind.classList.contains("on")) ind.classList.add("on");
+  if (first) requestAnimationFrame(() => { ind.style.transition = ""; });
+}
+let v5NavRaf = 0; const v5NavSoon = () => { cancelAnimationFrame(v5NavRaf); v5NavRaf = requestAnimationFrame(v5NavIndicator); };
+document.addEventListener("clinic:view", () => setTimeout(v5NavSoon, 0));
+addEventListener("resize", v5NavSoon);
+document.addEventListener("DOMContentLoaded", () => {
+  const side = document.querySelector(".sidebar"); if (!side) return;
+  new MutationObserver(ms => { if (ms.some(m => m.target !== side && !m.target.classList?.contains("nav-ind"))) v5NavSoon(); }).observe(side, { subtree: true, attributes: true, attributeFilter: ["hidden", "aria-expanded", "class"] });
+  side.addEventListener("transitionend", e => { if (!e.target.classList?.contains("nav-ind")) v5NavSoon(); });
+  v5NavSoon();
+});
+
+// شمارش عدد: متن واقعی همان عدد نهایی می‌ماند؛ فقط نمایش از صفر بالا می‌رود
+const v5FaToNum = s => Number(String(s).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٬,]/g, ""));
+function v5CountUp(root) {
+  if (v5Calm()) return;
+  for (const n of root.querySelectorAll(".demo-metric strong, .ov-big, .booking-box strong, .v5-count")) {
+    const txt = n.textContent.trim(); if (!/^[۰-۹٬,]+$/.test(txt)) continue;
+    const to = v5FaToNum(txt); if (!Number.isFinite(to) || to < 2) continue;
+    const t0 = performance.now(), dur = Math.min(900, 380 + to * 12);
+    n.classList.add("v5-counting"); n.dataset.v5n = "۰";
+    const step = now => {
+      if (n.textContent.trim() !== txt) { n.classList.remove("v5-counting"); return; } // صفحه دوباره ساخته شد
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      n.dataset.v5n = Math.round(to * e).toLocaleString("fa-IR");
+      if (p < 1) requestAnimationFrame(step); else n.classList.remove("v5-counting");
+    };
+    requestAnimationFrame(step);
+  }
+}
+// ورود صفحه: بخش‌ها پله‌پله ظاهر می‌شوند
+document.addEventListener("clinic:view", e => {
+  const view = document.getElementById(`view-${e.detail}`); if (!view || v5Calm()) return;
+  [...view.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 8)));
+  view.classList.remove("v5-enter"); void view.offsetWidth; view.classList.add("v5-enter");
+  clearTimeout(view._v5t); view._v5t = setTimeout(() => view.classList.remove("v5-enter"), 1100);
+  requestAnimationFrame(() => requestAnimationFrame(() => v5CountUp(view)));
+});
+
+// اعلان کوتاه پایین صفحه، برای تأیید کارهای انجام‌شده
+LUCIDE["circle-check"] = LUCIDE["circle-check"] || '<circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />';
+function v5Toast(text, iconName = "circle-check") {
+  let t = document.querySelector(".v5-toast");
+  if (!t) { t = el("div", "", "v5-toast"); t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.append(t); }
+  t.replaceChildren(); try { t.append(icon(iconName)); } catch {} t.append(el("span", text));
+  requestAnimationFrame(() => t.classList.add("show"));
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+// ---------- UI v5 گام ۲: «کارهای امروز من» با خوشامد، آیکون هر صف و صف‌های خالی ----------
+const V5_ICON_BY_VIEW = { chat: "message-square-text", letters: "mail", planner: "list-checks", reportsmgmt: "chart-column", referrals: "arrow-left-right", voip: "phone-call", club: "users", contentplan: "megaphone", "inv-products": "briefcase", workdesk: "list-checks" };
+function v5ViewIcon(view) {
+  if (V5_ICON_BY_VIEW[view]) return V5_ICON_BY_VIEW[view];
+  if (/^fin-|finance|billing/.test(view)) return "wallet";
+  const g = document.querySelector(`.nav-group-items .nav-item[data-view="${view}"]`)?.closest(".nav-group-items")?.id;
+  return GROUP_ICON[g] || VIEW_ICON[view] || "inbox";
+}
+function v5Greeting() {
+  const h = +new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tehran", hour: "numeric", hourCycle: "h23" }).format(new Date());
+  return h < 5 ? "شب بخیر" : h < 12 ? "صبح بخیر" : h < 17 ? "روز بخیر" : h < 20 ? "عصر بخیر" : "شب بخیر";
+}
+renderDesk = (orig => function () {
+  orig.apply(this, arguments);
+  const root = byId("mydesk-root"); if (!root) return;
+  const Q = deskQueues(), todo = Q.filter(x => x.n), idle = Q.filter(x => !x.n), total = todo.reduce((a, x) => a + x.n, 0);
+  // خوشامد بالای صفحه به‌جای خط خلاصه
+  const old = root.querySelector(":scope > .data-message");
+  const hello = el("section", undefined, "panel desk-hello");
+  const txt = el("div", undefined, "desk-hello-text");
+  txt.append(el("h3", `${v5Greeting()}، ${myName()}`), el("p", total ? `${units[myUnit()]} · امروز ${faDigits(total)} کار در ${faDigits(todo.length)} صف منتظر شماست.` : `${units[myUnit()]} · صف شما خالی است. روز خوبی داشته باشید.`, "muted"));
+  const big = el("div", undefined, "desk-hello-num"); big.append(el("strong", faDigits(total), "v5-count"), el("small", "کار باز"));
+  hello.append(txt, big);
+  if (old) old.replaceWith(hello); else root.prepend(hello);
+  // هر صف: آیکون رنگی بخش، عنوان، توضیح، شمار
+  for (const card of root.querySelectorAll(".desk-card")) {
+    const title = card.querySelector(":scope > span")?.textContent, x = todo.find(q => q.title === title); if (!x) continue;
+    const tile = el("span", undefined, "desk-ico"); tile.dataset.dept = deptOfView(x.view); tile.append(icon(v5ViewIcon(x.view)));
+    const num = card.querySelector(":scope > strong"); num.className = "desk-n"; card.prepend(tile);
+    card.querySelector(".text-button")?.before(num);
+  }
+  // صف‌های خالی: کپسول سبز «انجام‌شده» به‌جای یک جملهٔ طولانی
+  const idleP = [...root.querySelectorAll(":scope > p.muted")].find(p => p.textContent.startsWith("بدون کار:"));
+  if (idleP && idle.length) {
+    const box = el("section", undefined, "desk-idle"); box.append(el("h4", "صف‌های خالی"));
+    const ul = el("ul"); for (const q of idle) { const li = el("li"); li.append(icon("circle-check"), el("span", q.title)); ul.append(li); }
+    box.append(ul); idleP.replaceWith(box);
+  }
+  if (!todo.length) {
+    const empty = el("div", undefined, "desk-clear"); const art = el("span", undefined, "desk-clear-art"); art.append(icon("circle-check"));
+    empty.append(art, el("strong", "همه‌چیز مرتب است"), el("small", "کار تازه که برسد همین‌جا می‌آید.", "muted"));
+    root.querySelector(".desk-grid")?.replaceWith(empty);
+  }
+})(renderDesk);
+
+// ---------- UI v5 گام ۳: صفحهٔ یکپارچهٔ «لیدها» ----------
+// همهٔ لیدها (سلمانی، محسنی‌پور، آمپول، اینستاگرام، سایت) در یک فهرست. پیش‌فرض: پیگیری امروز و عقب‌افتادهٔ خود کارشناس.
+// کلیک روی نام، همان پروندهٔ کامل کارشناس را باز می‌کند و «بازگشت به فهرست» به همین صفحه برمی‌گردد.
+titles.leads = "لیدها"; VIEW_ICON.leads = "users";
+if (typeof patientViewPerms === "object") patientViewPerms.leads = ["sales", "ampoule"];
+const leadsState = { preset: "today", ...rangeFor("today"), queue: "today", owner: null, source: "all", service: "all" };
+const LEADS_QUEUES = [["today", "پیگیری امروز", "phone-call"], ["new", "بدون نتیجه", "sparkles"], ["noanswer", "بی‌پاسخ", "bell"], ["docs", "تکمیل مدارک", "file-text"], ["booked", "نوبت گرفته", "calendar-days"], ["noshow", "عدم حضور", "user"], ["waiting", "در انتظار عمل", "stethoscope"], ["all", "همه", "list-checks"]];
+function leadsMyOwner() {
+  if (internal.me === "abdollahi") return "مسئول آمپول";
+  const me = myName(); return demo.state.leads.some(l => l.owner === me) ? me : "all";
+}
+function renderLeads() {
+  const root = byId("leads-root"); if (!root) return; root.replaceChildren();
+  if (leadsState.owner === null) leadsState.owner = leadsMyOwner();
+  const st = demo.state, owners = [...new Set(st.leads.map(l => l.owner).filter(Boolean))], sources = [...new Set(st.leads.map(l => l.source).filter(Boolean))];
+  const pool = st.leads.filter(l => (leadsState.owner === "all" || l.owner === leadsState.owner) && (leadsState.source === "all" || l.source === leadsState.source) && (leadsState.service === "all" || l.service === leadsState.service));
+  const rows = pool.map(l => ({ l, s: ccState(l) }));
+  // صف‌ها: کپسول با شمار؛ کلیک فیلتر می‌کند
+  const qs = el("div", undefined, "lq-row"); qs.setAttribute("role", "tablist"); qs.setAttribute("aria-label", "صف لیدها");
+  for (const [k, t, ic] of LEADS_QUEUES) {
+    const n = rows.filter(x => ccMatches(x.s, k, leadsState)).length;
+    const b = action("", () => { leadsState.queue = k; renderLeads(); }, `lq${leadsState.queue === k ? " active" : ""}${n ? "" : " zero"}`);
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(leadsState.queue === k)); b.dataset.queue = k;
+    b.append(icon(ic), el("span", t), el("b", faDigits(n))); qs.append(b);
+  }
+  // فیلترها: تاریخ + مسئول + منبع + خدمت
+  const f = el("div", undefined, "panel list-filters lq-filters");
+  const sel = (label, key, list) => { const l = el("label", label), s = el("select"); options(s, list, leadsState[key]); s.addEventListener("change", () => { leadsState[key] = s.value; renderLeads(); }); l.append(s); return l; };
+  const mine = leadsMyOwner();
+  f.append(dateRangeControl(leadsState, renderLeads, "تاریخ"),
+    sel("مسئول", "owner", [...(mine !== "all" ? [{ id: mine, name: "لیدهای من" }] : []), { id: "all", name: "همهٔ کارشناس‌ها" }, ...owners.filter(o => o !== mine).map(o => ({ id: o, name: o }))]),
+    sel("منبع", "source", [{ id: "all", name: "همهٔ منبع‌ها" }, ...sources.map(s => ({ id: s, name: s }))]),
+    sel("خدمت", "service", [{ id: "all", name: "همهٔ خدمت‌ها" }, ...Object.entries(demo.services).map(([id, name]) => ({ id, name }))]));
+  // جدول
+  const list = rows.filter(x => ccMatches(x.s, leadsState.queue, leadsState)).sort((a, b) => (a.s.open?.dueAt || a.s.received || "").localeCompare(b.s.open?.dueAt || b.s.received || ""));
+  const wrap = el("div", undefined, "panel list-table"), table = el("table", undefined, "bt-table lq-table"), head = el("thead"), hr = el("tr"), body = el("tbody");
+  for (const h of ["بیمار", "خدمت", "منبع", "مسئول", "وضعیت", "تاریخ مرتبط", ""]) hr.append(el("th", h));
+  head.append(hr); table.append(head, body); wrap.append(table);
+  for (const { l, s } of list.slice(0, 300)) {
+    const tr = el("tr"), who = el("td", undefined, "lq-who"), p = demo.people.find(x => x.id === l.personId);
+    const open = () => { try { openOperatorLead(l, "leads"); } catch (e) { message("leads-status", e.message, true); } };
+    const av = el("span", (person(l.personId) || "؟").trim().slice(0, 1), "lq-av"); av.setAttribute("aria-hidden", "true");
+    const nameBtn = action(person(l.personId), open, "row-open"); const w = leadWarmth(l, s);
+    who.append(av, nameBtn); if (w.level === "hot") who.append(el("span", "داغ", "tag lw-hot"));
+    const st2 = el("td"); st2.append(ccStatusTag(s));
+    const qa = el("td", undefined, "lq-quick");
+    if (p?.phone) { const a = el("a", undefined, "lq-btn"); a.href = `tel:${p.phone}`; a.setAttribute("aria-label", `تماس با ${person(l.personId)}`); a.title = "تماس"; a.append(icon("phone-call")); qa.append(a); }
+    const ob = action("", open, "lq-btn"); ob.setAttribute("aria-label", `پروندهٔ ${person(l.personId)}`); ob.title = "پرونده"; ob.append(icon("folder-open")); qa.append(ob);
+    tr.dataset.leadId = l.id; tr.append(who, el("td", demo.services[l.service] || "—"), el("td", l.source || "—"), el("td", l.owner || "بدون مسئول"), st2, el("td", ccWhen(s, leadsState.queue) || dayLabel(s.received)), qa);
+    tr.addEventListener("click", e => { if (!e.target.closest("a,button")) open(); });
+    body.append(tr);
+  }
+  if (!list.length) { const tr = el("tr"), td = el("td", undefined, "bt-empty"); td.colSpan = 7; td.append(el("span", leadsState.queue === "today" ? "پیگیری سررسیده‌ای نمانده است." : "در این صف و بازه لیدی نیست."), el("small", "صف دیگری را انتخاب کنید یا بازهٔ تاریخ را «همه» بگذارید.")); tr.append(td); body.append(tr); }
+  const count = el("p", `${faDigits(list.length)} لید${list.length > 300 ? " · ۳۰۰ مورد اول نمایش داده شد" : ""}`, "muted lq-count");
+  root.append(qs, f, count, wrap);
+}
+document.addEventListener("clinic:view", e => { if (e.detail === "leads") renderLeads(); });
+byId("internal-me")?.addEventListener("change", () => { leadsState.owner = null; if (location.hash === "#leads") renderLeads(); });

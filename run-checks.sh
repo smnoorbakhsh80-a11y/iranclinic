@@ -16,6 +16,12 @@ start_chrome() {
 stop_chrome() { kill $CH 2>/dev/null; wait $CH 2>/dev/null; }
 if [[ "$1" == "--shot" ]]; then shift; export CLINIC_BASE_URL="http://localhost:${CLINIC_PORT:-8000}"; start_chrome || exit 2; node tools/shot.cjs "$@"; RC=$?; stop_chrome; exit $RC; fi
 PORT="${CLINIC_PORT:-8000}"; export CLINIC_BASE_URL="http://localhost:$PORT"
+# آزمون‌های دادهٔ آبان سرور بازبینی (دادهٔ واقعی، فقط همین رایانه) می‌خواهند، نه سرور دمو.
+REVIEW_PORT="${CLINIC_REVIEW_PORT:-8002}"; export CLINIC_ABAN_BASE_URL="${CLINIC_ABAN_BASE_URL:-http://localhost:$REVIEW_PORT}"
+if ! curl -s -o /dev/null "$CLINIC_ABAN_BASE_URL/"; then
+  python3 review_server.py --port "$REVIEW_PORT" >/dev/null 2>&1 & RS=$!; trap 'kill $RS 2>/dev/null' EXIT
+  curl -s -o /dev/null --retry 20 --retry-connrefused --retry-delay 1 "$CLINIC_ABAN_BASE_URL/"
+fi
 curl -s -o /dev/null "$CLINIC_BASE_URL/" || { echo "پرتال روی :$PORT اجرا نیست (python3 server.py --demo --port $PORT)."; exit 2; }
 FAIL=0
 # index.html must load exactly the scripts the server allows, in the same order
