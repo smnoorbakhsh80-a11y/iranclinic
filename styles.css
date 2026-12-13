@@ -3305,3 +3305,20 @@ html[data-world="rial"] .tg-head .lq-chips { flex-wrap: wrap; overflow: visible;
   .hub-tabs:has(.hub-more) { flex-wrap: nowrap; overflow-x: auto; }
   .hub-more-list.hub-more-float { position: fixed; inset-inline: 12px; inset-block: auto 92px; z-index: 60; }
 }
+/* تصمیم امروز (بند ۴ دوئت) */
+.dec-today { margin-bottom: 24px; }
+.dec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.dec-head h2 { margin: 0; font-size: 18px; }
+.dec-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .dec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.dec-card { display: grid; gap: 4px; align-content: start; min-block-size: 118px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+.dec-card:hover { border-color: var(--line-strong); box-shadow: 0 8px 24px -14px rgba(22, 36, 58, .25); }
+.dec-card.on { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.dec-t { color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.6; }
+.dec-n { font-size: 28px; line-height: 1.2; }
+.dec-s { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.dec-card.is-alert .dec-n { color: var(--amber); }
+.dec-card.is-ok .dec-n { color: var(--ok); }
+.dec-card.is-empty .dec-n { color: var(--muted); }
+.dec-list { margin-top: 12px; }
+@media (max-width: 520px) { .dec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dec-card { min-block-size: 0; padding: 12px; } .dec-n { font-size: 22px; } }
