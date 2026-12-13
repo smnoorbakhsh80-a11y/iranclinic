@@ -381,9 +381,118 @@ function renderLeads() {
     tr.addEventListener("click", e => { if (!e.target.closest("a,button")) open(); });
     body.append(tr);
   }
-  if (!list.length) { const tr = el("tr"), td = el("td", undefined, "bt-empty"); td.colSpan = 7; td.append(el("span", leadsState.queue === "today" ? "پیگیری سررسیده‌ای نمانده است." : "در این صف و بازه لیدی نیست."), el("small", "صف دیگری را انتخاب کنید یا بازهٔ تاریخ را «همه» بگذارید.")); tr.append(td); body.append(tr); }
+  if (!list.length) { const tr = el("tr"), td = el("td", undefined, "bt-empty"); td.colSpan = 7; td.append(el("span", leadsState.queue === "today" ? "پیگیری سررسیده‌ای نمانده است." : "در این صف و بازه لیدی نیست.")); tr.append(td); body.append(tr); }
   const count = el("p", `${faDigits(list.length)} لید${list.length > 300 ? " · ۳۰۰ مورد اول نمایش داده شد" : ""}`, "muted lq-count");
   root.append(qs, f, count, wrap);
 }
 document.addEventListener("clinic:view", e => { if (e.detail === "leads") renderLeads(); });
 byId("internal-me")?.addEventListener("change", () => { leadsState.owner = null; if (location.hash === "#leads") renderLeads(); });
+
+// ---------- UI v5.1: نزدیک‌تر به نمونهٔ دمو (نوار بالا، منو، صفحهٔ امروز) ----------
+LUCIDE["plus"] = LUCIDE["plus"] || '<path d="M5 12h14" /><path d="M12 5v14" />';
+LUCIDE["flame"] = LUCIDE["flame"] || '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" />';
+LUCIDE["user-plus"] = LUCIDE["user-plus"] || '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" />';
+LUCIDE["clock"] = LUCIDE["clock"] || '<circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />';
+// نوار بالا: جست‌وجوی پهن، زنگ، «لید تازه»؛ سوییچ فضا به منوی کناری می‌رود
+function v5Topbar() {
+  const bar = document.querySelector(".topbar"), cmd = byId("command-open"), actions = bar?.querySelector(".topbar-actions"); if (!bar || !cmd || !actions) return;
+  if (!cmd.dataset.v5) { cmd.dataset.v5 = "1"; cmd.replaceChildren(icon("search"), el("span", "جست‌وجوی بیمار، شماره یا صفحه…"), el("kbd", "⌘K")); bar.prepend(cmd); bar.classList.add("v5-top"); }
+  const sw = bar.querySelector(".space-switch"), brand = document.querySelector(".sidebar .brand");
+  if (sw && brand) brand.after(sw);
+  let nl = byId("v5-newlead");
+  const target = ["ccsalmani", "ccmohseni", "ccampoule"].find(v => v === ownerView(leadsMyOwner())) && leadsMyOwner() !== "all" ? ownerView(leadsMyOwner()) : ["ccmohseni", "ccsalmani", "ccampoule"].find(v => typeof canView !== "function" || canView(v));
+  if (!nl) { nl = action("", () => { const v = nl.dataset.target; if (!v) return; (ccView[v] ||= { preset: "all", from: "", to: "", queue: "all", source: "all", open: null }).mode = "new"; ccView[v].open = null; navigateToView(v); }, "refresh-button v5-newlead"); nl.id = "v5-newlead"; nl.append(icon("plus"), el("span", "لید تازه")); actions.prepend(nl); }
+  nl.dataset.target = target || ""; nl.hidden = !target || (typeof canView === "function" && !canView("leads"));
+}
+// منو: «همهٔ بخش‌ها» جمع‌شونده و شمار پیگیری کنار «لیدها»
+function v5SideExtras() {
+  const all = byId("nav-all-label"), menu = byId("more-menu");
+  if (all && menu && !all.dataset.v5) {
+    all.dataset.v5 = "1"; all.setAttribute("role", "button"); all.tabIndex = 0; all.classList.add("v5-all-toggle");
+    const set = open => { menu.classList.toggle("v5-groups-closed", !open); all.setAttribute("aria-expanded", String(open)); try { localStorage.setItem("v5-groups", open ? "1" : "0"); } catch {} v5NavSoon(); };
+    const inGroup = !!document.querySelector(".nav-group-items .nav-item.active");
+    let saved = null; try { saved = localStorage.getItem("v5-groups"); } catch {}
+    set(inGroup || saved === "1");
+    all.addEventListener("click", () => set(menu.classList.contains("v5-groups-closed")));
+    all.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); all.click(); } });
+  }
+  const lb = document.querySelector('.sidebar .nav-item[data-view="leads"]');
+  if (lb && demo.state?.leads) {
+    let b = lb.querySelector(".v5-badge"); if (!b) { b = el("b", "", "v5-badge"); lb.append(b); }
+    const own = leadsMyOwner(), r = { preset: "today", ...rangeFor("today") };
+    const n = demo.state.leads.filter(l => (own === "all" || l.owner === own)).filter(l => ccMatches(ccState(l), "today", r)).length;
+    b.textContent = faDigits(n); b.hidden = !n;
+  }
+}
+document.addEventListener("clinic:view", e => { v5Topbar(); v5SideExtras(); if (e.detail && document.querySelector(".nav-group-items .nav-item.active")) { byId("more-menu")?.classList.remove("v5-groups-closed"); byId("nav-all-label")?.setAttribute("aria-expanded", "true"); } });
+document.addEventListener("DOMContentLoaded", () => setTimeout(() => { v5Topbar(); v5SideExtras(); }, 0));
+byId("internal-me")?.addEventListener("change", () => setTimeout(() => { v5Topbar(); v5SideExtras(); }, 0));
+
+// صفحهٔ امروز: کارت‌های آمار + برنامهٔ امروز کلینیک + ارجاع‌های تازه
+function v5DeskStats() {
+  const st = demo.state, t = todayISO, unit = myUnit(), own = leadsMyOwner(), mine = l => own === "all" || l.owner === own;
+  const r = { preset: "today", ...rangeFor("today") };
+  const appts = st.appointments.filter(a => a.date === t && a.status !== "cancelled");
+  const fresh = st.leads.filter(l => mine(l) && (l.receivedDate || String(l.history?.[0]?.at || "").slice(0, 10)) === t);
+  const hot = staleHotLeads().filter(x => own === "all" || x.l.owner === own);
+  const fu = st.leads.filter(l => mine(l) && ccMatches(ccState(l), "today", r)).length;
+  const week = addDaysIso(t, 7), surg = st.surgeries.filter(s => s.status === "planned" && s.date >= t && s.date <= week).length;
+  const T = (n, label, sub, ic, tone, view) => ({ n, label, sub, ic, tone, view });
+  if (unit === "reception") return [
+    T(appts.length, "نوبت‌های امروز", `${faDigits(appts.filter(a => a.status === "arrived").length)} نفر حاضر شده‌اند`, "calendar-days", "ok", "clinicday"),
+    T(appts.filter(a => a.status === "booked").length, "منتظر حضور", "هنوز نیامده‌اند", "clock", "blue", "clinicday"),
+    T(st.receptions.filter(x => String(x.at || x.date || "").slice(0, 10) === t).length, "پذیرش امروز", "ثبت‌شده در پذیرش", "clipboard-list", "violet", "admitted"),
+    T(typeof intake === "object" ? intake.data.docs.filter(x => x.status === "pending").length : 0, "مدرک منتظر بررسی", "از سایت", "file-text", "amber", "intake")];
+  return [
+    T(fu, "پیگیری امروز", "سررسیده و عقب‌افتاده", "phone-call", "blue", "leads"),
+    T(appts.length, "نوبت‌های امروز", `${faDigits(appts.filter(a => a.status === "arrived").length)} نفر حاضر شده‌اند`, "calendar-days", "ok", "clinicday"),
+    T(fresh.length, "لید تازهٔ امروز", own === "all" ? "همهٔ کارشناس‌ها" : "لیدهای شما", "user-plus", "violet", "leads"),
+    unit === "callcenter" || own !== "all" ? T(hot.length, "داغِ بی‌پیگیری", "بیش از ۲۴ ساعت", "flame", "danger", "leads") : T(surg, "عمل‌های ۷ روز آینده", "برنامه‌ریزی‌شده", "stethoscope", "amber", "doctor")];
+}
+renderDesk = (orig => function () {
+  orig.apply(this, arguments);
+  const root = byId("mydesk-root"); if (!root) return;
+  const hello = root.querySelector(".desk-hello"); if (hello) { const pt = Object.fromEntries(new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", weekday: "long", day: "numeric", month: "long", year: "numeric" }).formatToParts(new Date()).map(x => [x.type, x.value])); const d = el("p", `${pt.weekday} ${pt.day} ${pt.month} ${pt.year}`, "desk-date"); hello.querySelector(".desk-hello-text")?.prepend(d); }
+  // آمار
+  const stats = el("section", undefined, "desk-stats");
+  for (const s of v5DeskStats()) {
+    const ok = typeof canView !== "function" || canView(s.view);
+    const c = el(ok ? "button" : "div", undefined, "desk-stat"); if (ok) { c.type = "button"; c.addEventListener("click", () => navigateToView(s.view)); }
+    const ic = el("span", undefined, `desk-stat-ico tone-${s.tone}`); ic.append(icon(s.ic));
+    const tx = el("div"); tx.append(el("strong", faDigits(s.n), "v5-count"), el("span", s.label), el("small", s.sub));
+    c.append(ic, tx); stats.append(c);
+  }
+  hello?.after(stats);
+  // دو ستون: کارها | برنامهٔ امروز و ارجاع‌ها
+  const grid = el("div", undefined, "desk-cols"), main = el("div", undefined, "desk-main"), aside = el("aside", undefined, "desk-aside");
+  const list = root.querySelector(".desk-grid, .desk-clear"), idle = root.querySelector(".desk-idle");
+  main.append(el("h3", "کارهای امروز", "desk-h")); if (list) main.append(list); if (idle) main.append(idle);
+  // برنامهٔ امروز کلینیک
+  const ap = demo.state.appointments.filter(a => a.date === todayISO && ["booked", "arrived"].includes(a.status)).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+  const card = el("section", undefined, "panel desk-card-side"), hd = el("header");
+  hd.append(el("h3", "برنامهٔ امروز کلینیک")); if (typeof canView !== "function" || canView("clinicday")) hd.append(action("روز مطب", () => navigateToView("clinicday"), "text-button"));
+  card.append(hd);
+  const now = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const nextIdx = ap.findIndex(a => a.status === "booked" && String(a.time || "") >= now);
+  const ul = el("ul", undefined, "desk-day");
+  ap.slice(0, 8).forEach((a, i) => { const li = el("li"); if (a.status === "arrived") li.classList.add("is-arrived"); if (i === nextIdx) li.classList.add("is-next");
+    const nm = person(a.personId) || "—", av = el("span", nm.trim().slice(0, 1), "lq-av");
+    const who = el("div"); who.append(el("b", nm), el("small", appointmentServiceLabel(a)));
+    li.append(el("time", a.time ? faDigits(a.time) : "—"), av, who);
+    if (a.status === "arrived") li.append(el("span", "حاضر", "tag cc-tag-booked")); else if (i === nextIdx) li.append(el("span", "بعدی", "tag cc-tag-due"));
+    ul.append(li); });
+  if (!ap.length) ul.append(el("li", "امروز نوبتی ثبت نشده است.", "desk-none"));
+  if (ap.length > 8) ul.append(el("li", `و ${faDigits(ap.length - 8)} نوبت دیگر`, "desk-none"));
+  card.append(ul); aside.append(card);
+  // ارجاع‌های تازه به بخش من
+  const refs = (demo.state.deptReferrals || []).filter(r => r.status === "open" && r.to === myUnit()).slice(-4).reverse();
+  if (refs.length) {
+    const rc = el("section", undefined, "panel desk-card-side"), rh = el("header"); rh.append(el("h3", "ارجاع‌های تازه به شما"), action("همه", () => navigateToView("referrals"), "text-button")); rc.append(rh);
+    const ru = el("ul", undefined, "desk-day");
+    for (const r of refs) { const li = el("li"), nm = person(r.personId) || "—", who = el("div"); who.append(el("b", nm), el("small", `از ${units[r.from]}: ${r.reason}`));
+      li.append(el("span", nm.trim().slice(0, 1), "lq-av"), who, el("small", timestamp(r.at), "muted")); li.addEventListener("click", () => { refState.open = r.id; navigateToView("referrals"); }); li.classList.add("is-link"); ru.append(li); }
+    rc.append(ru); aside.append(rc);
+  }
+  grid.append(main, aside); stats.after(grid);
+  const more = [...root.querySelectorAll(":scope > .text-button")]; more.forEach(b => main.append(b));
+})(renderDesk);
