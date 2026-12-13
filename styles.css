@@ -3072,3 +3072,66 @@ html[data-world="rial"] body.proto-shell .sidebar .brand { padding: 4px 8px 18px
   html[data-world="rial"] .list-table:has(table.m-cards) { max-inline-size: 100%; }
 }
 @media (max-width: 700px) { html[data-world="rial"] table.m-cards tbody td[data-label]::before { flex: 0 1 auto; max-inline-size: 45%; } }
+
+/* ── لیدها عین نمونهٔ دمو ── */
+html[data-world="rial"] #view-leads .lq-head { display: flex; justify-content: flex-end; gap: 12px; margin: -8px 0 10px; }
+html[data-world="rial"] #view-leads .lq-row { gap: 8px; margin-bottom: 16px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+html[data-world="rial"] #view-leads .lq { min-block-size: 42px; padding: 0 16px; gap: 10px; font-size: 13.5px; white-space: nowrap; }
+html[data-world="rial"] #view-leads .lq b { background: var(--surface-2); color: var(--muted); }
+html[data-world="rial"] #view-leads .lq.active b { background: rgba(255, 255, 255, .16); color: #fff; }
+html[data-world="rial"] .lq-card { padding: 8px 8px 4px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 1px 2px rgba(22, 36, 58, .04), 0 8px 24px -12px rgba(22, 36, 58, .10); }
+html[data-world="rial"] .lq-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 14px; }
+html[data-world="rial"] select.chip, html[data-world="rial"] .lq-range select, html[data-world="rial"] .lq-range input { block-size: 34px; min-block-size: 34px; padding: 0 12px; border: 1px dashed var(--line-strong, #d9e0eb); border-radius: 10px; background: transparent; color: var(--muted); font: 600 13px "Vazirmatn", sans-serif; cursor: pointer; inline-size: auto; }
+html[data-world="rial"] select.chip:hover, html[data-world="rial"] .lq-range select:hover { border-style: solid; color: var(--ink); }
+html[data-world="rial"] .lq-range { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; background: none; }
+html[data-world="rial"] .lq-range label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 0; color: transparent; }
+html[data-world="rial"] .lq-range label > * { font-size: 13px; }
+html[data-world="rial"] .lq-range input { inline-size: 110px; cursor: text; }
+html[data-world="rial"] .lq-total { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
+html[data-world="rial"] .lq-wrap { padding: 0; border: 0; box-shadow: none; background: none; }
+html[data-world="rial"] table.tbl th { padding: 10px 14px; background: none; color: var(--muted); font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line); text-align: start; }
+html[data-world="rial"] table.tbl td { padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; white-space: nowrap; }
+html[data-world="rial"] table.tbl tbody tr { cursor: pointer; transition: background .15s; }
+html[data-world="rial"] table.tbl tbody tr:hover, html[data-world="rial"] table.tbl tbody tr:focus-visible { background: var(--surface-2); outline: 0; }
+html[data-world="rial"] table.tbl tbody tr:last-child td { border-bottom: 0; }
+html[data-world="rial"] table.tbl .cell { display: flex; align-items: center; gap: 12px; }
+html[data-world="rial"] table.tbl td.lq-who .row-open { display: block; padding: 0; border: 0; background: none; color: var(--ink); font: 600 14px "Vazirmatn", sans-serif; text-align: start; cursor: pointer; }
+html[data-world="rial"] table.tbl td.lq-who .sub { display: block; font-size: 12px; color: var(--muted); }
+html[data-world="rial"] table.tbl td.lq-owner .cell { gap: 8px; color: var(--muted); }
+html[data-world="rial"] .av { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; flex: none; border-radius: 50%; font-size: 13px; font-weight: 700; }
+html[data-world="rial"] .av.sm { inline-size: 32px; block-size: 32px; font-size: 12px; } html[data-world="rial"] .av.xs { inline-size: 26px; block-size: 26px; font-size: 12px; } html[data-world="rial"] .av.lg { inline-size: 64px; block-size: 64px; font-size: 20px; }
+html[data-world="rial"] .av-0 { background: var(--blue-soft); color: var(--blue); } html[data-world="rial"] .av-1 { background: var(--ok-soft); color: var(--ok); }
+html[data-world="rial"] .av-2 { background: var(--violet-soft); color: var(--violet); } html[data-world="rial"] .av-3 { background: var(--green-soft); color: var(--green); }
+html[data-world="rial"] .av-4 { background: var(--amber-soft); color: var(--amber); }
+html[data-world="rial"] .dot { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+html[data-world="rial"] .dot::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--muted); }
+html[data-world="rial"] .dot.hot::before { background: #e0516f; } html[data-world="rial"] .dot.warm::before { background: #e6a23c; } html[data-world="rial"] .dot.cold::before { background: #8fb3e6; }
+/* پیش‌نمایش کناری */
+.lq-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(22, 36, 58, .18); opacity: 0; transition: opacity .25s; }
+.lq-drawer { position: fixed; inset-block: 12px; inset-inline-end: 12px; z-index: 71; display: flex; flex-direction: column; inline-size: min(440px, calc(100vw - 24px)); border-radius: 24px; background: var(--surface); box-shadow: 0 2px 4px rgba(22, 36, 58, .05), 0 18px 40px -16px rgba(22, 36, 58, .22); transform: translateX(-24px); opacity: 0; transition: transform .35s cubic-bezier(.16, 1, .3, 1), opacity .25s; }
+body.lq-drawer-open .lq-scrim { opacity: 1; } body.lq-drawer-open .lq-drawer { transform: none; opacity: 1; }
+.lq-drawer header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px 24px 18px; border-bottom: 1px solid var(--line); }
+.lq-drawer header h2 { margin: 0; font-size: 17px; } .lq-drawer header p { margin: 2px 0 0; font-size: 13px; }
+.lq-drawer .p-who { display: flex; align-items: center; gap: 14px; }
+.lq-drawer .icon-btn { display: grid; place-items: center; inline-size: 42px; block-size: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.lq-drawer .d-body { display: grid; gap: 18px; padding: 20px 24px 24px; overflow-y: auto; }
+.lq-drawer .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.lq-drawer .lq-call { display: flex; justify-content: center; align-items: center; gap: 8px; min-block-size: 48px; text-decoration: none; }
+.lq-drawer .lq-call svg { inline-size: 18px; block-size: 18px; }
+.lq-result { margin: 0; padding: 0; border: 0; } .lq-result legend { margin-bottom: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.lq-result .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.lq-result .opt { min-block-size: 36px; padding: 0 14px; border: 1px solid var(--line-strong, #d9e0eb); border-radius: 10px; background: var(--surface); color: var(--ink); font: 600 13px "Vazirmatn", sans-serif; cursor: pointer; }
+.lq-result .opt.on { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+.lq-result .lq-more, .lq-note textarea, .lq-day input { inline-size: 100%; }
+.lq-note { display: grid; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.lq-drawer .row-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 700px) {
+  .lq-drawer { inset: auto 0 0 0; inline-size: 100%; max-block-size: 88vh; border-radius: 22px 22px 0 0; transform: translateY(24px); }
+  html[data-world="rial"] .lq-chips { flex-wrap: nowrap; overflow-x: auto; }
+  html[data-world="rial"] .lq-chips > * { flex: none; }
+}
+html[data-world="rial"] #view-leads .data-tools { display: none; }
+html[data-world="rial"] #view-leads .lq-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+html[data-world="rial"] #view-leads .lq-chips select.chip, html[data-world="rial"] #view-leads .lq-range select { inline-size: auto; min-inline-size: 0; max-inline-size: 220px; flex: none; }
+html[data-world="rial"] #view-leads .lq-range:not(.is-custom) label:not(:first-child) { display: none; }
+html[data-world="rial"] #view-leads .lq-chips .lq-xl { min-block-size: 34px; }
