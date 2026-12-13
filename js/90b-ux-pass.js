@@ -546,3 +546,72 @@ function v5DupTitle(view) {
 document.addEventListener("clinic:view", e => { setTimeout(() => { v5RoleNav(); v5DupTitle(byId(`view-${e.detail}`)); }, 0); });
 byId("internal-me")?.addEventListener("change", () => setTimeout(v5RoleNav, 0));
 document.addEventListener("DOMContentLoaded", () => setTimeout(v5RoleNav, 0));
+
+// ---------- بند ۳: فرم سریع کال‌سنتر ----------
+// بالای پرونده: نتیجه، تاریخ پیگیری، یادداشت. بقیهٔ بخش‌ها پشت «جزئیات بیشتر».
+// «پاسخ نداد» → پیگیری پیش‌فرض فردا. Ctrl/⌘+Enter = ثبت. «ثبت و بعدی» = لید سررسیدهٔ بعدی همین کارشناس.
+// پیش‌نویس تا بسته شدن زبانهٔ مرورگر می‌ماند (sessionStorage؛ روی دستگاه مشترک دائمی نمی‌شود).
+const CC_DRAFT_KEY = "cc-drafts";
+try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem(CC_DRAFT_KEY) || "{}"))) sheetDrafts.set(k, v); } catch {}
+{
+  const setD = sheetDrafts.set.bind(sheetDrafts), delD = sheetDrafts.delete.bind(sheetDrafts);
+  const persist = () => { try { sessionStorage.setItem(CC_DRAFT_KEY, JSON.stringify(Object.fromEntries(sheetDrafts))); } catch {} };
+  sheetDrafts.set = (k, v) => { setD(k, v); persist(); return sheetDrafts; };
+  sheetDrafts.delete = k => { const r = delD(k); persist(); return r; };
+}
+saveOperatorRow = (orig => function (lead, values, view) {
+  const rec = document.querySelector(`.cc-record[data-lead-id="${lead.id}"]`);
+  rec?.querySelectorAll(".cc-inline-err").forEach(n => n.remove());
+  try { const r = orig.apply(this, arguments); sheetDrafts.delete(lead.id); return r; }
+  catch (e) { // خطای درجا: کنار همان فیلدی که مشکل دارد
+    const map = [[/تاریخ/, '[data-field^="تاریخ"]'], [/توضیح|شرح/, '.result-reason textarea, [data-field="شرح مکالمه"], [data-field="توضیحات"]'], [/نوع نوبت|خدمت|نتیجه/, '[data-field="نتیجه اولیه"], [data-field="نتیجه فعلی"]']];
+    const hit = map.find(([re]) => re.test(e.message)), field = hit && rec?.querySelector(hit[1]);
+    if (field) { field.setAttribute("aria-invalid", "true"); const m = el("small", e.message, "cc-inline-err"); m.setAttribute("role", "alert"); (field.closest(".bt-field") || field).append(m); field.focus({ preventScroll: false }); }
+    throw e;
+  }
+})(saveOperatorRow);
+function ccNextLead(l) {
+  const r = { preset: "today", ...rangeFor("today") }, mine = demo.state.leads.filter(x => x.owner === l.owner && x.id !== l.id);
+  for (const q of ["today", "new", "noanswer"]) {
+    const list = mine.map(x => ({ x, s: ccState(x) })).filter(o => ccMatches(o.s, q, q === "today" ? r : { preset: "all", from: "", to: "" }))
+      .sort((a, b) => (a.s.open?.dueAt || a.s.received || "").localeCompare(b.s.open?.dueAt || b.s.received || ""));
+    if (list.length) return list[0].x;
+  }
+  return null;
+}
+const ccTomorrow = () => sheetDate(addDaysIso(todayISO, 1));
+ccRecord = (orig => function (l, view, owner, amp) {
+  const record = orig.apply(this, arguments);
+  const resF = amp ? "نتیجه فعلی" : "نتیجه اولیه", noteF = amp ? "توضیحات" : "شرح مکالمه";
+  const dateF = amp ? "تاریخ نوبت یا پیگیری بعدی (شمسی)" : owner === "محسنی‌پور" ? "تاریخ پیگیری" : "تاریخ پیگیری اولیه";
+  const pick = f => record.querySelector(`[data-field="${f}"]`)?.closest(".bt-field");
+  const fields = [pick(resF), pick(dateF), pick(noteF)].filter(Boolean);
+  if (!fields.length) return record;
+  const quick = el("fieldset", undefined, "bt-section cc-quick"), grid = el("div", undefined, "bt-grid");
+  const lg = el("legend", "ثبت سریع تماس"); lg.append(el("small", " · Ctrl+Enter برای ثبت")); quick.append(lg);
+  fields.forEach(f => grid.append(f)); quick.append(grid);
+  const draftNote = el("small", "", "cc-draft-note"); draftNote.setAttribute("aria-live", "polite"); quick.append(draftNote);
+  if (sheetDrafts.has(l.id)) draftNote.textContent = "پیش‌نویس قبلی شما برگردانده شد.";
+  record.addEventListener("input", () => { draftNote.textContent = "پیش‌نویس ذخیره شد."; });
+  // پیگیری پیش‌فرض فردا برای «پاسخ نداد»
+  const res = quick.querySelector(`[data-field="${resF}"]`), dt = quick.querySelector(`[data-field="${dateF}"]`);
+  res?.addEventListener("change", () => { if (/بی ?پاسخ|بی‌پاسخ|پاسخ نداد/.test(res.value) && dt && !dt.value.trim()) { dt.value = ccTomorrow(); dt.dispatchEvent(new Event("input", { bubbles: true })); dt.dispatchEvent(new Event("change", { bubbles: true })); } });
+  // بقیهٔ بخش‌ها پشت «جزئیات بیشتر»
+  const head = record.querySelector(".cc-record-head"), bar = record.querySelector(".cc-actions");
+  const more = el("details", undefined, "cc-more"); more.append(el("summary", "جزئیات بیشتر (مشاوره، بیمه، پیگیری‌ها، مدارک)"));
+  for (const n of [...record.children]) if (n !== head && n !== bar && !n.matches(".data-message")) more.append(n);
+  head.after(quick); quick.after(more); more.after(bar);
+  if (record.querySelector(".cc-checkup, .result-reason")) more.open = false;
+  // ثبت و بعدی
+  const save = bar?.querySelector("button");
+  if (save) {
+    const next = action("ثبت و بعدی", () => {
+      const st = byId(`${view}-status`); save.click();
+      if (st?.classList.contains("warning") || location.hash.slice(1) !== view) return; // خطا، یا رفتن به نوبت‌دهی
+      const n = ccNextLead(l); if (n) { try { openOperatorLead(n, ccView[view]?.returnView || null); v5Toast("ثبت شد؛ لید بعدی باز شد."); } catch {} } else v5Toast("ثبت شد؛ لید سررسیدهٔ دیگری نمانده است.");
+    }, "refresh-button cc-save-next");
+    save.after(next);
+  }
+  record.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save?.click(); } });
+  return record;
+})(ccRecord);
