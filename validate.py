@@ -7,7 +7,7 @@ import re
 
 EXIT_REASONS = ("قیمت", "ترس", "مسافت", "بیمه", "رقیب", "بی‌پاسخ", "زمان", "سایر")
 ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-APPOINTMENT_STATUS = {"booked", "arrived", "no_show", "cancelled"}
+APPOINTMENT_STATUS = {"booked", "arrived", "no_show", "cancelled", "recorded"}  # recorded = نوبت قدیمی‌تر همان لید در ورود CRM
 SURGERY_STATUS = {"planned", "completed", "cancelled"}
 
 
