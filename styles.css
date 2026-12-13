@@ -2947,3 +2947,7 @@ html[data-world="rial"] #view-leads > .section-heading, html[data-world="rial"] 
 @media (min-width: 1101px) { html[data-world="rial"] .panel.lq-filters { display: flex; flex-wrap: nowrap; } html[data-world="rial"] .lq-filters .range-control { flex-wrap: nowrap; } }
 @media (max-width: 700px) { html[data-world="rial"] .desk-hello-num { display: none; } }
 @media (min-width: 1101px) { html[data-world="rial"] .lq-filters > label select { inline-size: 128px; } html[data-world="rial"] .lq-filters .range-control input { inline-size: 104px; } html[data-world="rial"] .lq-filters .range-control select { inline-size: 120px; } }
+
+/* بند ۱ — در اجرای واقعی هیچ نشانهٔ دمو دیده نمی‌شود؛ «کاربر» فقط برای مدیر */
+html body.real-session .demo-only, html body.env-live .demo-only { display: none; }
+body.real-session.is-manager .topbar-actions .internal-me { display: flex; align-items: center; gap: 6px; }

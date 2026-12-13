@@ -496,3 +496,31 @@ renderDesk = (orig => function () {
   grid.append(main, aside); stats.after(grid);
   const more = [...root.querySelectorAll(":scope > .text-button")]; more.forEach(b => main.append(b));
 })(renderDesk);
+
+// ---------- بند ۱: بدون نشانهٔ دمو در اجرای واقعی ----------
+// برچسب‌ها و انتخاب‌های آزمایشی فقط در دمو دیده می‌شوند. «کاربر» (دیدن میز دیگران) در اجرای واقعی فقط برای مدیر.
+const DEMO_ONLY_TEXT = /^(بدون ذخیره یا ارسال|فرم آزمایشی|پیش‌نمایش داخلی|گزارش محلی؛ فرم آزمایشی)$/;
+const DEMO_ONLY_LABEL = /مراجع ساختگی|مراجع نمایشی|تب مقصد/;
+function markDemoOnly(root = document) {
+  for (const n of root.querySelectorAll(".tag, .brand small, .sidebar-bottom span")) if (DEMO_ONLY_TEXT.test(n.textContent.trim())) n.classList.add("demo-only");
+  for (const l of root.querySelectorAll("label")) {
+    if (!DEMO_ONLY_LABEL.test(l.textContent)) continue;
+    const ctl = l.htmlFor ? byId(l.htmlFor) : null, bar = l.closest(".entry-toolbar");
+    (bar || l).classList.add("demo-only"); ctl?.classList.add("demo-only");
+    if (ctl && ctl.nextElementSibling?.matches("button") && bar === null) ctl.nextElementSibling.classList.add("demo-only");
+  }
+}
+// در اجرای واقعی، واژهٔ «آزمایشی/نمایشی» از عنوان‌ها و دکمه‌ها برداشته می‌شود (دادهٔ بیمار دست نمی‌خورد)
+function liveLabels(root = document) {
+  if (session.demo || !session.user) return;
+  for (const n of root.querySelectorAll("button, h2, h3, h4, legend, summary, label")) for (const t of n.childNodes) {
+    if (t.nodeType !== 3 || !/(آزمایشی|نمایشی)/.test(t.nodeValue)) continue;
+    t.nodeValue = t.nodeValue.replace(/\s*(آزمایشی|نمایشی)/g, "").replace(/^مراجع$/, "مراجع").replace(/\s{2,}/g, " ");
+  }
+}
+function v5LiveRole() {
+  const live = !session.demo && !!session.user;
+  document.body.classList.toggle("is-manager", !live || session.user?.role === "manager");
+}
+markDemoOnly();
+document.addEventListener("clinic:view", e => { const v = byId(`view-${e.detail}`); if (v) { markDemoOnly(v); liveLabels(v); } v5LiveRole(); });
