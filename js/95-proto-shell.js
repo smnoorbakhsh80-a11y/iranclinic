@@ -416,3 +416,63 @@ function serverHistoryBox(c) {
   return det;
 }
 if (typeof buildPatientOverview === "function") buildPatientOverview = (orig => function (c) { const root = orig(c); root.querySelector(":scope > .p-file-aside")?.append(serverHistoryBox(c)); return root; })(buildPatientOverview);
+
+// ---------- صف کال‌سنتر: «پیگیری ۲ از ۳» و «چند ساعت منتظر» (بند ۵ دوئت) ----------
+function leadFuOf(l, s) { const all = demo.state.salesFollowups.filter(f => f.leadId === l.id); return s.open ? `پیگیری ${faDigits(s.open.attempt || 1)} از ${faDigits(Math.max(all.length, s.open.attempt || 1))}` : ""; }
+function leadWaitHours(l) { const t = Date.parse(l.history?.[0]?.at || "") || Date.parse(`${l.receivedDate || ""}T05:30:00Z`); return Number.isFinite(t) ? Math.max(0, Math.floor((Date.parse(demo.now()) - t) / 36e5)) : null; }
+const waitText = h => h == null ? "" : h < 1 ? "کمتر از یک ساعت منتظر" : h < 48 ? `${faDigits(h)} ساعت منتظر` : `${faDigits(Math.floor(h / 24))} روز منتظر`;
+if (typeof leadNextShort === "function") leadNextShort = (orig => function (l, s) {
+  if (!s.done && !s.planned && !s.q.noshow && !(s.q.booked && s.a)) {
+    if (s.open) { const d = tehranDay(s.open.dueAt); return `${d <= todayISO ? "امروز" : dayLabel(d)} · ${leadFuOf(l, s)}`; }
+    if (!s.result) return `اولین تماس · ${waitText(leadWaitHours(l))}`;
+  }
+  return orig(l, s);
+})(leadNextShort);
+if (typeof ccNextStep === "function") ccNextStep = (orig => function (l, s) {
+  if (!s.done && !s.planned && !s.q.noshow && !(s.q.booked && s.a)) {
+    if (s.open) return new Date(s.open.dueAt) <= new Date(demo.now()) ? `${leadFuOf(l, s)} سررسیده؛ همین حالا تماس بگیرید` : `${leadFuOf(l, s)} در ${timestamp(s.open.dueAt)}`;
+    if (!s.result) return `تماس اول و ثبت نتیجه (${waitText(leadWaitHours(l))})`;
+  }
+  return orig(l, s);
+})(ccNextStep);
+
+// ---------- مرتب‌سازی ستون‌ها و ردیف‌های صفحه‌کلیدی (بند ۵ دوئت) ----------
+// هر جدول فهرستی: کلیک یا Enter روی سرستون مرتب می‌کند (عدد و تاریخ فارسی هم)؛ ردیف دارای «باز کردن» با Tab و Enter باز می‌شود.
+const sortKey = t => { const s = String(t || "").trim().replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٬,]/g, ""); const n = s.match(/^-?\d+(\.\d+)?/); return n && /^-?[\d.\s٪%]*(تومان|ریال)?$/.test(s) ? Number(n[0]) : /^\d{4}\/\d{1,2}\/\d{1,2}/.test(s) ? s.split(/[\/\s]/).slice(0, 3).map(x => x.padStart(2, "0")).join("") : s; };
+function enhanceTables(scope = document) {
+  for (const th of scope.querySelectorAll("table.bt-table thead th:not([data-sortable])")) {
+    th.dataset.sortable = "1"; const table = th.closest("table"); if (table.classList.contains("no-sort") || !th.textContent.trim() || th.colSpan > 1) continue;
+    th.tabIndex = 0; th.classList.add("th-sort"); th.setAttribute("aria-sort", "none"); th.title = "مرتب‌سازی";
+    const go = () => {
+      const tbody = table.tBodies[0]; if (!tbody) return; const idx = [...th.parentElement.children].indexOf(th), dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+      for (const o of th.parentElement.children) o.setAttribute?.("aria-sort", "none"); th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+      const rows = [...tbody.rows].filter(r => r.cells.length > idx && !r.querySelector(".bt-empty"));
+      rows.sort((a, b) => { const x = sortKey(a.cells[idx].textContent), y = sortKey(b.cells[idx].textContent); return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "fa")) * dir; });
+      tbody.append(...rows);
+    };
+    th.addEventListener("click", go); th.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  }
+  for (const tr of scope.querySelectorAll("table.bt-table tbody tr:not([data-kb])")) {
+    tr.dataset.kb = "1"; const open = tr.querySelector(".row-open"); if (!open || tr.tabIndex >= 0) continue;
+    tr.tabIndex = 0; tr.setAttribute("aria-label", `باز کردن ${open.textContent.trim()}`);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === tr) open.click(); });
+  }
+}
+{ let pend = false; new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; enhanceTables(document.querySelector(".view.active") || document); }); }).observe(document.body || document.documentElement, { childList: true, subtree: true }); }
+
+// ---------- خلاصهٔ بالینی فقط‌خواندنی (بند ۵ دوئت؛ برای پزشک و کادر درمان، موبایل‌پسند) ----------
+function clinicalSummary(c) {
+  const emr = c.emr || {}, med = c.medical || {}, doc = c.doctor || {}, st = demo.state, rows = [];
+  const h = Number(faToEn(String(emr["قد"] || c.consultation?.height || ""))), w = Number(faToEn(String(emr["وزن"] || c.consultation?.weight || "")));
+  if (h && w) rows.push(["قد و وزن", `قد ${faDigits(h)} · وزن ${faDigits(w)} · بی‌ام‌آی ${faDigits((w / (h / 100) ** 2).toFixed(1)).replace(".", "٫")}`]);
+  const sick = Object.entries({ ...med, ...emr }).filter(([k, v]) => /بیماری|سابقه|حساسیت|دارو/.test(k) && v && !/^(ندارد|خیر|ثبت نشده|—|-)$/.test(String(v).trim()) && typeof v !== "object").map(([k, v]) => `${k.replace(/^سابقه(ٔ)?\s*/, "")}: ${v}`);
+  rows.push(["سابقهٔ پزشکی", sick.length ? sick.slice(0, 5).join("؛ ") : "موردی ثبت نشده"]);
+  for (const [k, label] of [["surgeon", "نتیجه ویزیت جراح"], ["heart", "نتیجه مشاوره قلب"], ["nutrition", "رژیم قبل عمل"]]) { const v = doc[k]?.[label]; if (v && v !== "ثبت نشده") rows.push([label, v]); }
+  const s = st.surgeries.filter(x => x.caseId === c.id && x.status !== "cancelled").sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  if (s) rows.push([s.status === "completed" ? "عمل انجام‌شده" : "عمل برنامه‌ریزی‌شده", `${s.type} · ${dayLabel(s.actualDate || s.date)} · ${s.location}`]);
+  if (s?.status === "planned") { const open = (demo.mizitoChecklist(c.id) || []).filter(i => i.index !== undefined && !i.done).map(i => i.label); rows.push(["آمادگی قبل عمل", open.length ? `ناقص: ${open.join("، ")}` : "کامل"]); }
+  const card = el("section", undefined, "p-card p-facts p-clinical"); card.append(el("h2", "خلاصهٔ بالینی"));
+  const dl = el("dl", undefined, "facts"); for (const [k, v] of rows) { const r = el("div"); r.append(el("dt", k), el("dd", String(v))); dl.append(r); }
+  card.append(dl, el("p", "فقط خواندنی؛ ثبت در بخش پزشک یا اتاق قوتی.", "muted")); return card;
+}
+if (typeof buildPatientOverview === "function") buildPatientOverview = (orig => function (c) { const root = orig(c), aside = root.querySelector(":scope > .p-file-aside"); if (aside && c.service === "surgery") aside.insertBefore(clinicalSummary(c), aside.children[1] || null); return root; })(buildPatientOverview);

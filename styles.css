@@ -3322,3 +3322,8 @@ html[data-world="rial"] .tg-head .lq-chips { flex-wrap: wrap; overflow: visible;
 .dec-card.is-empty .dec-n { color: var(--muted); }
 .dec-list { margin-top: 12px; }
 @media (max-width: 520px) { .dec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dec-card { min-block-size: 0; padding: 12px; } .dec-n { font-size: 22px; } }
+th.th-sort { cursor: pointer; user-select: none; }
+th.th-sort:hover, th.th-sort:focus-visible { color: var(--green); }
+th.th-sort[aria-sort="ascending"], th.th-sort[aria-sort="descending"] { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+.p-clinical .facts dd { max-inline-size: 65%; text-align: start; font-weight: 500; line-height: 1.7; }
+.p-clinical > p.muted { margin: 8px 0 0; font-size: 12px; }
