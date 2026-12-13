@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
     await send('Page.navigate',{url:(process.env.CLINIC_BASE_URL || 'http://localhost:8000')+'/#surgeryleads'});
     for(let i=0;i<100;i++){if(await evaluate(`document.querySelectorAll('#cc-surgery-queue tbody tr[data-lead-id]').length>=3`))break;await new Promise(r=>setTimeout(r,80));}
     const menu=await evaluate(`Array.from(document.querySelectorAll('#nav-sales-items [data-view]')).map(b=>b.dataset.view)`);
-    assert.deepEqual(menu,['salesdash','ccsalmani','ccmohseni','ccampoule','surgeryleads','ampoulepool','instagramleads','websiteintake','saleswork','consults']);
+    assert.deepEqual(menu,['ccsalmani','ccmohseni','ccampoule','surgeryleads','ampoulepool','instagramleads','websiteintake','saleswork','consults']);
     const target=await evaluate(`(()=>{const r=document.querySelector('#cc-surgery-queue tr[data-person-id="demo-person-5"]');return {owner:r.children[7].textContent,note:r.children[5].textContent,id:r.dataset.leadId};})()`);
     assert.ok(target.note.includes('ستایش'));
     await evaluate(`document.querySelector('#cc-surgery-queue tr[data-person-id="demo-person-5"] button').click()`);

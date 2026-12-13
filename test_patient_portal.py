@@ -61,6 +61,39 @@ class Model(unittest.TestCase):
         self.p.sync([], remove=["P-1"])
         self.assertIsNone(self.p.session(token), "patient removed from directory loses access")
 
+    def test_sms_code_only_on_new_device(self):
+        self.p.sync([ENTRY]); sent = []
+        out = self.p.begin(PHONE, NID, "ip", None, lambda ph, code: sent.append((ph, code)))
+        self.assertIn("challenge", out); self.assertEqual(sent[0][0], PHONE)
+        self.assertNotIn(sent[0][1], json.dumps(self.p.db.execute("SELECT * FROM otps").fetchall()), "code is stored only as HMAC")
+        with self.assertRaises(pp.PortalError):
+            self.p.verify(out["challenge"], "000000" if sent[0][1] != "000000" else "111111", "ip")
+        token, device = self.p.verify(out["challenge"], sent[0][1], "ip")
+        self.assertEqual(self.p.session(token), "P-1")
+        with self.assertRaises(pp.PortalError):
+            self.p.verify(out["challenge"], sent[0][1], "ip")  # one-time
+        again = self.p.begin(PHONE, NID, "ip", device, lambda ph, code: sent.append((ph, code)))
+        self.assertIn("token", again); self.assertEqual(len(sent), 1, "trusted device: no new SMS")
+        self.p.db.execute("UPDATE devices SET expires=0")
+        self.assertIn("challenge", self.p.begin(PHONE, NID, "ip", device, lambda ph, code: sent.append((ph, code))), "trust ends after 30 days")
+
+    def test_sms_code_tries_and_sender_failure(self):
+        self.p.sync([ENTRY]); sent = []
+        out = self.p.begin(PHONE, NID, "ip", None, lambda ph, code: sent.append(code))
+        wrong = "000000" if sent[0] != "000000" else "111111"
+        for _ in range(pp.OTP_TRIES):
+            with self.assertRaises(pp.PortalError):
+                self.p.verify(out["challenge"], wrong, "ip")
+        with self.assertRaises(pp.PortalError):
+            self.p.verify(out["challenge"], sent[0], "ip")  # burned after 5 wrong tries
+        def boom(ph, code): raise RuntimeError("gateway down")
+        with self.assertRaises(pp.PortalError) as e:
+            self.p.begin(PHONE, NID, "ip", None, boom)
+        self.assertEqual(e.exception.status, 503)
+        with self.assertRaises(pp.PortalError) as e:
+            self.p.begin(PHONE, fake_nid("009999999"), "ip", None, lambda ph, code: sent.append(code))
+        self.assertEqual(e.exception.status, 401)
+
     def test_requests_validated_and_capped(self):
         self.p.sync([ENTRY])
         with self.assertRaises(pp.PortalError):

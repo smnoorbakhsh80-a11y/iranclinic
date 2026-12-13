@@ -85,7 +85,7 @@ function createClub(d, fin, today, opts = {}) {
     ["j-reactivate", "بازگشت لید قدیمی", "promo", "{نام} عزیز، برنامهٔ این ماه کلینیک دکتر ایرانمنش برای شروع درمان چاقی آماده است. برای مشاوره پاسخ دهید. لغو۱۱"],
     ["j-booked", "تأیید نوبت", "clinical", "{نام} عزیز، نوبت شما برای {تاریخ} ساعت {ساعت} ثبت شد. لطفاً ۱۵ دقیقه زودتر تشریف بیاورید."],
     ["j-reminder", "یادآور نوبت فردا", "clinical", "{نام} عزیز، فردا {تاریخ} ساعت {ساعت} نوبت ویزیت دارید. در صورت تغییر برنامه پاسخ دهید."],
-    ["j-noshow", "عدم حضور در نوبت", "service", "{نام} عزیز، امروز موفق به دیدارتان نشدیم. برای تعیین نوبت جدید همین پیامک را پاسخ دهید."],
+    ["j-noshow", "عدم حضور در نوبت", "service", "{نام} عزیز، دیروز در نوبت‌تان موفق به دیدارتان نشدیم. برای تعیین نوبت جدید همین پیامک را پاسخ دهید."],
     ["j-decide1", "پس از ویزیت: تصمیم", "service", "{نام} عزیز، ممنون از مراجعه. اگر برای تصمیم دربارهٔ عمل سؤالی دارید یا مشاورهٔ مالی و اقساط می‌خواهید، پاسخ دهید."],
     ["j-decide2", "پس از ویزیت: تجربهٔ بیماران", "promo", "{نام} عزیز، تجربهٔ بیماران عمل‌شدهٔ کلینیک را در صفحهٔ اینستاگرام ما ببینید؛ برای هماهنگی عمل در خدمتیم. لغو۱۱"],
     ["j-preop", "آمادگی قبل عمل", "clinical", "{نام} عزیز، عمل شما {تاریخ} است. آزمایش‌ها و مدارک را از لینکی که فرستاده شده بارگذاری کنید و برنامهٔ تغذیهٔ قبل عمل را رعایت کنید."],
@@ -247,14 +247,14 @@ function createClub(d, fin, today, opts = {}) {
   // ── اتوماسیون هوشمند پیامکی مسیر بیمار: هر قاعده رفتار را در لحظهٔ اجرا می‌سنجد؛ اگر بیمار جلو رفته باشد پیام مرحلهٔ قبل نمی‌رود. ──
   const journeyRules = [
     ["j-welcome", "لید تازه ثبت شد (همان روز)"], ["j-missed", "پیگیری فروش انجام شد ولی هنوز نوبتی نیست (۱ روز بعد)"], ["j-nurture1", "لید ۳ روز بدون نوبت"], ["j-nurture2", "لید ۷ روز بدون نوبت"], ["j-nurture3", "لید ۱۴ روز بدون نوبت"], ["j-reactivate", "لید ۳۰ روز و بعد هر ۳۰ روز بدون نوبت (حداکثر ۳ بار)"],
-    ["j-booked", "نوبت ثبت شد"], ["j-reminder", "یک روز قبل از نوبت"], ["j-noshow", "عدم حضور (همان روز)"], ["j-decide1", "۳ روز بعد از ویزیت بدون رزرو عمل"], ["j-decide2", "۱۴ روز بعد از ویزیت بدون رزرو عمل"],
+    ["j-booked", "نوبت ثبت شد"], ["j-reminder", "یک روز قبل از نوبت"], ["j-noshow", "عدم حضور (صبح روز بعد ساعت ۱۰، یک بار برای هر نوبت)"], ["j-decide1", "۳ روز بعد از ویزیت بدون رزرو عمل"], ["j-decide2", "۱۴ روز بعد از ویزیت بدون رزرو عمل"],
     ["j-preop", "عمل رزرو شد (آمادگی)"], ["j-preop1", "یک روز قبل از عمل"], ["j-cancel", "لغو عمل (۷ روز بعد دعوت دوباره)"], ["j-fu-missed", "ویزیت پیگیری بعد عمل ۳ روز عقب افتاد"],
     ["j-ampoule", "۶ روز بعد از آخرین تزریق"], ["j-beauty-next", "۴۰ روز بعد از خدمت دستگاهی زیبایی"], ["j-beauty-consult", "۷ روز بعد از مشاورهٔ زیبایی بدون خرید"],
   ].map(([id, when]) => ({ id, when, name: templates.find(t => t.id === id)?.name || id }));
   C.settings.journey ||= Object.fromEntries(journeyRules.map(r => [r.id, true]));
   function journeySync() {
     const t = today(), on = id => C.settings.journey[id] !== false, ok = pid => d.people.some(p => p.id === pid && p.phone);
-    const q = (pid, tid, key, extra = {}) => { if (on(tid) && ok(pid)) queueSms(pid, tid, { key: `journey:${key}`, extra }); };
+    const q = (pid, tid, key, extra = {}, at) => { if (on(tid) && ok(pid)) queueSms(pid, tid, { key: `journey:${key}`, extra, ...(at ? { at } : {}) }); };
     const apps = pid => st.appointments.filter(a => a.personId === pid);
     const surg = pid => st.surgeries.filter(s => st.cases.some(c => c.id === s.caseId && c.personId === pid));
     for (const l of st.leads) {
@@ -273,7 +273,7 @@ function createClub(d, fin, today, opts = {}) {
       if (a.importedHistorical) continue;
       const pid = a.personId, extra = { "تاریخ": a.date, "ساعت": a.time || "" };
       if (a.status === "booked" && a.date >= t) { q(pid, "j-booked", `booked:${a.id}`, extra); if (diffDays(t, a.date) === 1) q(pid, "j-reminder", `rem:${a.id}`, extra); }
-      if (a.status === "no_show" && diffDays(a.date, t) <= 2 && !apps(pid).some(b => b.date > a.date)) q(pid, "j-noshow", `noshow:${a.id}`);
+      if (a.status === "no_show" && diffDays(a.date, t) >= 0 && diffDays(a.date, t) <= 2 && !apps(pid).some(b => b.date > a.date)) q(pid, "j-noshow", `noshow:${a.id}`, {}, atTehran(addDays(a.date, 1), 10)); // صبح روز بعد؛ کلید یکتا = یک بار
       if (a.status === "arrived" && a.service === "surgery" && !surg(pid).some(s => s.status !== "cancelled")) { const g = diffDays(a.date, t); if (g >= 3 && g < 14) q(pid, "j-decide1", `dec1:${a.id}`); if (g >= 14 && g < 60) q(pid, "j-decide2", `dec2:${a.id}`); }
     }
     for (const s of st.surgeries) {

@@ -24,6 +24,7 @@ const assert=require('node:assert/strict'),{connect}=require('./tools/cdp.cjs');
   assert.equal(await run(`parseRial(byId('demo-reception-inv-amount').value)`),'15000000','service price fills the amount');
   await run(`byId('demo-reception-inv-card2card').value='۲٬۰۰۰٬۰۰۰'`);assert.ok(await run(`(()=>{try{demo.computeInvoice(collectInvoice());return false}catch(e){return /حساب مقصد/.test(e.message)}})()`),'card-to-card needs an account');
   await run(`const a=byId('demo-reception-inv-card2card-account');a.selectedIndex=1`);assert.equal(await run(`demo.computeInvoice(collectInvoice()).paid`),2000000);
+  await run(`document.querySelector('#demo-reception-form .rec-steps li:nth-child(3) button')?.click()`);
   assert.ok(await run(`!!byId('demo-reception-inv-counterparty').offsetParent&&!!byId('demo-reception-mobile2')`),'counterparty visible; second phone field');
   console.log('PASS reception: price fills the bill, card-to-card with account, counterparty visible, second phone field.');
   stage='file phone2';await run(`selectedCaseId=demo.state.cases[0].id;navigateToView('patientfiles');renderCases()`);await wait(60);

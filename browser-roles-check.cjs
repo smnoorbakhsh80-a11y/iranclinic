@@ -26,7 +26,8 @@ const assert = require('node:assert/strict');
     await as('salmani'); await go('mydesk');
     const hidden = await run(`Array.from(document.querySelectorAll('.nav-list[data-space="patient"] .nav-group')).filter(g=>g.hidden).map(g=>g.querySelector('[data-toggle-group]').getAttribute('aria-controls'))`);
     // کال‌سنتر پیگیری مدارک قبل عمل را دارد (گروه اتاق قوتی فقط با همان صفحه)؛ روز عمل و طراحی پنهان.
-    assert.ok(hidden.includes('nav-doctor-items') && hidden.includes('nav-design-items') && !hidden.includes('nav-sales-items') && !hidden.includes('nav-room-items'), JSON.stringify(hidden));
+    assert.ok(hidden.includes('nav-doctor-items') && !hidden.includes('nav-sales-items') && !hidden.includes('nav-room-items'), JSON.stringify(hidden));
+    assert.ok(await run(`[...document.querySelectorAll('.nav-item[data-view="demowalkthrough"],.nav-item[data-view="scenarios"]')].every(b=>b.hidden||b.closest('[hidden]'))`), 'practice pages are manager-only');
     console.log('PASS role menu: call center sees only its own sections.');
 
     await as('setayesh'); await go('inbox');

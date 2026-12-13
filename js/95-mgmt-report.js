@@ -43,7 +43,15 @@ internalRenderers.mgmtreport = () => {
   const root = byId("mgmtreport-root"); if (!root) return; root.replaceChildren(); try { fin.sync(); club.sync(); beauty.sync(); } catch {}
   if (typeof discountRequestsPanel === "function" && isFinManager()) discountRequestsPanel(root, "mgmtreport-status");
   clubTabs(root, Object.fromEntries(Object.entries(MG_TABS).filter(([k]) => k !== "sheet" || isFinManager())), mgState.tab, k => { mgState.tab = k; rerenderInternal(); });
-  if (mgState.tab === "sales" || mgState.tab === "finance") { const box = el("div"); repState.tab = mgState.tab; renderMgmtReports(box); box.querySelector(".club-tabs, .bt-tab-row")?.remove(); root.append(box); return; }
+  if (mgState.tab === "sales") {
+    // داشبورد بالا؛ زیرش فقط جدول‌های ریز همان گزارش قبلی با همان بازهٔ داشبورد (کارت، قیف و فیلتر تکراری حذف).
+    const dash = el("div"); renderSalesDash(dash, rerenderInternal); root.append(dash, el("h3", "جزئیات به تفکیک منبع و کارشناس", "mg-sub"));
+    Object.assign(repState, { preset: sdState.preset, from: sdState.from, to: sdState.to });
+    const box = el("div"); repState.tab = "sales"; renderMgmtReports(box);
+    for (const n of box.querySelectorAll(".club-tabs, .bt-tab-row, .list-filters, .demo-metrics, .panel.funnel")) n.remove();
+    root.append(box); return;
+  }
+  if (mgState.tab === "finance") { const box = el("div"); repState.tab = mgState.tab; renderMgmtReports(box); box.querySelector(".club-tabs, .bt-tab-row")?.remove(); root.append(box); return; }
   const bar = el("div", undefined, "panel list-filters"); if (mgState.tab === "summary") bar.append(dateRangeControl(mgState, rerenderInternal, "بازه"), selectFilter("واحد", MG_UNITS, mgState.unit, v => { mgState.unit = v; rerenderInternal(); })); root.append(bar);
   if (mgState.tab === "summary") renderMgSummary(root); else renderMgSheet(root);
 };

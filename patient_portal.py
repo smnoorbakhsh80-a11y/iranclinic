@@ -4,6 +4,7 @@
 - موبایل و کد ملی فقط به‌صورت HMAC با کلید مخفی همین سرور ذخیره می‌شوند (متن خام در دیتابیس نیست).
 - دادهٔ هر بیمار یک «نمای حداقلی» است که پنل کارکنان می‌سازد (نام کوچک، نوبت‌های آینده، باشگاه، وضعیت مدارک)؛ پرونده پزشکی نیست.
 - ورود ناموفق: قفل ۱۵ دقیقه‌ای برای هر شماره بعد از ۵ خطا و برای هر نشانی IP بعد از ۲۰ خطا.
+- دستگاه تازه: کد یک‌بارمصرف پیامکی (۵ دقیقه، ۵ تلاش)؛ بعد از آن دستگاه ۳۰ روز مورد اعتماد است (فقط هش توکن دستگاه ذخیره می‌شود).
 - نشست جدا از کارکنان (کوکی دیگر)؛ ۳۰ دقیقه بی‌کاری، حداکثر ۴ ساعت؛ فقط هش توکن ذخیره می‌شود.
 """
 import hashlib
@@ -23,6 +24,10 @@ LOCK_SECONDS = 15 * 60
 IDLE_SECONDS = 30 * 60
 MAX_SESSION_SECONDS = 4 * 3600
 MAX_VIEW_BYTES = 8 * 1024
+DEVICE_SECONDS = 30 * 86400
+OTP_SECONDS = 5 * 60
+OTP_TRIES = 5
+MAX_OTP_SENDS = 4  # در هر ۱۵ دقیقه برای هر شماره
 MAX_OPEN_REQUESTS = 10
 REQUEST_KINDS = {"booking", "doc"}
 SERVICES = {"surgery": "جراحی چاقی", "therapy": "جراحی درمانی (فتق، کیسه صفرا)", "ampoule": "آمپول لاغری", "nutrition": "تغذیه", "beauty": "زیبایی", "postop": "ویزیت بعد از عمل"}
@@ -84,6 +89,8 @@ class PatientPortal:
             CREATE TABLE IF NOT EXISTS sessions (token_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, start REAL NOT NULL, seen REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, person_id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, status TEXT NOT NULL, created REAL NOT NULL, handled_by TEXT, handled_at REAL, note TEXT);
             CREATE INDEX IF NOT EXISTS requests_status ON requests(status, created);
+            CREATE TABLE IF NOT EXISTS devices (device_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, expires REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS otps (challenge_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, code_h TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL);
             """
         )
 
@@ -131,31 +138,101 @@ class PatientPortal:
         locked = now + LOCK_SECONDS if failures >= limit else 0
         self.db.execute("INSERT OR REPLACE INTO attempts VALUES (?,?,?,?)", (key, 0 if locked else failures, locked, first))
 
-    def login(self, phone, nid, client):
-        phone, nid, now = norm_phone(phone), norm_nid(nid), time.time()
+    def _match(self, phone, nid, client, now):
+        """بیمار را با موبایل و کد ملی پیدا می‌کند؛ خطا شمرده و قفل می‌شود. داخل قفل و تراکنش صدا زده شود."""
         ip_key, phone_key = self._h("ip", client or "-"), self._h("try", phone)
+        if self._locked(ip_key, now) or self._locked(phone_key, now):
+            return "locked"
+        match = None
+        if PHONE.match(phone) and valid_nid(nid):
+            nid_h = self._h("nid", nid)
+            for pid, stored in self.db.execute("SELECT person_id, nid_h FROM directory WHERE phone_h=?", (self._h("phone", phone),)):
+                if hmac.compare_digest(stored, nid_h):
+                    match = pid
+        if not match:
+            self._fail(phone_key, MAX_FAILURES_PHONE, now)
+            self._fail(ip_key, MAX_FAILURES_IP, now)
+        else:
+            self.db.execute("DELETE FROM attempts WHERE k=?", (phone_key,))
+        return match
+
+    def _new_session(self, pid, now):
         token = secrets.token_urlsafe(32)
-        with self._lock, self.db:
-            if self._locked(ip_key, now) or self._locked(phone_key, now):
-                raise PortalError("به‌خاطر ورودهای اشتباه، ورود ۱۵ دقیقه بسته است.", 429)
-            match = None
-            if PHONE.match(phone) and valid_nid(nid):
-                nid_h = self._h("nid", nid)
-                for pid, stored in self.db.execute("SELECT person_id, nid_h FROM directory WHERE phone_h=?", (self._h("phone", phone),)):
-                    if hmac.compare_digest(stored, nid_h):
-                        match = pid
-            if not match:
-                # خطا ثبت و ذخیره می‌شود؛ پیام بیرون از تراکنش داده می‌شود تا قفل برگشت نخورد.
-                self._fail(phone_key, MAX_FAILURES_PHONE, now)
-                self._fail(ip_key, MAX_FAILURES_IP, now)
-            else:
-                self.db.execute("DELETE FROM attempts WHERE k=?", (phone_key,))
-                self.db.execute("DELETE FROM sessions WHERE seen < ? OR start < ?", (now - IDLE_SECONDS, now - MAX_SESSION_SECONDS))
-                self.db.execute("INSERT INTO sessions VALUES (?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), match, now, now))
+        self.db.execute("DELETE FROM sessions WHERE seen < ? OR start < ?", (now - IDLE_SECONDS, now - MAX_SESSION_SECONDS))
+        self.db.execute("INSERT INTO sessions VALUES (?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), pid, now, now))
+        return token
+
+    @staticmethod
+    def _raise_match(match):
+        if match == "locked":
+            raise PortalError("به‌خاطر ورودهای اشتباه، ورود ۱۵ دقیقه بسته است.", 429)
         if not match:
             # پیام یکسان: معلوم نمی‌شود شماره ثبت شده یا کد ملی اشتباه است.
             raise PortalError("شماره موبایل یا کد ملی با پرونده‌ای در کلینیک نمی‌خواند.", 401)
+
+    def login(self, phone, nid, client):
+        """ورود بدون کد پیامکی (وقتی درگاه پیامک تنظیم نشده)."""
+        phone, nid, now = norm_phone(phone), norm_nid(nid), time.time()
+        with self._lock, self.db:
+            match = self._match(phone, nid, client, now)
+            token = self._new_session(match, now) if match and match != "locked" else None
+        self._raise_match(match)
         return token
+
+    def begin(self, phone, nid, client, device=None, sender=None):
+        """ورود دومرحله‌ای: دستگاه مورد اعتماد ← نشست؛ دستگاه تازه ← کد پیامکی به همان شمارهٔ واردشده.
+        خروجی: {"token": ...} یا {"challenge": ...}. sender(phone, code) پیامک را می‌فرستد."""
+        if sender is None:
+            return {"token": self.login(phone, nid, client)}
+        phone, nid, now = norm_phone(phone), norm_nid(nid), time.time()
+        with self._lock, self.db:
+            match = self._match(phone, nid, client, now)
+            if match and match != "locked":
+                self.db.execute("DELETE FROM devices WHERE expires < ?", (now,))
+                self.db.execute("DELETE FROM otps WHERE expires < ?", (now,))
+                trusted = device and len(device) <= 100 and self.db.execute("SELECT 1 FROM devices WHERE device_h=? AND person_id=?", (hashlib.sha256(device.encode()).hexdigest(), match)).fetchone()
+                if trusted:
+                    return {"token": self._new_session(match, now)}
+                send_key = self._h("otp-send", phone)
+                if self._locked(send_key, now):
+                    raise PortalError("کد زیاد درخواست شده؛ ۱۵ دقیقهٔ دیگر امتحان کنید.", 429)
+                self._fail(send_key, MAX_OTP_SENDS, now)
+                code, challenge = f"{secrets.randbelow(10 ** 6):06d}", secrets.token_urlsafe(24)
+                self.db.execute("INSERT INTO otps VALUES (?,?,?,?,0)", (hashlib.sha256(challenge.encode()).hexdigest(), match, self._h("otp", f"{challenge}:{code}"), now + OTP_SECONDS))
+        self._raise_match(match)
+        try:
+            sender(phone, code)
+        except Exception:
+            raise PortalError("ارسال کد پیامکی ممکن نشد؛ کمی بعد دوباره امتحان کنید یا با کلینیک تماس بگیرید.", 503)
+        return {"challenge": challenge}
+
+    def verify(self, challenge, code, client):
+        """کد پیامکی را می‌سنجد؛ درست ← (توکن نشست، توکن دستگاه ۳۰روزه)."""
+        challenge, code, now = str(challenge or "")[:100], re.sub(r"\D", "", str(code or "").translate(_FA))[:6], time.time()
+        ch, ip_key = hashlib.sha256(challenge.encode()).hexdigest(), self._h("ip", client or "-")
+        with self._lock, self.db:
+            if self._locked(ip_key, now):
+                raise PortalError("به‌خاطر ورودهای اشتباه، ورود ۱۵ دقیقه بسته است.", 429)
+            row = self.db.execute("SELECT person_id, code_h, expires, tries FROM otps WHERE challenge_h=?", (ch,)).fetchone()
+            if not row or row[2] < now:
+                self.db.execute("DELETE FROM otps WHERE challenge_h=?", (ch,))
+                expired = True
+            else:
+                expired = False
+                if hmac.compare_digest(row[1], self._h("otp", f"{challenge}:{code}")):
+                    self.db.execute("DELETE FROM otps WHERE challenge_h=?", (ch,))
+                    device = secrets.token_urlsafe(32)
+                    self.db.execute("INSERT OR REPLACE INTO devices VALUES (?,?,?)", (hashlib.sha256(device.encode()).hexdigest(), row[0], now + DEVICE_SECONDS))
+                    return self._new_session(row[0], now), device
+                self._fail(ip_key, MAX_FAILURES_IP, now)
+                if row[3] + 1 >= OTP_TRIES:
+                    self.db.execute("DELETE FROM otps WHERE challenge_h=?", (ch,))
+                    expired = True
+                else:
+                    self.db.execute("UPDATE otps SET tries=tries+1 WHERE challenge_h=?", (ch,))
+        if expired:
+            raise PortalError("کد منقضی شده؛ دوباره وارد شوید تا کد تازه بیاید.", 401)
+        raise PortalError("کد درست نیست.", 401)
 
     def session(self, token):
         if not token or len(token) > 100:

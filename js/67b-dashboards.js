@@ -1,7 +1,7 @@
 "use strict";
 // دو داشبورد ساده (درخواست مدیر ۱۴۰۵/۰۹/۲۱):
 // ۱) نمای کلی مدیر — زیر کارت‌های بخش‌ها: منبع لیدهای این ماه (دونات)، روند تبدیل لید به عمل (خطی، ۶ ماه) و کارهای امروز.
-// ۲) «داشبورد فروش» برای کال‌سنتر — قیف لید، پیش‌بینی هفتهٔ آینده و آخرین لیدها با گرمی و وضعیت.
+// ۲) داشبورد فروش — بالای برگهٔ «فروش و کال‌سنتر» در «گزارش مدیریت» (جای قبلی گزارش فروش؛ تصمیم مدیر ۱۴۰۵/۰۹/۲۲) — قیف لید، پیش‌بینی هفتهٔ آینده و آخرین لیدها با گرمی و وضعیت.
 // رنگ‌ها فقط سایه‌های سرمه‌ای سازمانی؛ هیچ رنگ تازه‌ای ساخته نمی‌شود.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -79,13 +79,13 @@ if (typeof renderOverviewV2 === "function") renderOverviewV2 = (orig => async fu
 // ── داشبورد فروش (کال‌سنتر) ───────────────────────────────
 const sdState = { preset: "month", ...rangeFor("month"), owner: "all", source: "all" };
 
-function renderSalesDash() {
-  const root = byId("sd-root"); if (!root) return; root.replaceChildren(); root.classList.add("dash-soft");
+function renderSalesDash(root, rerender) {
+  if (!root) return; const again = rerender || (() => renderSalesDash(root)); root.replaceChildren(); root.classList.add("dash-soft");
   const all = dashLeadRows(), owners = [...new Set(all.map(r => r.l.owner).filter(Boolean))], sources = [...new Set(all.map(r => r.l.source).filter(Boolean))];
   const bar = el("div", undefined, "panel list-filters");
-  bar.append(dateRangeControl(sdState, renderSalesDash, "تاریخ ورود لید"),
-    selectFilter("کارشناس", [["all", "همه"], ...owners.map(o => [o, o])], sdState.owner, v => { sdState.owner = v; renderSalesDash(); }),
-    selectFilter("منبع", [["all", "همه"], ...sources.map(s => [s, s])], sdState.source, v => { sdState.source = v; renderSalesDash(); }));
+  bar.append(dateRangeControl(sdState, again, "تاریخ ورود لید"),
+    selectFilter("کارشناس", [["all", "همه"], ...owners.map(o => [o, o])], sdState.owner, v => { sdState.owner = v; again(); }),
+    selectFilter("منبع", [["all", "همه"], ...sources.map(s => [s, s])], sdState.source, v => { sdState.source = v; again(); }));
   root.append(bar);
   const rows = all.filter(({ l, s }) => (sdState.preset === "all" || inRange(s.received, sdState)) && (sdState.owner === "all" || l.owner === sdState.owner) && (sdState.source === "all" || l.source === sdState.source));
   const answered = rows.filter(r => r.s.result && !r.s.q.noanswer), booked = rows.filter(r => r.s.a), came = rows.filter(r => r.s.a?.status === "arrived" || r.s.done || r.s.planned), done = rows.filter(r => r.s.done);
@@ -122,12 +122,10 @@ function renderSalesDash() {
   for (const h of ["نام", "منبع", "کارشناس", "گرمی", "وضعیت", "تاریخ ورود"]) head.append(el("th", h));
   const thead = el("thead"); thead.append(head); t.append(thead, body); table.append(t); recent.append(table);
   for (const { l, s } of rows.slice().sort((a, b) => String(b.s.received).localeCompare(String(a.s.received))).slice(0, 8)) {
-    const tr = el("tr"), name = el("td"); name.append(action(person(l.personId), () => openOperatorLead(l, "salesdash"), "row-open"));
+    const tr = el("tr"), name = el("td"); name.append(action(person(l.personId), () => openOperatorLead(l, "mgmtreport"), "row-open"));
     const w = el("td"), st = el("td"); w.append(leadWarmthTag(leadWarmth(l, s))); st.append(ccStatusTag(s));
     tr.append(name, el("td", l.source || "—"), el("td", l.owner || "—"), w, st, el("td", s.received ? jalaliText(s.received) : "—")); body.append(tr);
   }
   if (!body.children.length) emptyRow(body, "در این بازه لیدی نیست. بازهٔ تاریخ را بزرگ‌تر کنید.", 6);
   root.append(recent);
 }
-document.addEventListener("clinic:view", e => { if (e.detail === "salesdash") renderSalesDash(); });
-if (location.hash === "#salesdash") renderSalesDash();

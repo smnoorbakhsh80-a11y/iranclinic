@@ -266,7 +266,7 @@ function renderOperatorSheets() {
   for (const [view, owner] of Object.entries(operatorViews)) {
     if(demo.state.importedAban&&document.querySelector(".view.active")?.id!==`view-${view}`)continue;
     const root = byId(`${view}-table`), showAuto = root.classList.contains("show-automatic"); root.replaceChildren();
-    const state = ccView[view] ||= { preset: "all", from: "", to: "", queue: "all", source: "all", open: null };
+    const state = ccView[view] ||= { preset: "all", from: "", to: "", queue: "today", source: "all", open: null }; // پیش‌فرض: پیگیری‌های سررسید تا امروز (قاعدهٔ طراحی)
     const amp = owner === "مسئول آمپول", adapt = f => owner === "محسنی‌پور" ? ({ "تاریخ پیگیری اولیه": "تاریخ پیگیری", "نتیجه پیگیری اولیه": "نتیجه پیگیری" }[f] || f) : f;
     const fields = amp ? ampouleSheetFields : callCenterFields.map(adapt);
     const readonly = new Set(["نام و نام خانوادگی", "شماره تماس", "منبع لید", "خدمت مورد نظر", "تاریخ دریافت لید", "تاریخ ورود (شمسی)", "شماره لید", "تاریخ میلادی", "هفته", "وضعیت زمانی", "روز هفته", "حضور در مطب", "حضور یا عدم حضور در نوبت", "ساعت نوبت یا ویزیت", "تاریخ ثبت در دایرکت (از لید ستایش)", "توضیحات ورودی", "تاریخ نوبت", "نوبت عمل (قوتی)", "مدارک قبل عمل", "عمل شده", "تاریخ عمل شده", ...generatedFields]);
@@ -283,6 +283,8 @@ function renderOperatorSheets() {
     const queues = amp ? ccQueues.filter(([k]) => !["docs", "operated", "waiting"].includes(k)) : ccQueues;
     if (!queues.some(([k]) => k === state.queue)) state.queue = "all";
     const rows = leads.map(l => ({ l, s: ccState(l) }));
+    // اولین باز شدن: پیگیری سررسید؛ اگر خالی بود «بدون نتیجه»، وگرنه همه. بعد از انتخاب دستی کاربر، دست نمی‌خورد.
+    if (!state.queuePicked) { state.queuePicked = true; state.queue = ["today", "new"].find(q => queues.some(([k]) => k === q) && rows.some(r => ccMatches(r.s, q, state))) || "all"; }
     const bar = el("div", undefined, "panel list-filters");
     bar.append(dateRangeControl(state, renderOperatorSheets));
     const queueLabel = el("label", "صف"), queue = el("select");
@@ -362,6 +364,16 @@ function ccNewLead(view, owner) {
     }
   };
   personSelect.addEventListener("change", updateIdentity);
+  // هشدار زنده: شمارهٔ تکراری پیش از ثبت دیده می‌شود؛ همان مراجع انتخاب یا پروندهٔ لید قبلی باز می‌شود.
+  const dupBox = el("p", "", "data-message warning cc-dup-hint"); dupBox.hidden = true; phoneInput.closest("label").after(dupBox);
+  phoneInput.addEventListener("input", () => {
+    const ph = String(phoneInput.value || "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[\s()-]/g, "").replace(/^\+98/, "0");
+    const p = /^09\d{9}$/.test(ph) && demo.people.find(x => x.phone === ph), lead = p && demo.state.leads.filter(l => l.personId === p.id).at(-1);
+    dupBox.hidden = !p; if (!p) return;
+    dupBox.replaceChildren(el("span", `این شماره قبلاً ثبت شده: ${p.name}${lead ? ` · مسئول ${lead.owner || "—"}` : ""}. `),
+      action("انتخاب همین مراجع", () => { personSelect.value = p.id; updateIdentity(); dupBox.hidden = true; }, "text-button"));
+    if (lead && typeof openOperatorLead === "function") dupBox.append(action("باز کردن پروندهٔ قبلی", () => openOperatorLead(lead, view), "text-button"));
+  });
   updateIdentity();
   const date = field(amp ? "تاریخ ورود (شمسی)" : "تاریخ دریافت لید", el("input")); date.value = sheetDate(todayISO); date.inputMode = "numeric";
   const sourceChoices = amp ? ampouleOptions["منبع لید"].filter(s => demo.sources.includes(s)) : demo.sources;

@@ -28,6 +28,15 @@
         <button class="pp-primary" type="submit">ورود</button>
         <p id="pp-login-msg" class="pp-msg" role="alert"></p>
       </form>
+      <form id="pp-otp-form" novalidate hidden>
+        <p class="pp-muted">کد ۶ رقمی به شماره‌ای که نوشتید پیامک شد. این دستگاه تا ۳۰ روز دیگر کد نمی‌خواهد.</p>
+        <label>کد پیامکی
+          <input id="pp-otp" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        </label>
+        <button class="pp-primary" type="submit">تأیید و ورود</button>
+        <button id="pp-otp-back" class="pp-link" type="button">شماره را اشتباه نوشتم</button>
+        <p id="pp-otp-msg" class="pp-msg" role="alert"></p>
+      </form>
       <p class="pp-muted pp-small">بعد از ۵ ورود اشتباه، ورود ۱۵ دقیقه بسته می‌شود. اگر شماره یا کد ملی شما در کلینیک ثبت نشده، با پذیرش تماس بگیرید.</p>
     </section>
 

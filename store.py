@@ -103,6 +103,12 @@ class Store:
             except sqlite3.IntegrityError:
                 return False
 
+    def unmark_sent(self, key):
+        """ارسال ناموفق: علامت برداشته می‌شود تا دفعهٔ بعد دوباره امتحان شود."""
+        with self.lock:
+            self.db.execute("DELETE FROM sent WHERE key=?", (str(key)[:300],))
+            self.db.commit()
+
     def stats(self):
         n, d = self.db.execute("SELECT COUNT(*), SUM(deleted) FROM records").fetchone()
         return {"records": n or 0, "deleted": d or 0, "version": self.version()}

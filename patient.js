@@ -16,14 +16,14 @@
   async function api(path, body) {
     const r = await fetch(path, body === undefined ? { credentials: "same-origin", cache: "no-store" } : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401 && path !== "/api/patient/login") { show(null); throw Error("زمان ورود تمام شده؛ دوباره وارد شوید."); }
+    if (r.status === 401 && !["/api/patient/login", "/api/patient/verify"].includes(path)) { show(null); throw Error("زمان ورود تمام شده؛ دوباره وارد شوید."); }
     if (!r.ok) throw Error(j.error || "ارتباط برقرار نشد؛ دوباره امتحان کنید.");
     return j;
   }
 
   function show(me) {
     $("pp-login").hidden = !!me; $("pp-app").hidden = !me; $("pp-logout").hidden = !me;
-    if (!me) { $("pp-nid").value = ""; return; }
+    if (!me) { $("pp-nid").value = ""; otpMode(false); return; }
     $("pp-hello").textContent = me.name ? `${me.name} عزیز، خوش آمدید` : "خوش آمدید";
     const appts = $("pp-appts"); appts.replaceChildren();
     for (const a of me.appointments || []) appts.append(li(`${dayLabel(a.date)}${a.time ? ` · ساعت ${fa(a.time)}` : ""}`, [a.service, a.department].filter(Boolean).join(" · ")));
@@ -62,8 +62,22 @@
     if (!/^(0?9\d{9}|989\d{9})$/.test(phone)) return say("pp-login-msg", "شماره موبایل را کامل بنویسید.", true);
     if (nid.length !== 10) return say("pp-login-msg", "کد ملی ۱۰ رقم است.", true);
     const btn = e.submitter; btn.disabled = true; say("pp-login-msg", "");
-    try { await api("/api/patient/login", { phone, nid }); await refresh(); }
+    try { const r = await api("/api/patient/login", { phone, nid }); if (r.otp) { challenge = r.challenge; otpMode(true); } else await refresh(); }
     catch (err) { say("pp-login-msg", err.message, true); }
+    finally { btn.disabled = false; }
+  });
+
+  // دستگاه تازه: کد پیامکی؛ بعد از تأیید، این مرورگر ۳۰ روز مورد اعتماد است.
+  let challenge = "";
+  function otpMode(on) { $("pp-login-form").hidden = on; $("pp-otp-form").hidden = !on; $("pp-otp").value = ""; say("pp-otp-msg", ""); if (on) $("pp-otp").focus(); else challenge = ""; }
+  $("pp-otp-back").addEventListener("click", () => otpMode(false));
+  $("pp-otp-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = en($("pp-otp").value).replace(/\D/g, "");
+    if (code.length !== 6) return say("pp-otp-msg", "کد ۶ رقم است.", true);
+    const btn = e.submitter; btn.disabled = true; say("pp-otp-msg", "");
+    try { await api("/api/patient/verify", { challenge, code }); await refresh(); }
+    catch (err) { say("pp-otp-msg", err.message, true); if (/منقضی|دوباره وارد/.test(err.message)) setTimeout(() => otpMode(false), 1800); }
     finally { btn.disabled = false; }
   });
 

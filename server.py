@@ -60,6 +60,7 @@ FINANCE_FILES = {
 MANAGER_COOKIE = "icos_manager_session"
 USER_COOKIE = "icos_user_session"
 PATIENT_COOKIE = "icos_patient_session"
+PATIENT_DEVICE_COOKIE = "icos_patient_device"
 MANAGER_SESSION_SECONDS = 30 * 60
 MANAGER_LOCKOUT_SECONDS = 15 * 60
 MANAGER_MAX_FAILURES = 5
@@ -79,6 +80,11 @@ ASSET_TYPES = {
     "/patient": ("patient.html", "text/html; charset=utf-8"),
     "/patient.js": ("patient.js", "text/javascript; charset=utf-8"),
     "/patient.css": ("patient.css", "text/css; charset=utf-8"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/icons/icon-192.png": ("icons/icon-192.png", "image/png"),
+    "/icons/icon-512.png": ("icons/icon-512.png", "image/png"),
+    "/icons/icon.svg": ("icons/icon.svg", "image/svg+xml"),
     "/fonts/Vazirmatn-Regular.woff2": ("fonts/Vazirmatn-Regular.woff2", "font/woff2"),
     "/fonts/Vazirmatn-SemiBold.woff2": ("fonts/Vazirmatn-SemiBold.woff2", "font/woff2"),
     "/fonts/Vazirmatn-Bold.woff2": ("fonts/Vazirmatn-Bold.woff2", "font/woff2"),
@@ -166,6 +172,7 @@ SCRIPT_FILES = (
     "js/64-store.js",
     "js/45-command.js",
     "js/90-polish.js",
+    "js/90b-ux-pass.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -247,6 +254,58 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
 }
+
+
+# ── گزارش دسترسی به پرونده‌ها: چه کسی کدام پرونده را دید یا تغییر داد ─────────────
+# فقط شناسهٔ داخلی پرونده (نه نام، موبایل یا کد ملی) و نام کاربری؛ فایل JSONL فقط‌افزودنی با دسترسی ۶۰۰.
+AUDIT_LOCK = threading.Lock()
+AUDIT_ACTIONS = {"view": "دیدن", "edit": "ثبت تغییر", "export": "خروجی اکسل"}
+
+
+def _audit_path():
+    folder = Path(os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "audit.jsonl"
+
+
+def audit_append(username, events):
+    if not isinstance(events, list):
+        return 0
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    lines = []
+    for e in events[:20]:
+        if not isinstance(e, dict) or e.get("a") not in AUDIT_ACTIONS:
+            continue
+        ref, view = str(e.get("r") or "")[:64], str(e.get("v") or "")[:40]
+        if not re.fullmatch(r"[\w:.-]{1,64}", ref) or not re.fullmatch(r"[\w-]{0,40}", view):
+            continue
+        lines.append(json.dumps({"t": now, "u": str(username)[:40], "a": e["a"], "r": ref, "v": view}, ensure_ascii=False))
+    if lines:
+        path = _audit_path()
+        with AUDIT_LOCK:
+            if path.exists() and path.stat().st_size > 20 * 1024 * 1024:
+                path.replace(path.with_suffix(".jsonl.1"))
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+    return len(lines)
+
+
+def audit_read(days=7, limit=5000):
+    path = _audit_path()
+    if not path.exists():
+        return []
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=max(1, min(days, 90)))).isoformat(timespec="seconds")
+    out = []
+    with AUDIT_LOCK, open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("t", "") >= since:
+                out.append(row)
+    return out[-limit:][::-1]
 
 
 def _nb_origin():
@@ -1383,7 +1442,8 @@ class PortalHandler(BaseHTTPRequestHandler):
                 value = value + f"; frame-src {_nb_origin()}"
             self.send_header(name, value)
         for name, value in (extra_headers or {}).items():
-            self.send_header(name, value)
+            for v in (value if isinstance(value, list) else [value]):
+                self.send_header(name, v)
         self.end_headers()
         self.wfile.write(payload)
 
@@ -1619,6 +1679,13 @@ class PortalHandler(BaseHTTPRequestHandler):
         if path.startswith("/api/patient/"):
             self._patient_get(path)
             return
+        if path == "/api/audit":
+            if not self._is_manager():
+                self._send(403, json.dumps({"error": "فقط مدیر."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            days = dict(parse_qsl(urlsplit(self.path).query)).get("days", "7")
+            self._send(200, json.dumps(audit_read(int(days) if days.isdigit() else 7), ensure_ascii=False), "application/json; charset=utf-8")
+            return
         if path == "/api/files/get":
             u = self._user()
             fid = dict(parse_qsl(urlsplit(self.path).query)).get("id", "")
@@ -1753,8 +1820,9 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/auth/login", "/api/auth/logout", "/api/auth/password",
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
-            "/api/patient/login", "/api/patient/logout", "/api/patient/request", "/api/patient/upload",
+            "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload",
             "/api/patient/sync", "/api/patient/requests/update",
+            "/api/audit", "/api/brief/send",
         }
         if path not in allowed_paths:
             self._send(404, "یافت نشد.", "text/plain; charset=utf-8")
@@ -1807,6 +1875,42 @@ class PortalHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/api/patient/"):
             self._patient_post(path, payload if isinstance(payload, dict) else {})
+            return
+
+        if path == "/api/audit":
+            u = self._user()
+            if not u or u.get("mustChange"):
+                self._send(401, json.dumps({"error": "وارد شوید."}, ensure_ascii=False), "application/json; charset=utf-8")
+                return
+            n = audit_append(u.get("username", ""), (payload or {}).get("events") if isinstance(payload, dict) else None)
+            self._send(200, json.dumps({"saved": n}), "application/json; charset=utf-8")
+            return
+
+        if path == "/api/brief/send":
+            # گزارش صبح ساعت ۸ برای مدیر: فقط عددهای تجمیعی؛ روزی یک بار؛ شماره از متغیر محیطی، نه از کد.
+            js = "application/json; charset=utf-8"
+            if not (self._is_manager() or self._can("reports") or self._can("fin")):
+                self._send(403, json.dumps({"error": "دسترسی ندارید."}, ensure_ascii=False), js)
+                return
+            phone, text = os.environ.get("CLINIC_MANAGER_PHONE", ""), str((payload or {}).get("text", "")).strip() if isinstance(payload, dict) else ""
+            if not re.fullmatch(r"09\d{9}", phone):
+                self._send(503, json.dumps({"error": "شمارهٔ مدیر روی سرور تنظیم نشده است."}, ensure_ascii=False), js)
+                return
+            if not 10 <= len(text) <= 600 or re.search(r"09\d{9}|\d{10}", text.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))):
+                self._send(400, json.dumps({"error": "متن گزارش معتبر نیست."}, ensure_ascii=False), js)
+                return
+            day = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3, minutes=30))).date().isoformat()
+            key = f"brief:{day}"
+            if not getattr(self, "store", None) or not self.store.mark_sent(key):
+                self._send(200, json.dumps({"status": "duplicate"}), js)
+                return
+            try:
+                integrations.send_sms({"to": phone, "text": text, "line": "line-service"})
+            except integrations.IntegrationError as exc:
+                self.store.unmark_sent(key)
+                self._send(502, json.dumps({"error": str(exc)}, ensure_ascii=False), js)
+                return
+            self._send(200, json.dumps({"status": "sent"}), js)
             return
 
         if path in ("/api/integrations/sms/send", "/api/integrations/bale/send"):
@@ -2051,9 +2155,21 @@ class PortalHandler(BaseHTTPRequestHandler):
         """همگام‌سازی فهرست و رسیدگی به درخواست‌ها: مدیر، پذیرش و نوبت‌دهی."""
         return self._is_manager() or self._can("reception") or self._can("booking")
 
-    def _patient_cookie(self, token, age):
+    def _patient_cookie(self, token, age, device=None):
         secure = "; Secure" if (self.headers.get("X-Forwarded-Proto", "") == "https" or os.environ.get("CLINIC_PUBLIC_HOSTS")) else ""
-        return {"Set-Cookie": f"{PATIENT_COOKIE}={token}; Path=/api/patient/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}"}
+        cookies = [f"{PATIENT_COOKIE}={token}; Path=/api/patient/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}"]
+        if device:
+            cookies.append(f"{PATIENT_DEVICE_COOKIE}={device}; Path=/api/patient/; HttpOnly; SameSite=Strict; Max-Age={patient_portal.DEVICE_SECONDS}{secure}")
+        return {"Set-Cookie": cookies}
+
+    @staticmethod
+    def _patient_otp_sender():
+        """کد ورود بیمار با همان درگاه پیامک پنل؛ اگر درگاه تنظیم نشده یا CLINIC_PATIENT_OTP=off، ورود بدون کد می‌ماند."""
+        if os.environ.get("CLINIC_PATIENT_OTP", "on") == "off":
+            return None
+        if not (os.environ.get("CLINIC_SMS_PROVIDER") in ("melipayamak", "payamresan") or (os.environ.get("CLINIC_SMS_URL") and os.environ.get("CLINIC_SMS_KEY"))):
+            return None
+        return lambda phone, code: integrations.send_sms({"to": phone, "text": f"کد ورود پنل بیماران کلینیک: {code}\nاین کد را به کسی ندهید.", "line": "line-service"})
 
     def _patient_get(self, path):
         js = "application/json; charset=utf-8"
@@ -2087,8 +2203,15 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
         try:
             if path == "/api/patient/login":
-                token = portal.login(payload.get("phone"), payload.get("nid"), self._client())
-                self._send(200, json.dumps({"ok": True}), js, self._patient_cookie(token, patient_portal.MAX_SESSION_SECONDS))
+                out = portal.begin(payload.get("phone"), payload.get("nid"), self._client(), self._cookie(PATIENT_DEVICE_COOKIE), self._patient_otp_sender())
+                if "challenge" in out:
+                    self._send(200, json.dumps({"otp": True, "challenge": out["challenge"]}), js)
+                else:
+                    self._send(200, json.dumps({"ok": True}), js, self._patient_cookie(out["token"], patient_portal.MAX_SESSION_SECONDS))
+                return
+            if path == "/api/patient/verify":
+                token, device = portal.verify(payload.get("challenge"), payload.get("code"), self._client())
+                self._send(200, json.dumps({"ok": True}), js, self._patient_cookie(token, patient_portal.MAX_SESSION_SECONDS, device))
                 return
             if path == "/api/patient/logout":
                 portal.logout(self._cookie(PATIENT_COOKIE))

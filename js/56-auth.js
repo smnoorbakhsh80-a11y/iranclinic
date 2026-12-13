@@ -8,13 +8,13 @@ const session = { authorized: false, demo: true, user: null, roster: [], roles: 
 // دسترسی ← گروه منو یا صفحه
 const permGroups = { sales: "nav-sales-items", booking: "nav-booking-items", reception: "nav-reception-items", doctor: "nav-doctor-items", support: "nav-support-items", beauty: "nav-beauty-items", club: "nav-club-items", fin: "nav-fin-items", marketing: "nav-marketing-items", reports: "nav-reports-items", tools: "nav-tools-items" };
 // دسترسی هر صفحهٔ فضای بیمار (مستقل از گروه منو؛ چند دسترسی = هر کدام کافی است)
-const patientViewPerms = { salesdash: ["sales", "reports"], ccsalmani: "sales", ccmohseni: "sales", ccampoule: ["sales","ampoule"], surgeryleads: "sales", ampoulepool: ["sales","ampoule"], instagramleads: "sales", websiteintake: "sales", saleswork: "sales", consults: ["sales", "doctor"],
+const patientViewPerms = { ccsalmani: "sales", ccmohseni: "sales", ccampoule: ["sales","ampoule"], surgeryleads: "sales", ampoulepool: ["sales","ampoule"], instagramleads: "sales", websiteintake: "sales", saleswork: "sales", consults: ["sales", "doctor"],
   appointments: ["booking","support"], clinicday: "booking", schedule: ["booking", "doctor", "reception"], reception: "reception", admitted: "reception", intake: "reception", billing: ["finance-p", "fin-reception"], patientaccount: ["finance-p", "fin-reception"],
   hospital: ["doctor", "surgery"], preopcheck: ["doctor", "reception", "preop", "surgery"], patientfinance: ["finance-p", "surgery"], doctor: ["doctor", "surgery"], surgerycontrol: ["finance-p", "surgery"],
   supportvisits: "support", postop: "support", nutrition: ["support", "sales"], groupsessions: "support", beautycalls: "beauty", beautyconsult: "beauty", beautysales: "beauty", beautyrepeat: "beauty", beautyfile: "beauty", ampoulefile: ["ampoule", "support", "doctor", "sales"], beautyentry: "beauty",
   club: "club", sms: "club", voip: ["club", "sales", "reception", "support"] };
 // قوتی (room-fin): فقط دیدن چک، اقساط، شرکت‌ها و صرافی، تحلیل ماهانهٔ عمل و بنچمارک؛ ثبت مالی همچنان فقط برای نقش‌های مالی.
-const permViews = { "fin-cheques": ["fin", "room-fin"], "fin-installments": ["fin", "room-fin"], "fin-treasury": ["fin", "room-fin"], "fin-surgerymonth": ["fin", "room-fin", "surgery"], "fin-reports": ["fin", "room-fin"], mgmtreport: ["reports"], benchmark: ["reports", "room-fin"], contentsheet:"marketing", adsmanual:"marketing", reportsmgmt:"reports", ...patientViewPerms, mydesk: "desk", referrals: "desk", myagenda: "desk", myreport: "desk", inbox: "inbox", overview: "overview", workdesk: "workdesk", admin: "admin", planner: "planner", minutes: "minutes", chat: "chat", letters: "letters", unitreports: "unitreports", planner: "planner", minutes: "minutes", chat: "chat", letters: "letters", unitreports: "unitreports", payroll: "payroll", account: "account", users: "*", scenarios: "*", demowalkthrough: "*", integrationmap: "*" };
+const permViews = { auditlog: "*", demowalkthrough: "*", integrationmap: "*", scenarios: "*", "fin-cheques": ["fin", "room-fin"], "fin-installments": ["fin", "room-fin"], "fin-treasury": ["fin", "room-fin"], "fin-surgerymonth": ["fin", "room-fin", "surgery"], "fin-reports": ["fin", "room-fin"], mgmtreport: ["reports"], benchmark: ["reports", "room-fin"], contentsheet:"marketing", adsmanual:"marketing", reportsmgmt:"reports", ...patientViewPerms, mydesk: "desk", referrals: "desk", myagenda: "desk", myreport: "desk", inbox: "inbox", overview: "overview", workdesk: "workdesk", admin: "admin", planner: "planner", minutes: "minutes", chat: "chat", letters: "letters", unitreports: "unitreports", planner: "planner", minutes: "minutes", chat: "chat", letters: "letters", unitreports: "unitreports", payroll: "payroll", account: "account", users: "*", scenarios: "*", demowalkthrough: "*", integrationmap: "*" };
 function rosterFor(staffId) { return session.roster.find(r => r.staffId === staffId); }
 function permsFor(staffId) {
   if (!session.demo && session.user && (session.user.role !== "manager" || staffId === session.user.staffId)) return session.user.perms;
@@ -34,7 +34,7 @@ function canView(view) { if (view === "overview" && session.authorized && !sessi
 function applyPermNav() {
   // هر آیتم با دسترسی خودش؛ گروهی که هیچ آیتم مجاز ندارد پنهان می‌شود.
   for (const item of document.querySelectorAll(".nav-subitem[data-view]")) item.hidden = !canView(item.dataset.view);
-  for (const g of document.querySelectorAll(".nav-group")) { const gid = g.querySelector("[data-toggle-group]")?.getAttribute("aria-controls"); g.hidden = gid === "nav-design-items" ? !can("*") : ![...g.querySelectorAll(".nav-subitem[data-view]")].some(i => !i.hidden); }
+  for (const g of document.querySelectorAll(".nav-group")) { const gid = g.querySelector("[data-toggle-group]")?.getAttribute("aria-controls"); g.hidden = ![...g.querySelectorAll(".nav-subitem[data-view]")].some(i => !i.hidden); }
   for (const item of document.querySelectorAll(".nav-list > .nav-item[data-view]")) item.hidden = !canView(item.dataset.view);
   const sw = byId("nav-show-all"); if (sw) sw.hidden = true; // دسترسی با نقش است، نه با دکمه
 }
@@ -87,6 +87,7 @@ async function startSession() {
     if (session.user.role === "manager" && typeof restoreManagerSession === "function") restoreManagerSession();
     if (typeof loadCrmReceptionSpec === "function") session.crmReception = await loadCrmReceptionSpec();
     if (["manager"].includes(session.user.role) || session.user.perms.includes("fin") || session.user.perms.includes("beauty")) session.finance = typeof loadFinanceSnapshot === "function" ? await loadFinanceSnapshot() : null;
+    document.body.classList.add("real-session"); // اجرای واقعی: انتخاب کاربر و دکمهٔ نام تکراری پنهان؛ فقط منوی آدمک
     const sel = byId("internal-me"); internal.me = session.user.staffId; if (sel) { if (![...sel.options].some(o => o.value === internal.me)) sel.append(new Option(session.user.name, internal.me)); sel.value = internal.me; sel.disabled = session.user.role !== "manager"; sel.dispatchEvent(new Event("change")); }
     if (typeof loadFinanceUploads === "function" && (session.user.role === "manager" || session.user.perms.includes("fin"))) session.uploads = await loadFinanceUploads();
     if (typeof loadFinanceMonth === "function" && (session.user.role === "manager" || session.user.perms.includes("fin"))) session.month = await loadFinanceMonth();

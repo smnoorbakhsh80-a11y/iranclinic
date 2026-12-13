@@ -178,7 +178,7 @@ function makeExcelWorkbook(sheets){
 }
 const dataToolState=new Map();
 function enhanceActiveLists(){
- const view=document.querySelector('.view.active');if(!view||view.id==='view-salesdash')return; // داشبورد فهرست جست‌وجوپذیر ندارد
+ const view=document.querySelector('.view.active');if(!view)return;
  const normal=value=>normalizeDigits(String(value??'')).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
  const cellValue=cell=>{const copy=cell.cloneNode(true);for(const control of copy.querySelectorAll('input,select,textarea'))control.replaceWith(document.createTextNode(control.type==='checkbox'?(control.checked?'بله':'خیر'):control.tagName==='SELECT'?Array.from(control.selectedOptions).map(o=>o.textContent).join('، '):control.value));for(const n of copy.querySelectorAll('button:not(.row-open),.data-tools,details:not([open])'))n.remove();return copy.textContent.trim();};
  const visible=node=>{for(let p=node;p&&p!==view;p=p.parentElement)if(p.hidden||(p.tagName==='DETAILS'&&!p.open))return false;return true;};

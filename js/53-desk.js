@@ -103,7 +103,7 @@ function renderDesk() {
   const unit = myUnit(), Q = deskQueues(), todo = Q.filter(x => x.n), idle = Q.filter(x => !x.n);
   root.append(el("p", `${myName()} · ${units[unit]} — ${todo.length ? `${faDigits(todo.reduce((a, x) => a + x.n, 0))} کار در ${faDigits(todo.length)} صف` : "کاری در صف شما نیست."}`, "data-message"));
   const grid = el("div", undefined, "desk-grid");
-  for (const x of todo) { const card = el("article", undefined, "panel desk-card"); card.append(el("strong", faDigits(x.n)), el("span", x.title), ...(x.hint ? [el("small", x.hint, "muted")] : []), action("رفتن", () => { x.prep?.(); navigateToView(x.view); }, "text-button")); grid.append(card); }
+  for (const x of todo) { const card = el("article", undefined, "panel desk-card"); card.append(el("strong", faDigits(x.n)), el("span", x.title), ...(x.hint ? [el("small", x.hint, "muted")] : []), action("رفتن", () => { x.prep?.(); navigateToView(x.view); }, "text-button")); card.addEventListener("click", e => { if (!e.target.closest("button")) card.querySelector(".text-button").click(); }); grid.append(card); }
   root.append(grid);
   if (idle.length) root.append(el("p", `بدون کار: ${idle.map(x => x.title).join("، ")}`, "muted"));
   const internalTodo = (typeof myTaskBuckets === "function" ? myTaskBuckets() : null);
