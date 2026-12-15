@@ -147,8 +147,11 @@ function surgeryFinanceForm(s){
   const list=choiceList(kind,key);if(!list)return null;const s=el('select');options(s,[{id:'',name:'انتخاب کنید'},...[...new Set([...(value&&!list.includes(value)?[value]:[]),...list])].map(v=>({id:v,name:v}))],value||'');return s;}
  // «واریز به»: هر واریز فقط یکی از «حساب» (بانک/صرافی/حساب واسط) یا «طرف حساب»؛ «کسر سهم»: بیمارستان ۱۰٪ + شرکت ۶٪ یا فقط شرکت ۶٪ (خودکار)
  function specialSelect(key,data){if(key==='payTo'){const s=el('select');options(s,['حساب','طرف حساب'],data.payTo==='counterparty'||(!data.account&&data.counterparty)?'طرف حساب':'حساب');return s;}
-  if(key==='share'){const s=el('select');options(s,[{id:'',name:'بدون کسر'},{id:'h10c6',name:'بیمارستان ۱۰٪ + شرکت ۶٪'},{id:'c6',name:'فقط شرکت ۶٪'}],data.share||(data.tax?'h10c6':''));return s;}return null;}
- const SHARE={h10c6:{hospital:.10,company:.06},c6:{hospital:0,company:.06}};
+  if(key==='share'){const s=el('select');options(s,shareOpts(),data.share||(data.tax?'h10c6':''));return s;}return null;}
+ // درصد سهم بیمارستان و شرکت پیش‌فرض ۱۰ و ۶ است و در فرم قابل ویرایش؛ نام گزینه‌ها و مبلغ ردیف‌ها با آن هم‌گام می‌شود
+ const PCT={h:Number(saved.hospitalPct??10),c:Number(saved.companyPct??6)};
+ const SHARE={get h10c6(){return {hospital:PCT.h/100,company:PCT.c/100};},get c6(){return {hospital:0,company:PCT.c/100};}};
+ const shareOpts=()=>[{id:'',name:'بدون کسر'},{id:'h10c6',name:`بیمارستان ${faDigits(String(PCT.h))}٪ + شرکت ${faDigits(String(PCT.c))}٪`},{id:'c6',name:`فقط شرکت ${faDigits(String(PCT.c))}٪`}];
  function wireRow(tr,kind){const f=k=>tr.querySelector(`[data-key="${k}"]`),pay=f('payTo');
   if(pay){const sync=()=>{const acc=pay.value==='حساب';f('account').closest('td').classList.toggle('pay-off',!acc);f('counterparty').closest('td').classList.toggle('pay-off',acc);if(acc)f('counterparty').value='';else f('account').value='';};pay.addEventListener('change',()=>{sync();update();});sync();}
   if(kind==='equipmentPayments'){const share=f('share'),ta=f('taxAmount');ta.readOnly=true;let tax=tr.querySelector('[data-key="tax"]');if(!tax){tax=el('input');tax.type='checkbox';tax.dataset.key='tax';tax.hidden=true;share.closest('td').append(tax);}
@@ -170,7 +173,12 @@ function surgeryFinanceForm(s){
  paymentTable('equipmentPayments','پرداخت هزینهٔ تجهیزات',['مبلغ (ریال)','واریز به','حساب','طرف حساب','توضیحات','کسر سهم','مبلغ کسر (خودکار)','چک']);
  form.append(el('p','هزینهٔ اتاق عمل (اور) یعنی مبلغ جداگانه بابت اتاق یا تیم اتاق عمل؛ مبلغ تجهیزات و بدهی بیمارستان در همین بخش دوباره ثبت نمی‌شوند.','muted'));
  paymentTable('roomPayments','پرداخت هزینهٔ اتاق عمل (اور)',['مبلغ (ریال)','نحوه تسویه','واریز به','حساب','طرف حساب','توضیحات','چک']);
- const hospital=el('fieldset',undefined,'bt-section'),grid=el('div',undefined,'bt-grid');hospital.append(el('legend','بیمارستان و سهم شرکت'));for(const [key,label,type] of [['hospitalTax','سهم بیمارستان ۱۰٪ (ریال، خودکار)','amount'],['companyShare','سهم شرکت ۶٪ (ریال، خودکار)','amount']])grid.append(scalar(key,label,saved[key]??'',type));fields.hospitalTax.readOnly=fields.companyShare.readOnly=true;hospital.append(grid);form.append(hospital);
+ const hospital=el('fieldset',undefined,'bt-section'),grid=el('div',undefined,'bt-grid');hospital.append(el('legend','بیمارستان و سهم شرکت'));for(const [key,label,type] of [['hospitalTax','سهم بیمارستان (ریال، خودکار)','amount'],['companyShare','سهم شرکت (ریال، خودکار)','amount']])grid.append(scalar(key,label,saved[key]??'',type));fields.hospitalTax.readOnly=fields.companyShare.readOnly=true;
+ for(const [key,label,def,field] of [['hospitalPct','درصد سهم بیمارستان (٪)',10,'h'],['companyPct','درصد سهم شرکت (٪)',6,'c']]){const i=el('input');i.inputMode='decimal';i.maxLength=6;i.value=faDigits(String(saved[key]??def));i.setAttribute('aria-label',label);fields[key]=i;
+  i.addEventListener('input',()=>{const n=Number(faToEn(i.value).replace('٫','.'));if(!Number.isFinite(n)||n<0||n>100||i.value.trim()===''){i.setAttribute('aria-invalid','true');return;}i.removeAttribute('aria-invalid');PCT[field]=n;
+   for(const sel of editors.equipmentPayments?.querySelectorAll('[data-key="share"]')||[]){const v=sel.value;options(sel,shareOpts(),v);sel.dispatchEvent(new Event('change'));}update();});
+  grid.append(labelled(label,i));}
+ hospital.append(grid);form.append(hospital);
  paymentTable('cheques','چک‌های دریافتی',['مبلغ (ریال)','شماره چک','بانک','سررسید']);
  if (saved.receipts?.length) { const legacy = el('details', undefined, 'bt-section'); legacy.append(el('summary', 'دریافت‌های بانکی قبلی'), dataTable(['تاریخ','بانک','مبلغ','پیگیری'], saved.receipts.map(r => [dayLabel(r.date), r.bank, rial(r.amount), r.reference]), '')); form.append(legacy); }
 
@@ -184,7 +192,7 @@ function surgeryFinanceForm(s){
  function problems(){const out=[],mark=(input,text)=>{if(input){input.setAttribute('aria-invalid','true');input.title=text;}out.push(text);};form.querySelectorAll('[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'));
   const money=(input,label,required)=>{try{const v=parseRial(input.value);if(required&&v==='')mark(input,`${label}: خالی است؛ اگر ندارد ۰ بنویسید.`);return v;}catch(e){mark(input,`${label}: ${e.message}`);return '';}};
   if(!fields.recordedBy.value.trim())mark(fields.recordedBy,'نام ثبت‌کنندهٔ مالی را بنویسید.');
-  money(fields.hospitalTax,'سهم بیمارستان',false);money(fields.companyShare,'سهم شرکت',false);
+  money(fields.hospitalTax,'سهم بیمارستان',false);money(fields.companyShare,'سهم شرکت',false);for(const [k,t] of [['hospitalPct','درصد سهم بیمارستان'],['companyPct','درصد سهم شرکت']]){const n=Number(faToEn(fields[k].value).replace('٫','.'));if(fields[k].value.trim()===''||!Number.isFinite(n)||n<0||n>100)mark(fields[k],`${t}: عددی بین ۰ تا ۱۰۰ بنویسید.`);}
   const names={equipmentPayments:'تجهیزات',roomPayments:'اتاق عمل',cheques:'چک دریافتی',receipts:'دریافت بانکی'};
   for(const kind of Object.keys(editors)){const rows=Array.from(editors[kind].children).filter(tr=>Array.from(tr.querySelectorAll('[data-key]')).filter(i=>!['payTo','share','tax','taxAmount'].includes(i.dataset.key)).some(i=>i.type==='checkbox'?i.checked:i.value.trim()!==''));
    if(['equipmentPayments','roomPayments'].includes(kind)){const none=fields[kind==='equipmentPayments'?'noEquipmentPayments':'noRoomPayments'].checked;if(!rows.length&&!none)out.push(`هزینهٔ ${names[kind]} را ثبت کنید یا تیک «این عمل هزینهٔ ${names[kind]} ندارد» را بزنید.`);if(rows.length&&none)out.push(`در ${names[kind]} هم ردیف پرداخت هست و هم «بدون هزینه» زده شده؛ یکی را بردارید.`);}

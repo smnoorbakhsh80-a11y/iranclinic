@@ -23,6 +23,8 @@ test('finance workflow gates operation day and handoff, keeps exact rows and aud
  assert.equal(d.operationQueue(a.date).length,0);assert.throws(()=>d.completeSurgery(s.id,a.date));
  assert.throws(()=>d.saveSurgeryFinance(s.id,{...financeInput(),equipmentPayments:[{amount:'1000',account:'حساب تجهیزات',counterparty:'طرف حساب',check:true}]}));assert.equal(s.finance,undefined);
  const f=d.saveSurgeryFinance(s.id,{...financeInput(),noEquipmentPayments:false,noRoomPayments:false,equipmentPayments:[{amount:'1000',account:'تجهیزات',counterparty:'فروشنده',tax:true,taxAmount:'100',check:false}],roomPayments:[{amount:'2000',settlement:'واریز بانکی',counterparty:'بیمارستان'}],cheques:[{amount:'5000',number:'test-cheque',bank:'بانک تست',dueDate:'2026-12-01'}],receipts:[{amount:'3000',bank:'بانک تست',reference:'test-ref',date:a.date}]});
+ assert.equal(f.hospitalPct,10);assert.equal(f.companyPct,6);
+ assert.throws(()=>d.saveSurgeryFinance(s.id,{...financeInput(),hospitalPct:'120'}));assert.throws(()=>d.saveSurgeryFinance(s.id,{...financeInput(),companyPct:'-1'}));
  assert.equal(f.totals.paidToCounterparties,3000);assert.equal(f.totals.cheques,5000);assert.equal(f.totals.bank,3000);assert.equal(d.operationQueue(a.date)[0].ready,true);
  d.recordDoctor(s.id,{members:[d.doctorCatalog.members[0]],items:[],noEquipment:true});d.completeSurgery(s.id,a.date);assert.equal(d.state.followups.length,8);assert.ok(d.state.followups.every(f=>f.owner==='غفاری'));
  d.saveSurgeryFinance(s.id,financeInput());assert.equal(s.financeHistory.length,1);assert.equal(d.state.followups.length,8);assert.equal(s.status,'completed');

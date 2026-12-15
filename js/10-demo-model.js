@@ -62,6 +62,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(new Date(value+'T12:00:00Z').getTime())||new Date(value+'T12:00:00Z').toISOString().slice(0,10)!==value)throw Error(label+' معتبر نیست.');return value;
   }
   const textValue=(value,max=300)=>{if(typeof value!=='string'||value.length>max)throw Error('متن واردشده معتبر نیست.');return value.trim();};
+  function pctValue(value,def){const raw=String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').trim();if(raw==='')return def;const n=Number(raw);if(!Number.isFinite(n)||n<0||n>100)throw Error('درصد سهم باید عددی بین ۰ تا ۱۰۰ باشد.');return Math.round(n*100)/100;}
   function moneyValue(value){const n=String(value??'').trim();if(!/^\d+$/.test(n)||!Number.isSafeInteger(Number(n))||Number(n)>1e12)throw Error('مبلغ را به ریال و به صورت عدد صحیح وارد کنید.');return Number(n);}
   // ثبت مراجع تازه بدون نوبت (صندوق پیام، فرم سایت): همان اعتبارسنجی نام و موبایل؛ شمارهٔ تکراری رد می‌شود.
   function registerPerson(identity){
@@ -128,7 +129,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const cheques=(data.cheques||[]).map(row=>{const out={amount:moneyValue(row.amount),number:textValue(row.number||'',80),bank:textValue(row.bank||'',100),dueDate:validDay(row.dueDate,'سررسید چک دریافتی')};return out;});
     const receipts=(data.receipts||[]).map(row=>{const out={amount:moneyValue(row.amount),bank:textValue(row.bank||'',100),reference:textValue(row.reference||'',80),date:validDay(row.date,'تاریخ دریافت بانکی')};return out;});
     if(cheques.length>100||receipts.length>100)throw Error('تعداد اسناد مالی بیش از حد مجاز است.');
-    const record={currency:'IRR',equipmentPayments,roomPayments,cheques,receipts,noEquipmentPayments:data.noEquipmentPayments===true,noRoomPayments:data.noRoomPayments===true,hospitalDebt:moneyValue(data.hospitalDebt),hospitalTax:moneyValue(data.hospitalTax),companyShare:moneyValue(data.companyShare),counterparty:textValue(data.counterparty||'',100),bank:textValue(data.bank||'',100),note:textValue(data.note||''),recordedBy:textValue(data.recordedBy||'',80),at:stamp()};
+    const record={currency:'IRR',equipmentPayments,roomPayments,cheques,receipts,noEquipmentPayments:data.noEquipmentPayments===true,noRoomPayments:data.noRoomPayments===true,hospitalDebt:moneyValue(data.hospitalDebt),hospitalTax:moneyValue(data.hospitalTax),companyShare:moneyValue(data.companyShare),hospitalPct:pctValue(data.hospitalPct,10),companyPct:pctValue(data.companyPct,6),counterparty:textValue(data.counterparty||'',100),bank:textValue(data.bank||'',100),note:textValue(data.note||''),recordedBy:textValue(data.recordedBy||'',80),at:stamp()};
     if(!record.recordedBy)record.recordedBy='ثبت‌نشده';
     
     record.totals={equipment:equipmentPayments.reduce((n,r)=>n+r.amount,0),room:roomPayments.reduce((n,r)=>n+r.amount,0),tax:equipmentPayments.reduce((n,r)=>n+r.taxAmount,0),cheques:cheques.reduce((n,r)=>n+r.amount,0),bank:receipts.reduce((n,r)=>n+r.amount,0)};
