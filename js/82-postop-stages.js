@@ -5,6 +5,14 @@ const POSTOP_STAGES = [["2w", "۲ هفته بعد عمل", "ویزیت دو هف
 const POSTOP_LABS = ["CBC", "فریتین و آهن", "ویتامین D", "ویتامین B12", "فولیک اسید", "آلبومین و پروتئین", "کلسیم و PTH", "قند ناشتا / HbA1c", "چربی خون", "TSH", "آنزیم‌های کبدی", "کراتینین"];
 // داروهای چاپی برگهٔ نسخهٔ مطب؛ دوز و تعداد را پزشک در هر مرحله می‌نویسد.
 const POSTOP_RX = ["Tab multi vitamin mineral nextyle+ lutein", "Pearl vit D 50000", "Amp nurobion", "Cap omega 3 1000 golden seas", "Tab calcitrate Eurovital"];
+const POSTOP_RX_FA = [
+  "قرص مولتی‌ویتامین و مواد معدنی نکستایل + لوتئین",
+  "پرل ویتامین دی ۵۰٬۰۰۰",
+  "آمپول نوروبیون",
+  "کپسول امگا ۳ ۱۰۰۰ گلدن سیز",
+  "قرص کلسی‌سیترات یوروویتال",
+];
+
 // برگهٔ آزمایش: [نام، واحد، محدودهٔ مرجع برگهٔ آزمایشگاه ساره، نوع ورودی اختیاری]
 // Reference intervals transcribed from the supplied Sareh report; the patient's own report takes precedence.
 const POSTOP_LAB_SHEET = [
@@ -81,7 +89,11 @@ function postopStageForm(c, key, redraw) {
   // ۲. نسخه
   const rx = el("fieldset", undefined, "bt-section"), table = el("table", undefined, "bt-table rx-table"), tb = el("tbody"), hr = el("tr"); rx.append(el("legend", "نسخه"));
   for (const h of ["نام دارو", "دوز", "تعداد", ""]) hr.append(el("th", h)); const th = el("thead"); th.append(hr); table.append(th, tb);
-  const rxRow = r => { const tr = el("tr"), cells = [["name", 80, "نام دارو"], ["dose", 40, "دوز"], ["count", 10, "تعداد"]].map(([k, max, t]) => { const td = el("td"), i = textInput(r[k], max); i.setAttribute("aria-label", t); i.addEventListener("input", () => { r[k] = i.value; }); td.append(i); return td; });
+  const rxRow = r => { const tr = el("tr"), cells = [["name", 80, "نام دارو"], ["dose", 40, "دوز"], ["count", 10, "تعداد"]].map(([k, max, t]) => { const td = el("td"), i = textInput(r[k], max); i.setAttribute("aria-label", t); i.addEventListener("input", () => { r[k] = i.value; }); td.append(i); if (k === "name") {
+      const fa = el("small", "", "rx-persian");
+      const translate = () => { fa.textContent = POSTOP_RX_FA[POSTOP_RX.findIndex(n => n.toLowerCase() === i.value.trim().toLowerCase())] || ""; };
+      i.addEventListener("input", translate); translate(); td.append(fa);
+    } return td; });
     const del = el("td"); del.append(action("حذف", () => { st.rx.splice(st.rx.indexOf(r), 1); tr.remove(); }, "text-button")); tr.append(...cells, del); tb.append(tr); };
   st.rx.forEach(rxRow); rx.append(el("div", undefined, "bt-table-scroll")); rx.lastChild.append(table);
   rx.append(action("ردیف دارو", () => { const r = { name: "", dose: "", count: "" }; st.rx.push(r); rxRow(r); }, "text-button"));
@@ -89,21 +101,39 @@ function postopStageForm(c, key, redraw) {
   const op = el("fieldset", undefined, "bt-section"), opinion = el("textarea"); opinion.maxLength = 1000; opinion.rows = 3; opinion.value = st.opinion; op.append(el("legend", "نظر پزشک"), labelled(`نظر پزشک در ویزیت ${label}`, opinion, true));
   const notes = (c.surgeonNotes || []).filter(n => n.stage === label); if (notes.length) op.append(dataTable(["تاریخ", "نظر", "ثبت‌کننده"], notes.slice().reverse().map(n => [timestamp(n.at), n.text, n.by || "—"]), ""));
   // ۴. هماهنگی بخش‌ها
-  const co = el("fieldset", undefined, "bt-section"), unit = el("select"), msg = textInput("", 200); co.append(el("legend", "هماهنگی پذیرش، تغذیه و پشتیبانی"), el("small", "پیام به هر بخش در «ارجاع بین بخش‌ها» و کارهای همان بخش دیده می‌شود."));
-  const sent = (st.mentions || []).map(id => deptReferrals().find(r => r.id === id)).filter(Boolean);
-  if (sent.length) co.append(dataTable(["از", "به", "پیام", "تاریخ", "وضعیت"], sent.map(r => [units[r.from], units[r.to], r.note || r.reason, timestamp(r.at), r.status === "open" ? "باز" : `انجام شد${r.result ? ` · ${r.result}` : ""}`]), ""));
-  options(unit, POSTOP_UNITS.map(([id, name]) => ({ id, name })), POSTOP_UNITS.find(([id]) => id !== refMyUnit())[0]); unit.setAttribute("aria-label", "بخش مقصد"); msg.placeholder = "مثلاً: جواب آزمایش آمد، ویزیت تغذیه هماهنگ شود"; msg.setAttribute("aria-label", "پیام هماهنگی");
-  const send = action("ارسال به بخش", () => { try { if (!msg.value.trim()) throw new Error("پیام را بنویسید."); const me = refMyUnit(), from = me && me !== unit.value ? me : unit.value === "support" ? "reception" : "support";
-    const r = addDeptReferral({ from, to: unit.value, personId: c.personId, reason: `ویزیت بعد عمل · ${label}`, note: msg.value }); const saved = (c.postopStages ||= {})[key] ||= postopBlank(); (saved.mentions ||= []).push(r.id); st.mentions = saved.mentions;
-    if (typeof storeSoon === "function") storeSoon(); redraw(); } catch (e) { say(e.message, true); } }, "text-button");
-  const row = el("div", undefined, "postop-mention"); row.append(unit, msg, send); co.append(row);
+  const co = el("fieldset", undefined, "bt-section"), recipient = el("select"), msg = textInput("", 200);
+  co.append(el("legend", "هماهنگی پذیرش، تغذیه و پشتیبانی"));
+  const colleagues = staff.filter(p => p.id !== internal.me && POSTOP_UNITS.some(([id]) => id === p.unit));
+  options(recipient, [{ id:"", name:"انتخاب همکار" }, ...colleagues.map(p => ({id:p.id,name:p.name}))], "");
+  recipient.setAttribute("aria-label", "همکار مقصد");
+  msg.setAttribute("aria-label", "پیام هماهنگی");
+  const send = action("ارسال به همکار", () => { try {
+    const target = colleagues.find(p => p.id === recipient.value);
+    if (!target || !msg.value.trim()) throw Error("همکار را انتخاب کنید و پیام را بنویسید.");
+    const r = addDeptReferral({ from: refMyUnit(), to: target.unit, assignee: target.id, personId: c.personId, reason: `ویزیت بعد عمل · ${label}`, note: msg.value });
+    const saved = (c.postopStages ||= {})[key] ||= postopBlank();
+    (saved.mentions ||= []).push(r.id); st.mentions = saved.mentions;
+    storeSoon(); msg.value = ""; showMessages(); say("پیام ثبت شد.");
+  } catch (e) { say(e.message, true); } }, "text-button");
+  const row = el("div", undefined, "postop-mention"), history = el("div", undefined, "postop-history");
+  const showMessages = () => {
+    const sent = (st.mentions || []).map(id => deptReferrals().find(r => r.id === id)).filter(Boolean).reverse();
+    history.replaceChildren(...sent.map(r => {
+      const entry = el("article", undefined, "panel");
+      entry.append(el("strong", `${r.by || units[r.from]} ← ${r.assignee ? staffName(r.assignee) : units[r.to]}`), el("small", timestamp(r.at)), el("p", r.note || r.reason));
+      if (r.result) entry.append(el("p", `${r.doneBy || units[r.to]} · ${r.result}`));
+      return entry;
+    }));
+  };
+  row.append(recipient, msg, send); co.append(row, history); showMessages();
   form.append(labs, rx, op, co);
   const bar = el("div", undefined, "bt-actions cc-actions"), save = el("button", "ثبت مرحله", "refresh-button"); save.type = "submit"; bar.append(save); form.append(bar, status);
   form.addEventListener("submit", e => { e.preventDefault(); try {
-    if ((LAB_RULE[key] || "") === "required" && st.rx.some(r => r.dose || r.count) && !Object.values(resIn).some(i => i.value.trim()) && !st.files.length && !postDocs.length) throw new Error("در این مرحله پیش از نوشتن نسخهٔ مکمل، آزمایش تازه را بارگذاری یا نتیجه‌ها را وارد کنید.");
+    const resultValues = readLabs();
+    if ((LAB_RULE[key] || "") === "required" && st.rx.some(r => r.dose || r.count) && !Object.values(resultValues).some(v => String(v).trim()) && !st.files.length && !postDocs.length) throw new Error("در این مرحله پیش از نوشتن نسخهٔ مکمل، آزمایش تازه را بارگذاری یا نتیجه‌ها را وارد کنید.");
     const by = typeof staffName === "function" ? staffName(internal.me) : "", at = new Date().toISOString(), text = opinion.value.trim();
     const prev = c.postopStages?.[key];
-    const labResults = Object.fromEntries(Object.entries(readLabs()).filter(([, v]) => v));
+    const labResults = Object.fromEntries(Object.entries(resultValues).filter(([, v]) => v));
     const legacyLabs = (st.labs || []).filter(name => !POSTOP_LAB_SHEET.some(([key]) => key === name));
     (c.postopStages ||= {})[key] = { ...st, labs: [...new Set([...legacyLabs, ...Object.keys(labResults)])], labResults, labNote: labNote.value.trim(), expectedDocuments: expected.value.trim(), rx: st.rx.filter(r => r.name.trim()).map(r => ({ name: r.name.trim(), dose: r.dose.trim(), count: r.count.trim() })), opinion: text, mentions: prev?.mentions || st.mentions || [], by, at };
     if (text && text !== prev?.opinion) (c.surgeonNotes ||= []).push({ at, by, stage: label, text, result: "" });

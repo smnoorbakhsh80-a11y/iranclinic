@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="pp-top">
-    <strong>کلینیک دکتر ایرانمنش</strong>
+    <a href="patient.html" class="pp-brand"><img src="clinic-logo.png" width="106" alt="لوگوی کلینیک دکتر ایرانمنش"></a>
     <button id="pp-logout" class="pp-link" type="button" hidden>خروج</button>
   </header>
 
@@ -44,8 +44,8 @@
       <h1 id="pp-hello" class="pp-hello"></h1>
 
       <section class="pp-card" aria-labelledby="pp-appts-title">
-        <h2 id="pp-appts-title">نوبت‌های پیش رو</h2>
-        <ul id="pp-appts" class="pp-list"></ul>
+        <div class="pp-section-head"><h2 id="pp-appts-title">نوبت‌های پیش رو</h2><a class="pp-link" href="#pp-book-title">درخواست نوبت</a></div>
+        <ul id="pp-appts" class="pp-list pp-appointments"></ul>
       </section>
 
       <section class="pp-card" aria-labelledby="pp-book-title">

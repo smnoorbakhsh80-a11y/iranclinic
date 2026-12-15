@@ -1,7 +1,4 @@
 "use strict";
-// پوستهٔ تازه، عین نمونهٔ دمو (prototype/): یک منوی ۹ گزینه‌ای، زبانه‌های هر بخش بالای صفحه، بدون سوییچ دو فضا.
-// منطق صفحه‌ها دست نمی‌خورد: هر زبانه همان navigateToView صفحهٔ قبلی است و دسترسی با canView سنجیده می‌شود.
-
 LUCIDE["house"] ||= '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 LUCIDE["settings"] ||= '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
 LUCIDE["menu"] ||= '<path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/>';
@@ -12,17 +9,19 @@ LUCIDE["x"] ||= '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
 const hubG = groups => ({ g: groups, v: groups.flatMap(([, vs]) => vs) });
 const HUBS = [
   { id: "today", t: "امروز من", ic: "house", v: ["mydesk", "workdesk", "referrals", "myagenda"] },
-  { id: "leads", t: "لیدها", ic: "phone-call", v: ["leads", "instagramleads", "websiteintake", "consults"], hidden: ["ccsalmani", "ccmohseni", "ccampoule", "saleswork", "surgeryleads", "ampoulepool", "callcenter"] },
-  { id: "cal", t: "نوبت‌ها", ic: "calendar-days", v: ["appointments", "clinicday", "schedule", "groupsessions"] },
-  { id: "patients", t: "بیماران", ic: "user", ...hubG([["جراحی", ["patientfiles", "hospital", "preopcheck", "doctor", "supportvisits", "postop", "intake"]], ["آمپول و تغذیه", ["ampoulefile", "nutrition"]]]) },
-  { id: "reception", t: "پذیرش و صندوق", ic: "clipboard-list", ...hubG([["پذیرش", ["reception", "admitted"]], ["صندوق و حساب", ["billing", "patientaccount", "patientfinance", "surgerycontrol"]]]) },
+  { id: "leads", t: "فروش", ic: "phone-call", v: ["leads", "instagramleads", "websiteintake", "consults"], hidden: ["ccsalmani", "ccmohseni", "ccampoule", "saleswork", "surgeryleads", "ampoulepool", "callcenter"] },
+  { id: "reception", t: "پذیرش", ic: "clipboard-list", ...hubG([["نوبت‌ها", ["appointments", "clinicday", "schedule"]], ["پذیرش و پرونده", ["reception", "admitted", "patientfiles", "intake"]], ["صندوق", ["billing", "patientaccount"]]]) },
+  { id: "nutrition", t: "تغذیه", ic: "stethoscope", v: ["nutrition", "groupsessions", "ampoulefile"] },
+  { id: "patients", t: "پزشکان و قوتی", ic: "user", v: ["hospital", "doctors", "preopcheck"] },
+  { id: "operation", t: "روز جراحی", ic: "calendar-days", v: ["doctor", "patientfinance", "surgerycontrol"] },
+  { id: "support", t: "پشتیبانی", ic: "message-square-text", v: ["supportvisits", "postop"] },
   // دور ۵: همهٔ صفحه‌های زیبایی در یک بخش؛ مسیر زیبایی مثل جراحی (تماس ← مشاوره ← نوبت ← پذیرش ← فروش و مالی ← تکرار).
   { id: "beauty", t: "زیبایی", ic: "sparkles", ...hubG([["تماس و مشاوره", ["beautycalls", "beautyconsult", "beautyrepeat"]], ["پرونده و فروش", ["beautyfile", "beautysales"]], ["گزارش", ["beautyentry"]]]) },
+  { id: "marketing", t: "مارکتینگ", ic: "megaphone", ...hubG([["تبلیغات و قیف", ["adsmanual"]], ["محتوا", ["contentplan", "contentsheet"]], ["باشگاه و تماس", ["club", "sms", "voip"]]]) },
+  { id: "finance", t: "حسابداری", ic: "wallet", ...hubG([["دریافت و پرداخت", ["fin-receipts", "fin-costs", "fin-pettycash", "fin-transfers", "fin-deposits"]], ["چک و اقساط", ["fin-cheques", "fin-installments", "fin-treasury"]], ["اسناد و حساب‌ها", ["fin-vouchers", "fin-review", "fin-reconcile", "fin-bankrec", "fin-reports", "fin-month", "fin-split", "fin-forecast"]], ["انبار", ["inv-factors", "inv-transfers", "inv-count", "inv-products"]], ["حقوق و تنظیمات", ["fin-payroll", "fin-setup"]]]) },
+  { id: "internal", t: "ارتباط داخلی", ic: "message-square-text", v: ["chat", "letters", "minutes", "planner", "admin"] },
   // دور ۵: گزارش‌ها جمع‌وجور — پنج صفحه در دو گروه؛ بقیه از جست‌وجو یا پیوند همان صفحه باز می‌شوند.
   { id: "reports", t: "گزارش‌ها", ic: "chart-column", ...hubG([["مدیریت", ["overview", "mgmtreport", "targets"]], ["بخش‌ها", ["reportsmgmt", "myreport", "unitreports"]]]), hidden: ["journeyentry", "benchmark", "financial", "crm", "reports"] },
-  { id: "finance", t: "مالی و انبار", ic: "wallet", ...hubG([["دریافت و پرداخت", ["fin-receipts", "fin-costs", "fin-pettycash", "fin-transfers", "fin-deposits"]], ["چک و اقساط", ["fin-cheques", "fin-installments", "fin-treasury"]], ["اسناد و حساب‌ها", ["fin-vouchers", "fin-review", "fin-reconcile", "fin-bankrec", "fin-reports", "fin-month", "fin-split", "fin-forecast"]], ["انبار", ["inv-factors", "inv-transfers", "inv-count", "inv-products"]], ["حقوق و تنظیمات", ["fin-payroll", "fin-setup"]]]) },
-  { id: "internal", t: "ارتباط داخلی", ic: "message-square-text", v: ["chat", "letters", "minutes", "planner", "admin"] },
-  { id: "marketing", t: "بازاریابی", ic: "megaphone", ...hubG([["تبلیغات و قیف", ["adsmanual"]], ["محتوا", ["contentplan", "contentsheet"]], ["باشگاه و تماس", ["club", "sms", "voip"]]]) },
 ];
 const HUBS_FOOT = [
   { id: "settings", t: "تنظیمات", ic: "settings", v: ["users", "connections", "auditlog", "integrationmap", "scenarios", "demowalkthrough"] },
@@ -43,19 +42,79 @@ const TAB_LABEL = {
   account: "حساب من", payroll: "پرداختی من",
 };
 const ALL_HUBS = [...HUBS, ...HUBS_FOOT];
-const hubOf = view => ALL_HUBS.find(h => h.v.includes(view) || h.hidden?.includes(view));
-const viewOk = v => !!byId(`view-${v}`) && (typeof canView !== "function" || !session.authorized || canView(v)) && !(v === "myreport" && typeof can === "function" && can("reports")); // مدیر «گزارش بخش من» ندارد
-const hubViews = h => h.v.filter(viewOk);
-const HUB_LAST_KEY = "hub-last";
-function hubLast(h) { try { return JSON.parse(localStorage.getItem(HUB_LAST_KEY) || "{}")[h.id]; } catch { return null; } }
-function setHubLast(h, v) { try { const o = JSON.parse(localStorage.getItem(HUB_LAST_KEY) || "{}"); o[h.id] = v; localStorage.setItem(HUB_LAST_KEY, JSON.stringify(o)); } catch {} }
-function openHub(h) { const v = hubViews(h)[0]; if (v) navigateToView(v); closeProtoSheet(); } // دور ۵: ورود به هر بخش همیشه از صفحهٔ اول، نه آخرین صفحهٔ دیده‌شده
+let departmentReport = null;
+const DEPARTMENT_REPORTS = {
+  leads: ["sales", "sales"], reception: ["booking", "booking"], nutrition: ["ampoule", "support"],
+  patients: ["surgery", "doctor"], operation: ["surgery", "doctor"], support: ["support", "support"],
+  beauty: ["beauty", "beauty"], marketing: ["engagement", "marketing"], finance: ["finance", "fin"],
+  internal: ["internal", "workdesk"],
+};
+const hubOf = view => view === "myreport" && departmentReport ? departmentReport.hub : ALL_HUBS.find(h => h.v.includes(view) || h.hidden?.includes(view));
+const viewOk = v => !!byId(`view-${v}`) && (typeof canView !== "function" || !session.authorized || canView(v));
+const hubViews = h => h.v.filter(viewOk).filter(v => v !== "myreport");
 
-function hubLink(h, cls = "") {
-  const a = el("a", undefined, `p-hub ${cls}`.trim()); a.href = `#${hubViews(h)[0] || ""}`; a.dataset.hub = h.id;
-  a.append(icon(h.ic), el("span", h.t));
-  a.addEventListener("click", e => { e.preventDefault(); openHub(h); });
-  return a;
+function openHub(h, trigger) {
+  if (!hubViews(h).length) return;
+  const desktop = !!trigger?.closest(".sidebar");
+  if (!desktop && !document.body.classList.contains("p-sheet-open")) openProtoSheet();
+  const menu = byId(desktop ? "p-nav" : "p-sheet");
+  if (!menu) return;
+  const back = () => {
+    if (desktop) renderProtoNav();
+    else openProtoSheet();
+    byId(desktop ? "p-nav" : "p-sheet")?.querySelector(`[data-hub="${h.id}"]`)?.focus();
+  };
+  const active = document.querySelector(".view.active")?.id?.slice(5);
+  const surface = el("div", undefined, "department-menu-body"), header = el("header"), title = el("h2", h.t);
+  const backButton = action("بازگشت", back, "text-button");
+  backButton.setAttribute("aria-label", "بازگشت به بخش‌ها");
+  header.append(title, backButton);
+  surface.append(header);
+  const navigate = view => {
+    if (!desktop) closeProtoSheet();
+    const current = document.querySelector(".view.active")?.id?.slice(5);
+    if (view === current && view === "myreport") { protoMarkActive(); internalRenderers.myreport(); }
+    else navigateToView(view);
+  };
+  for (const [label, pages] of h.g || [["", h.v]]) {
+    const choices = pages.filter(v => v !== "myreport" && viewOk(v));
+    if (!choices.length) continue;
+    const group = el("section", undefined, "department-menu-group");
+    if (label) group.append(el("h3", label));
+    for (const view of choices) {
+      const link = el("a", TAB_LABEL[view] || titles[view] || view, "department-page");
+      link.href = `#${view}`;
+      if (view === active) link.setAttribute("aria-current", "page");
+      link.addEventListener("click", e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        navigate(view);
+      });
+      group.append(link);
+    }
+    surface.append(group);
+  }
+  const pair = DEPARTMENT_REPORTS[h.id];
+  if (pair && viewOk("myreport") && (can("reports") || can(pair[1]))) {
+    const report = action("گزارش این بخش", () => { departmentReport = { hub: h, tab: pair[0] }; navigate("myreport"); }, "department-page department-report");
+    if (active === "myreport" && departmentReport?.hub === h) report.setAttribute("aria-current", "page");
+    surface.append(report);
+  }
+  if (!desktop) surface.classList.add("p-sheet-box");
+  menu.replaceChildren(surface);
+  menu.dataset.department = h.id;
+  menu.scrollTop = 0;
+  surface.scrollIntoView({ block: "nearest", inline: "nearest" });
+  backButton.focus({ preventScroll: true });
+}
+
+function hubLink(h) {
+  const button = el("button", undefined, "p-hub");
+  button.type = "button"; button.dataset.hub = h.id;
+  button.setAttribute("aria-controls", "p-nav");
+  button.append(icon(h.ic), el("span", h.t));
+  button.addEventListener("click", () => openHub(h, button));
+  return button;
 }
 function myInitials(name) { const p = String(name || "").trim().split(/\s+/); return (p[0]?.[0] || "") + (p[1]?.[0] || ""); }
 function renderProtoNav() {
@@ -66,79 +125,36 @@ function renderProtoNav() {
     const foot = el("div", undefined, "p-foot"); foot.id = "p-foot";
     (side.querySelector(".brand") || side.firstElementChild)?.after(nav); nav.after(foot);
     document.body.classList.add("proto-shell");
-    const bs = side.querySelector(".brand strong"); if (bs) bs.textContent = "کلینیک ایرانمنش";
   }
+  delete nav.dataset.department;
   nav.replaceChildren(); const foot = byId("p-foot"); foot.replaceChildren();
   for (const h of HUBS) if (hubViews(h).length) nav.append(hubLink(h));
+  const tools = document.querySelector(".topbar-actions");
+  if (tools && tools.parentElement !== side) { tools.classList.add("sidebar-tools"); tools.prepend(byId("command-open")); side.append(tools); }
   const settings = HUBS_FOOT[0]; if (hubViews(settings).length) foot.append(hubLink(settings));
   const me = el("a", undefined, "p-me"); me.href = "#account"; me.dataset.hub = "me";
   const name = session.user?.name || (typeof myName === "function" && myName()) || "کاربر", role = session.user?.roleLabel || session.user?.unit || (typeof units === "object" && units[myUnit?.()]) || "";
   me.append(el("span", myInitials(name), "av sm av-3"), Object.assign(el("span"), {}));
   me.lastChild.append(el("b", name), el("small", typeof role === "string" ? role : ""));
-  me.addEventListener("click", e => { e.preventDefault(); openHub(HUBS_FOOT[1]); });
+  me.addEventListener("click", e => { e.preventDefault(); openHub(HUBS_FOOT[1], me); });
   foot.append(me);
-  protoMarkActive(); protoBadges();
+  protoMarkActive();
 }
 function protoMarkActive() {
   const v = document.querySelector(".view.active")?.id?.slice(5), h = v && hubOf(v);
+  for (const link of document.querySelectorAll(".department-page[href]")) {
+    if (link.hash === `#${v}`) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   for (const a of document.querySelectorAll("[data-hub]")) { const on = !!h && a.dataset.hub === h.id; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
 }
-// شمار کارهای باز هر گزینه (همان صف‌های «امروز من»)
-function protoBadges() {
-  if (typeof deskQueues !== "function" || !demo.state?.leads) return;
-  let Q = []; try { Q = deskQueues(); } catch { return; }
-  for (const a of document.querySelectorAll(".p-nav [data-hub]")) {
-    const h = ALL_HUBS.find(x => x.id === a.dataset.hub), n = Q.filter(q => q.n && (h.v.includes(q.view) || h.hidden?.includes(q.view))).reduce((s, q) => s + q.n, 0);
-    let em = a.querySelector("em"); if (!n) { em?.remove(); continue; }
-    if (!em) { em = el("em"); a.append(em); } em.textContent = faDigits(n > 99 ? "99+" : n); em.title = `${faDigits(n)} کار باز`;
-  }
-}
-
-// زبانه‌های بخش بالای هر صفحه: اگر بخش چند گروه دارد، دو ردیف (گروه‌ها، سپس صفحه‌های همان گروه)
-const hubGroupOf = (h, v) => h.g?.find(([, vs]) => vs.includes(v));
-function protoTabs(view) {
-  const h = hubOf(view), root = byId(`view-${view}`); if (!root) return;
-  let tabs = byId("hub-tabs");
-  const vs = h ? hubViews(h) : [];
-  if (!h || vs.length < 2) { tabs?.remove(); return; }
-  if (h.v.includes(view)) setHubLast(h, view);
-  if (!tabs) { tabs = el("div", undefined, "hub-tabs2"); tabs.id = "hub-tabs"; }
-  tabs.replaceChildren(); tabs.setAttribute("aria-label", h.t);
-  const groups = (h.g || []).map(([t, gv]) => [t, gv.filter(viewOk)]).filter(([, gv]) => gv.length);
-  const cur = groups.find(([, gv]) => gv.includes(view)) || (groups.length ? null : ["", vs]);
-  const pagesOf = cur ? cur[1] : vs;
-  if (groups.length > 1) {
-    const row = el("div", undefined, "hub-groups"); row.setAttribute("role", "tablist"); row.setAttribute("aria-label", `گروه‌های ${h.t}`);
-    for (const [t, gv] of groups) {
-      const on = cur?.[0] === t, b = el("button", undefined, on ? "on" : ""); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on));
-      b.append(el("span", t)); if (gv.length > 1) b.append(el("em", faDigits(gv.length))); b.dataset.href = `#${gv[0]}`;
-      b.addEventListener("click", () => navigateToView(gv[0]));
-      row.append(b);
-    }
-    tabs.append(row);
-  }
-  if (cur && groups.length > 1) setHubLast({ id: `${h.id}:${cur[0]}` }, view);
-  if (pagesOf.length > 1 || groups.length < 2) {
-    const seg = el("div", undefined, "seg hub-pages"); seg.setAttribute("role", "tablist"); seg.setAttribute("aria-label", cur?.[0] || h.t);
-    for (const v of pagesOf) {
-      const b = el("button", TAB_LABEL[v] || titles?.[v] || v); b.type = "button"; b.setAttribute("role", "tab");
-      const on = v === view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
-      b.dataset.href = `#${v}`; b.addEventListener("click", () => navigateToView(v)); seg.append(b);
-    }
-    tabs.append(seg);
-  }
-  if (tabs.parentElement !== root || root.firstElementChild !== tabs) root.prepend(tabs);
-  // فقط خود ردیف زبانه‌ها جابه‌جا می‌شود؛ scrollIntoView کل صفحه را به پهلو می‌برد و منو از دید خارج می‌شد.
-  for (const on of tabs.querySelectorAll(".on")) { const p = on.parentElement; if (p.scrollWidth <= p.clientWidth + 1) continue; const r = on.getBoundingClientRect(), pr = p.getBoundingClientRect(); if (r.left < pr.left) p.scrollLeft -= pr.left - r.left + 12; else if (r.right > pr.right) p.scrollLeft += r.right - pr.right + 12; }
-}
-
 // موبایل: نوار پایین چهارگانه (امروز، لیدها یا اولین بخش کاری، جست‌وجو، منو) و برگهٔ منو
 function renderProtoBar() {
   let bar = byId("p-bar");
   if (!bar) { bar = el("nav", undefined, "p-bar"); bar.id = "p-bar"; bar.setAttribute("aria-label", "منوی پایین"); document.body.append(bar); }
   bar.replaceChildren();
   const visible = HUBS.filter(h => hubViews(h).length), second = visible.find(h => h.id !== "today");
-  for (const h of [visible.find(h => h.id === "today"), second].filter(Boolean)) bar.append(hubLink(h));
+  for (const h of [visible.find(h => h.id === "today"), second].filter(Boolean)) { const link = hubLink(h); link.setAttribute("aria-controls", "p-sheet"); bar.append(link); }
   const search = el("button", undefined, "p-hub"); search.type = "button"; search.append(icon("search"), el("span", "جست‌وجو"));
   search.addEventListener("click", () => byId("command-open")?.click());
   const menu = el("button", undefined, "p-hub"); menu.type = "button"; menu.id = "p-menu-btn"; menu.setAttribute("aria-expanded", "false"); menu.setAttribute("aria-controls", "p-sheet"); menu.append(icon("menu"), el("span", "منو"));
@@ -149,15 +165,21 @@ function openProtoSheet() {
   let sh = byId("p-sheet");
   if (!sh) { sh = el("div", undefined, "p-sheet"); sh.id = "p-sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", "همهٔ بخش‌ها"); document.body.append(sh); sh.addEventListener("click", e => { if (e.target === sh) closeProtoSheet(); }); }
   const box = el("div", undefined, "p-sheet-box"), list = el("div", undefined, "p-nav");
-  for (const h of ALL_HUBS) if (hubViews(h).length) list.append(hubLink(h));
-  box.append(el("h2", "بخش‌ها"), list); sh.replaceChildren(box); protoMarkActive();
-  document.body.classList.add("p-sheet-open"); byId("p-menu-btn")?.setAttribute("aria-expanded", "true"); list.querySelector("a")?.focus();
+  for (const h of ALL_HUBS) if (hubViews(h).length) { const link = hubLink(h); link.setAttribute("aria-controls", "p-sheet"); list.append(link); }
+  const mobileTools = el("div", undefined, "p-mobile-tools");
+  mobileTools.append(
+    action("ارجاع‌ها", () => { closeProtoSheet(); navigateToView("referrals"); }, "text-button"),
+    action("حساب من", () => { closeProtoSheet(); navigateToView("account"); }, "text-button"),
+  );
+  delete sh.dataset.department;
+  box.append(el("h2", "بخش‌ها"), list, mobileTools); sh.replaceChildren(box); protoMarkActive();
+  document.body.classList.add("p-sheet-open"); byId("p-menu-btn")?.setAttribute("aria-expanded", "true"); list.querySelector("button")?.focus();
 }
-function closeProtoSheet() { document.body.classList.remove("p-sheet-open"); byId("p-menu-btn")?.setAttribute("aria-expanded", "false"); }
+function closeProtoSheet() { const restore = document.body.classList.contains("p-sheet-open") && byId("p-sheet")?.contains(document.activeElement); document.body.classList.remove("p-sheet-open"); if (restore) byId("p-menu-btn")?.focus(); byId("p-menu-btn")?.setAttribute("aria-expanded", "false"); }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("p-sheet-open")) closeProtoSheet(); });
 
-function protoRefresh() { renderProtoNav(); renderProtoBar(); const v = document.querySelector(".view.active")?.id?.slice(5); if (v) protoTabs(v); }
-document.addEventListener("clinic:view", e => { protoMarkActive(); protoTabs(e.detail); closeProtoSheet(); setTimeout(protoBadges, 150); });
+function protoRefresh() { renderProtoNav(); renderProtoBar(); }
+document.addEventListener("clinic:view", e => { if (e.detail !== "myreport") departmentReport = null; protoMarkActive(); closeProtoSheet(); });
 byId("internal-me")?.addEventListener("change", () => setTimeout(protoRefresh, 50));
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", protoRefresh, { once: true }); else protoRefresh();
 // بعد از ورود (نقش و دسترسی معلوم می‌شود) منو دوباره ساخته می‌شود
@@ -167,27 +189,41 @@ new MutationObserver(() => { const p = document.body.classList.contains("session
 // ---------- «امروز من» عین نمونهٔ دمو: پیشرفت امروز، کارهای امروز با زبانه (همه، تماس، ویزیت، مدارک) و ردیف هر بیمار ----------
 const deskTab = { k: "all" };
 function deskTasks() {
-  const st = demo.state, t = todayISO, unit = myUnit(), own = leadsMyOwner(), mine = l => own === "all" || l.owner === own;
-  const r = { preset: "today", ...rangeFor("today") }, out = [], seen = new Set();
-  const boss = unit === "management", wantCalls = unit === "callcenter" || boss || own !== "all", wantVisits = ["reception", "room", "nutrition", "beauty"].includes(unit) || wantCalls, wantDocs = ["room", "support"].includes(unit) || wantCalls;
+  const st = demo.state, t = todayISO, unit = myUnit(), own = internal.me === "abdollahi" ? "مسئول آمپول" : myName(), mine = l => l?.owner === own;
+  const r = { preset: "today", ...rangeFor("today") }, out = [];
+  const wantCalls = unit === "callcenter" || internal.me === "abdollahi", wantVisits = ["reception", "nutrition", "beauty"].includes(unit) || wantCalls, wantDocs = unit === "room" || wantCalls;
   const hot = l => { try { return leadWarmth(l).level === "hot"; } catch { return false; } };
   const touchedToday = l => (l.history || []).some(h => String(h.at || "").slice(0, 10) === t && /ویرایش پرونده|نتیجهٔ تماس|پیگیری/.test(h.text || ""));
   if (wantCalls) for (const l of st.leads) {
     if (!mine(l) || l.importedHistorical) continue; const s = ccState(l);
-    if (ccMatches(s, "today", r)) { seen.add(l.id); out.push({ k: "call", l, p: l.personId, sub: `پیگیری ${faDigits(s.open?.attempt || 1)} · ${demo.services[l.service] || ""}`, when: tehranDay(s.open.dueAt) < t ? "عقب‌افتاده" : "سررسید امروز", hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
-    else if (!s.result && (l.receivedDate || "") <= t && (l.receivedDate || "") >= addDaysIso(t, -3)) { seen.add(l.id); out.push({ k: "call", l, p: l.personId, sub: `لید تازه از ${l.source || "منبع نامشخص"}`, when: l.receivedDate === t ? "امروز" : dayLabel(l.receivedDate), hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
+    if (ccMatches(s, "today", r)) { out.push({ k: "call", l, p: l.personId, sub: `پیگیری ${faDigits(s.open?.attempt || 1)} · ${demo.services[l.service] || ""}`, when: tehranDay(s.open.dueAt) < t ? "عقب‌افتاده" : "سررسید امروز", hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
+    else if (!s.result && (l.receivedDate || "") <= t && (l.receivedDate || "") >= addDaysIso(t, -3)) { out.push({ k: "call", l, p: l.personId, sub: `لید تازه از ${l.source || "منبع نامشخص"}`, when: l.receivedDate === t ? "امروز" : dayLabel(l.receivedDate), hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
     else if (touchedToday(l)) out.push({ k: "call", l, p: l.personId, sub: "تماس امروز ثبت شد", when: "انجام شد", done: true, act: "پرونده", run: () => openLeadDrawer(l) });
   }
   if (wantVisits) for (const a of st.appointments) {
     if (a.date !== t || !["booked", "arrived"].includes(a.status)) continue;
-    const l = a.leadId && st.leads.find(x => x.id === a.leadId); if (own !== "all" && unit === "callcenter" && l && !mine(l)) continue;
+    const l = a.leadId && st.leads.find(x => x.id === a.leadId); if (wantCalls ? !mine(l || a) : ![a.recordedBy, a.provider, a.owner].some(n => n === myName() || n === internal.me)) continue;
     out.push({ k: "visit", l, p: a.personId, sub: appointmentServiceLabel(a), when: a.time ? faDigits(a.time) : "امروز", done: a.status === "arrived", act: "پرونده", run: () => l && l.owner ? openLeadDrawer(l) : navigateToView("clinicday") });
   }
   if (wantDocs) for (const s of st.surgeries) {
     if (s.status !== "planned" || s.date < t || s.date > addDaysIso(t, 14)) continue;
     let missing = 0; try { missing = demo.mizitoChecklist(s.caseId).filter(i => i.index !== undefined && !i.done).length; } catch {}
     if (!missing) continue; const c = st.cases.find(x => x.id === s.caseId);
+    if (!mine(c) && c?.responsible !== myName()) continue;
     out.push({ k: "docs", p: c?.personId, sub: `مدارک قبل عمل ناقص: ${faDigits(missing)} مورد`, when: `عمل ${dayLabel(s.date)}`, act: "بررسی", run: () => navigateToView("preopcheck") });
+  }
+  if (unit === "support") for (const f of st.followups) {
+    if (f.owner !== own || f.status === "done" || f.dueDate > t) continue;
+    const c = st.cases.find(c => c.id === f.caseId);
+    if (!c) continue;
+    const isCall = f.periodUnit === "hours" || /هپی‌کال/.test(f.label);
+    out.push({ k: isCall ? "call" : "visit", p: c.personId, sub: f.label, when: jalaliText(f.dueDate),
+      act: isCall ? "تماس" : "پرونده", run: () => isCall ? openSupportCase(c.id) : (navigateToView("supportvisits"), openVisitResult({caseId:c.id})) });
+  }
+  if (typeof myTaskBuckets === "function") {
+    const { overdue, today, nodate } = myTaskBuckets();
+    for (const item of [...overdue, ...today, ...nodate]) out.push({ k: "internal", title:item.title,
+      sub:item.category, when:item.deadline ? jalaliText(item.deadline) : "بدون موعد", act:"باز کردن", run:()=>openTask(item.id) });
   }
   return out.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (b.hot ? 1 : 0) - (a.hot ? 1 : 0));
 }
@@ -196,7 +232,7 @@ function deskTaskCard(tasks) {
   head.append(el("h2", "کارهای امروز"));
   const seg = el("div", undefined, "seg"); seg.setAttribute("role", "tablist"); seg.setAttribute("aria-label", "نوع کار");
   const count = k => tasks.filter(x => !x.done && (k === "all" || x.k === k)).length;
-  for (const [k, t, ic] of [["all", "همه", "sparkles"], ["call", "تماس", "phone-call"], ["visit", "ویزیت", "stethoscope"], ["docs", "مدارک", "file-text"]]) {
+  for (const [k, t, ic] of [["all", "همه", "sparkles"], ["call", "تماس", "phone-call"], ["visit", "ویزیت", "stethoscope"], ["docs", "مدارک", "file-text"], ["internal","کار داخلی","clipboard-list"]]) {
     if (k !== "all" && !tasks.some(x => x.k === k)) continue;
     const b = el("button"); b.type = "button"; b.setAttribute("role", "tab"); const on = deskTab.k === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
     b.append(icon(ic), el("span", t), el("em", faDigits(count(k)))); b.addEventListener("click", () => { deskTab.k = k; renderDesk(); }); seg.append(b);
@@ -204,7 +240,7 @@ function deskTaskCard(tasks) {
   head.append(seg); card.append(head);
   const ul = el("ul", undefined, "task-list"), shown = tasks.filter(x => deskTab.k === "all" || x.k === deskTab.k);
   for (const x of shown.slice(0, 40)) {
-    const name = x.p ? person(x.p) : "—", li = el("li", undefined, `task${x.done ? " is-done" : ""}`);
+    const name = x.p ? person(x.p) : x.title || "—", li = el("li", undefined, `task${x.done ? " is-done" : ""}`);
     const body = el("div", undefined, "t-body"), b = el("b", name); if (x.hot) { const d = el("span", "", "dot hot"); d.title = "داغ"; d.setAttribute("aria-label", "داغ"); b.append(d); }
     body.append(b, el("span", x.sub));
     const meta = el("div", undefined, "t-meta"), tm = el("time"); tm.append(icon("clock"), el("span", x.when)); meta.append(tm);
@@ -221,6 +257,7 @@ renderDesk = (orig => function () {
   orig.apply(this, arguments);
   const root = byId("mydesk-root"); if (!root) return;
   let tasks = []; try { tasks = deskTasks(); } catch (e) { console.warn(e); }
+  if (!tasks.some(t => t.k === deskTab.k)) deskTab.k = "all";
   const open = tasks.filter(x => !x.done).length, done = tasks.filter(x => x.done).length;
   // پیشرفت امروز
   const hello = root.querySelector(".desk-hello");
@@ -498,10 +535,12 @@ function pageCtaFor(view) {
   return null;
 }
 function pageCta(view) {
-  const actions = document.querySelector(".topbar .topbar-actions"); if (!actions) return;
+  const actions = document.querySelector(".topbar-actions"); if (!actions) return;
   const old = byId("v5-newlead"); if (old) old.classList.add("cta-source");
   let b = byId("page-cta");
   if (!b) { b = el("button", undefined, "refresh-button page-cta"); b.type = "button"; b.id = "page-cta"; b.addEventListener("click", () => b._go?.()); actions.prepend(b); }
+  const heading = byId(`view-${view}`)?.querySelector(":scope > .section-heading");
+  (heading || actions).append(b);
   const c = view && pageCtaFor(view);
   let ok = false; try { ok = !!c && c.ok(); } catch {}
   b.hidden = !ok; if (!ok) return;

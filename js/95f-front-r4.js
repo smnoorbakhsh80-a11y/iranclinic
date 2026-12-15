@@ -258,7 +258,7 @@ callForm = (orig => function (pid) {
 
 // ── دور ۵: «کارهای امروز من» برای مدیر = تصمیم‌های امروز + کارهای خود مدیر ─────────
 // صف‌های بخش‌های دیگر و برنامهٔ مطب از صفحهٔ مدیر برداشته می‌شود؛ هر واحد همان صفحهٔ قبلی خودش را دارد.
-const r5IsBoss = () => session.demo || !session.authorized ? (typeof myUnit !== "function" || myUnit() === "management") : session.user?.role === "manager";
+const r5IsBoss = () => internal.me === "manager" && (session.demo || session.user?.role === "manager");
 function r5MyItems() {
   const me = internal.me, soon = addDays(todayISO, 1); let items = [];
   try { items = agendaItems(me).filter(x => !x.done && x.kind !== "surgery" && x.date <= soon); } catch (e) { console.warn(e); }
@@ -269,14 +269,14 @@ function r5MyItems() {
 renderDesk = (orig => function (...a) {
   const out = orig.apply(this, a), root = byId("mydesk-root"); if (!root || !r5IsBoss()) return out;
   const main = root.querySelector(".desk-main"); if (!main) return out;
-  for (const h of root.querySelectorAll("h3")) if (h.textContent.trim() === "برنامهٔ امروز کلینیک") h.closest("section, .p-card, .panel")?.remove();
-  const dec = el("div", undefined, "r5-dec"), mine = el("section", undefined, "p-card r5-mine"), items = r5MyItems();
+  for (const h of root.querySelectorAll("h3")) if (h.textContent.trim() === "نوبت‌های امروز من") h.closest("section, .p-card, .panel")?.remove();
+  const mine = el("section", undefined, "p-card r5-mine"), items = r5MyItems();
   mine.append(el("h2", "کارهای خودم"), el("p", "نامه، کار، یادآوری و ارجاعی که به شما سپرده شده؛ امروز و فردا.", "muted"));
   if (!items.length) mine.append(el("p", "کار بازی به نام شما نیست.", "p-empty"));
   else { const ul = el("ul", undefined, "r5-mine-list"); for (const x of items.slice(0, 20)) { const li = el("li"), tag = el("span", AG_KINDS[x.kind]?.[0] || "کار", "agenda-kind"); tag.style.setProperty("--hue", AG_KINDS[x.kind]?.[1] || "#1f3a60");
       li.append(tag, x.go ? action(x.text, x.go, "row-open") : el("span", x.text), el("small", x.date < todayISO ? "عقب‌افتاده" : x.date === todayISO ? "امروز" : "فردا", x.date < todayISO ? "late" : "muted")); ul.append(li); }
     mine.append(ul); if (items.length > 20) mine.append(action(`همه (${faDigits(items.length)})`, () => navigateToView("myagenda"), "text-button")); }
-  main.replaceChildren(dec, mine); renderDecisions(dec); main.style.gridColumn = "1 / -1"; main.classList.add("r5-boss-main");
+  main.replaceChildren(mine); main.style.gridColumn = "1 / -1"; main.classList.add("r5-boss-main");
   const prog = root.querySelector(".p-progress b"); if (prog) prog.textContent = `${faDigits(items.length)} کار باز به نام شما`;
   root.querySelector(".p-bar-line")?.remove();
   const sub = [...root.querySelectorAll(".desk-hello-text p")].at(-1); if (sub) sub.textContent = `مدیریت · ${items.length ? `${faDigits(items.length)} کار باز دارید` : "کار بازی ندارید"}`;

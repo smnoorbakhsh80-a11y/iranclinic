@@ -44,11 +44,11 @@ sectionForm = function (c, key) {
   for (const [title, fields] of spec.groups) {
     const set = el("fieldset", undefined, "bt-section"), grid = el("div", undefined, "bt-grid"); set.append(el("legend", title));
     for (const [f, t] of Object.entries(fields)) {
-      const wrap = el(t?.checks ? "div" : "label", undefined, `bt-field${t === null ? " bt-wide bt-area" : ""}${t?.checks ? " bt-wide" : ""}`); wrap.append(el("span", f));
+      const wrap = el(t?.checks ? "div" : "label", undefined, `bt-field${t === null ? " bt-wide bt-area" : ""}${t?.checks ? " bt-wide doctor-options" : ""}`); wrap.append(el("span", f));
       if (Array.isArray(t)) { const s = el("select"); let def = saved[f] || t[0];
         if (f === "مرحلهٔ ویزیت") { const done = demo.state.surgeries.some(x => x.caseId === c.id && x.status === "completed"), nx = demo.state.followups.filter(x => x.caseId === c.id && x.status !== "done").sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]?.label || ""; def = !done ? "قبل جراحی" : t.find(o => o !== "سایر" && nx.includes(o.replace(" بعد عمل", "").replace(/^(\S+) ماه$/, "$1"))) || "سایر"; }
         options(s, t, def); wrap.append(s); inputs[f] = () => s.value; }
-      else if (t?.checks) { const box = el("div", undefined, "check-grid"); for (const o of t.checks) { const l = el("label"), i = el("input"); i.type = "checkbox"; i.value = o; i.checked = (saved[f] || []).includes(o); l.append(i, document.createTextNode(o)); box.append(l); } wrap.append(box); inputs[f] = () => [...box.querySelectorAll("input:checked")].map(i => i.value); }
+      else if (t?.checks) { const box = el("div", undefined, "check-grid"); box.setAttribute("role", "group"); box.setAttribute("aria-label", f); for (const o of t.checks) { const l = el("label"), i = el("input"); i.type = "checkbox"; i.value = o; i.checked = (saved[f] || []).includes(o); l.append(i, el("span", o)); box.append(l); } wrap.append(box); inputs[f] = () => [...box.querySelectorAll("input:checked")].map(i => i.value); }
       else if (t?.num || t?.text) { const i = el("input"); i.value = saved[f] || ""; if (t.num) i.inputMode = "decimal"; i.maxLength = 60; wrap.append(i); inputs[f] = () => i.value; }
       else { const a = el("textarea"); a.value = f === "نظر جراح" ? "" : (saved[f] || ""); a.maxLength = 1000; a.rows = 3; wrap.append(a); inputs[f] = () => a.value; }
       grid.append(wrap);

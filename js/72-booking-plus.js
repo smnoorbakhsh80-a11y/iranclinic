@@ -28,9 +28,9 @@ renderBookingDay = (orig => function () {
 })(renderBookingDay);
 // تقویم ماه نوبت‌دهی کلینیک مثل تقویم بیمارستان: هر روز نوبت‌هایش (ساعت و نام) را نشان می‌دهد؛ کلیک روی نام = پروندهٔ بیمار، کلیک روی روز = ساعت‌های همان روز.
 renderBookingCalendar = (orig => function () {
-  orig(); const root = byId("booking-calendar"); root.closest(".booking-layout")?.classList.add("booking-layout-month");
+  const entries = orig(); const root = byId("booking-calendar"); root.closest(".booking-layout")?.classList.add("booking-layout-month");
   for (const cell of root.querySelectorAll(".calendar-day[data-day]")) {
-    const day = cell.dataset.day, list = demo.state.appointments.filter(a => a.date === day && a.status !== "cancelled" && matchesBookingFilters(a) && (!bookingState.category || appointmentCategory(a) === bookingState.category)).sort((x, y) => String(x.time).localeCompare(String(y.time)));
+    const day = cell.dataset.day, list = (entries.get(day) || []).sort((x, y) => String(x.time).localeCompare(String(y.time)));
     cell.querySelector("small")?.remove(); if (!list.length) continue;
     const box = el("span", undefined, "bk-cal-list");
     for (const a of list.slice(0, 4)) { const it = el("span", `${faDigits(a.time || "")} ${person(a.personId)}`, `bk-cal-item bk-${appointmentCategory(a)}${a.status === "arrived" ? " arrived" : a.status === "no_show" ? " noshow" : ""}`); it.setAttribute("role", "button"); it.tabIndex = 0;

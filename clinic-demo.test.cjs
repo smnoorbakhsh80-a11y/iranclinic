@@ -20,7 +20,7 @@ test('direct reception booking creates one identity and provisional visitor atom
 
 test('finance workflow gates operation day and handoff, keeps exact rows and audits later financial corrections',()=>{
  const d=create(()=>new Date('2026-11-11T15:00:00Z'));d.state.financeWorkflow=true;const a=d.book(input(d));d.setStatus(a.id,'arrived');d.admit(a.id,'اولین مراجعه','ثبت نشده','ثبت نشده');const s=d.planSurgery(a.caseId,a.date,'فرهیختگان','اسلیو','غفاری');
- assert.equal(d.operationQueue(a.date).length,0);assert.throws(()=>d.completeSurgery(s.id,a.date));
+ assert.equal(d.operationQueue(a.date)[0].reason,"مالی عمل ثبت نشده");assert.throws(()=>d.completeSurgery(s.id,a.date));
  assert.throws(()=>d.saveSurgeryFinance(s.id,{...financeInput(),equipmentPayments:[{amount:'1000',account:'حساب تجهیزات',counterparty:'طرف حساب',check:true}]}));assert.equal(s.finance,undefined);
  const f=d.saveSurgeryFinance(s.id,{...financeInput(),noEquipmentPayments:false,noRoomPayments:false,equipmentPayments:[{amount:'1000',account:'تجهیزات',counterparty:'فروشنده',tax:true,taxAmount:'100',check:false}],roomPayments:[{amount:'2000',settlement:'واریز بانکی',counterparty:'بیمارستان'}],cheques:[{amount:'5000',number:'test-cheque',bank:'بانک تست',dueDate:'2026-12-01'}],receipts:[{amount:'3000',bank:'بانک تست',reference:'test-ref',date:a.date}]});
  assert.equal(f.hospitalPct,10);assert.equal(f.companyPct,6);
@@ -162,6 +162,19 @@ test("planned surgery never marks the case as operated and retains cancellation 
   d.cancelSurgery(s.id); const n = c.history.length; d.cancelSurgery(s.id);
   assert.equal(c.history.length, n); assert.equal(c.stage, stage);
   d.planSurgery(c.id, "2026-11-13", "فیاض بخش", "اسلیو");
+  assert.equal(d.state.surgeries.length, 2);
+});
+test("surgery rejects parallel records for an identity and flags unresolved same-name records", () => {
+  const d = create(), first = d.registerRoomPatient({name:"بیمار آزمایشی",phone:"09129992221"},"هماهنگی");
+  d.planSurgery(first.id, "2026-11-12", "فرهیختگان", "اسلیو");
+  const twin = d.registerRoomPatient({name:"بیمار آزمایشی",phone:"09129992222"},"هماهنگی");
+  const p = d.people.find(p => p.id === twin.personId);
+  p.phone = "";
+  assert.throws(() => d.planSurgery(twin.id, "2026-11-12", "فرهیختگان", "اسلیو"), /هم‌نام/);
+  p.phone = "۰۹۱۲۹۹۹۲۲۲۱";
+  assert.throws(() => d.planSurgery(twin.id, "2026-11-12", "فرهیختگان", "اسلیو"), /هم‌هویت/);
+  p.phone = "09129992222";
+  d.planSurgery(twin.id, "2026-11-12", "فرهیختگان", "اسلیو");
   assert.equal(d.state.surgeries.length, 2);
 });
 test("surgery planning rejects other services and invalid dates without records", () => {
@@ -640,4 +653,55 @@ test("monthly targets: one-time sheet import is idempotent and sends unknowns to
   assert.equal(d.targetFor("1405/09", "کلینیک", "جمع عمل").status, "تأییدشده");
   assert.equal(d.targetFor("1405/09", "آمپول", "تعداد خدمت‌گیرنده").status, "پیشنهادی");
   const b = d.importTargets(rows, "مدیر"); assert.deepEqual([b.imported, b.existing], [0, 4]); assert.equal(d.state.targets.length, 4);
+});
+
+test("a patient can enter surgery coordination directly and reach the first support contact", () => {
+  const day = "2026-11-11", d = create(() => new Date(day + "T15:00:00Z"));
+  d.state.financeWorkflow = true;
+  const id = { name: "بیمار آزمایشی قوتی", phone: "۰۹۱۲۰۰۰۰۰۲۵" };
+  assert.throws(() => d.registerRoomPatient({ ...id, phone: "123" }, "قوتی"));
+  const c = d.registerRoomPatient(id, "قوتی");
+  assert.equal(d.registerRoomPatient(id, "قوتی"), c);
+  assert.equal(d.state.appointments.length + d.state.receptions.length + d.state.leads.length, 0);
+  const s = d.planSurgery(c.id, day, "فرهیختگان", "اسلیو", "غفاری");
+  assert.equal(d.operationQueue(day)[0].reason, "مالی عمل ثبت نشده");
+  assert.throws(() => d.recordDoctor(s.id, { members: [], items: [], noEquipment: true }));
+  d.saveSurgeryFinance(s.id, financeInput());
+  assert.equal(d.operationQueue(day)[0].ready, true);
+  assert.throws(() => d.completeSurgery(s.id, day), /تجهیزات/);
+  d.recordDoctor(s.id, { members: [d.doctorCatalog.members[0]], items: [], noEquipment: true });
+  d.completeSurgery(s.id, day);
+  const f = d.state.followups.find(x => x.periodUnit === "hours");
+  const contact = { date: f.dueDate, callType: "خروجی", category: "تماس ۷۲ ساعت/تماس معرفی",
+    note: "تماس آزمایشی", nextAction: "", referral: "", referralResult: "", complete: true };
+  assert.throws(() => d.logSupport(f.id, { ...contact, date: "2026-11-10" }), /قبل از عمل/);
+  const log = d.logSupport(f.id, contact);
+  assert.equal(log.owner, "غفاری");
+  assert.equal(f.status, "done");
+  assert.equal(d.state.followups.length, 8);
+});
+
+test("lead retries, missed appointment and rebooking lead to the same surgery and first contact", () => {
+  const day = "2026-11-11", d = create(() => new Date(day + "T15:00:00Z"));
+  d.state.financeWorkflow = true;
+  const lead = d.createLead(d.people[0].id, d.sources[0], d.owners[0], "surgery");
+  const consult = { insurance:"ثبت نشده", supplementary:"ثبت نشده", note:"تماس آزمایشی" };
+  d.consult(lead.id, "بی‌پاسخ", consult);
+  assert.equal(d.state.salesFollowups.filter(f => f.leadId === lead.id && f.status === "open").length, 3);
+  d.consult(lead.id, "نوبت کلینیک", consult);
+  const missed = d.book(input(d, { leadId:lead.id }));
+  d.setStatus(missed.id, "no_show", d.exitReasons[0]);
+  assert.equal(d.state.cases.length, 0);
+  const a = d.book(input(d, { leadId:lead.id, time:"11:00" }));
+  d.setStatus(a.id, "arrived");
+  d.admit(a.id, "اولین مراجعه", "ثبت نشده", "ثبت نشده");
+  const s = d.planSurgery(a.caseId, day, "فرهیختگان", "اسلیو", "غفاری");
+  d.saveSurgeryFinance(s.id, financeInput());
+  d.recordDoctor(s.id, { members:[d.doctorCatalog.members[0]], items:[], noEquipment:true });
+  d.completeSurgery(s.id, day);
+  const first = d.state.followups.find(f => f.surgeryId === s.id && f.periodUnit === "hours");
+  const log = d.logSupport(first.id, { date:first.dueDate, callType:"خروجی", category:d.supportCategories[0],
+    note:"تماس آزمایشی", nextAction:"", referral:"", referralResult:"", complete:true });
+  assert.equal(log.caseId, a.caseId);
+  assert.equal(d.state.cases.length, 1);
 });

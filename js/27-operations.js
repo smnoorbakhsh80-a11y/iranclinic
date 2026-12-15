@@ -2,19 +2,62 @@
 // پذیرش‌های ثبت‌شده، برنامهٔ عمل و بیمارستان، ماه قوتی، مرحلهٔ دکتر.
 
 function refreshReceptionChoices() {
-  const available = demo.state.appointments.filter(a => a.status === "arrived" && !demo.state.receptions.some(r => r.appointmentId === a.id));
+  const admitted = new Set(demo.state.receptions.map(r => r.appointmentId));
+  const available = demo.state.appointments.filter(a => a.status === "arrived" && !admitted.has(a.id));
   const selectedAppointment = byId("demo-reception-appointment").value;
   options(byId("demo-reception-appointment"), available.map(a => ({ id: a.id, name: `${person(a.personId)} · ${appointmentServiceLabel(a)} · ${appointmentWhen(a)}` })), selectedAppointment);
   if (!available.length) options(byId("demo-reception-appointment"), [{ id: "", name: "ابتدا حضور یک نوبت را ثبت کنید" }]);
   byId("demo-reception-save").disabled = !available.length;
   receptionDefaults();
 }
+function receptionDocuments(r, appointment) {
+  const box = el("details", undefined, "bt-section");
+  box.append(el("summary", "مدارک و چاپ پذیرش"));
+  box.addEventListener("toggle", () => {
+    if (!box.open || box.children.length > 1) return;
+    const title = textInput("برگهٔ پذیرش کلینیک", 100), note = el("textarea");
+    note.rows = 4; note.maxLength = 1500;
+    const paper = el("select");
+    options(paper, [{id:"A4",name:"برگهٔ پذیرش · A4"},{id:"A5",name:"برگهٔ بیمه · A5"}], "A4");
+    const extra = el("div", undefined, "minutes-rows");
+    const addField = action("افزودن فیلد چاپی", () => {
+      const line = el("div", undefined, "checklist-add");
+      const key = textInput("", 80), value = textInput("", 250);
+      key.placeholder = "عنوان فیلد"; value.placeholder = "مقدار";
+      key.setAttribute("aria-label", "عنوان فیلد چاپی"); value.setAttribute("aria-label", "مقدار فیلد چاپی");
+      line.append(key, value, action("حذف", () => line.remove(), "text-button"));
+      extra.append(line); key.focus();
+    }, "text-button");
+    box.append(personDocsBox(appointment.personId), labelled("اندازه و نوع برگه", paper), labelled("عنوان برگه", title), labelled("توضیحات روی برگه", note, true), extra, addField,
+      action("چاپ برگهٔ پذیرش", () => {
+        const p = demo.people.find(x => x.id === appointment.personId);
+        const sheet = el("section", undefined, "reception-print-sheet"), list = el("dl");
+        const logo = el("img"); logo.src = "/clinic-logo.png"; logo.alt = "کلینیک دکتر ایرانمنش"; logo.className = "clinic-brand-logo";
+        const rows = [["نام بیمار",p?.name],["موبایل",p?.phone],["تاریخ پذیرش",dayLabel(admissionIso(r))],
+          ["خدمت",r.profile?.service || appointmentServiceLabel(appointment)],["پزشک",r.profile?.doctor || appointment.provider],
+          ["بیمهٔ پایه",r.insurance],["بیمهٔ تکمیلی",r.supplementary],["توضیحات",note.value.trim()]];
+        for (const row of extra.children) {
+          const [key,value] = row.querySelectorAll("input");
+          if (key.value.trim()) rows.push([key.value.trim(), value.value.trim() || "—"]);
+        }
+        for (const [label,value] of rows) if (value) list.append(el("dt",label),el("dd",value));
+        sheet.append(logo, el("h1",title.value.trim() || "برگهٔ پذیرش کلینیک"), list);
+        const a5 = paper.value === "A5";
+        document.body.append(sheet);
+        document.body.classList.add("reception-printing");
+        document.body.classList.toggle("reception-print-a5", a5);
+        try { window.print(); } finally { document.body.classList.remove("reception-printing", "reception-print-a5"); sheet.remove(); }
+      }));
+  });
+  return box;
+}
 function renderOperations() {
   refreshReceptionChoices();
   const receptions = byId("demo-receptions"); receptions.replaceChildren();
   if (!demo.state.receptions.length) receptions.append(el("p", "پذیرشی ثبت نشده؛ از فهرست نوبت‌ها حضور مراجع را ثبت و این فرم را تکمیل کنید.", "panel demo-empty"));
+  const appointments = new Map(demo.state.appointments.map(a => [a.id, a]));
   for (const r of demo.state.receptions) {
-    const a = demo.state.appointments.find(a => a.id === r.appointmentId);
+    const a = appointments.get(r.appointmentId);
     if (!a) continue;
     const card = el("article", undefined, "panel demo-record");
     const details = el("details", undefined, "bt-section");
@@ -22,7 +65,7 @@ function renderOperations() {
     details.addEventListener("toggle", () => { if (!details.open || details.dataset.payment || typeof can !== "function" || !(can("fin") || can("fin-reception") || can("finance-p"))) return;
       details.dataset.payment = "1"; const b = fin.data.bills.find(b => b.appointmentId === a.id); if (r.invoice || b) details.append(receptionPaymentDetails(r,b),receptionCorrectionForm(r)); });
     if (a.service === "surgery" && typeof canView === "function" && canView("reception")) { const edit = receptionServiceForm([r], `rsf-${r.id}`); if (edit) details.append(edit); }
-    card.append(details); receptions.append(card);
+    card.append(details, receptionDocuments(r, a)); receptions.append(card);
   }
   const surgicalCases = demo.state.cases.filter(c => c.service === "surgery");
   const selectedCase = byId("demo-hospital-case").value;
@@ -81,7 +124,7 @@ function doctorSelection() {
   for(const input of byId("demo-doctor-items").querySelectorAll("input"))input.value=s?.doctorRecord?.items?.find(i=>i.name===input.dataset.item)?.quantity || 0;
   byId("demo-doctor-no-items").checked=s?.doctorRecord?.noEquipment || false;
   for(const input of byId("demo-doctor-items").querySelectorAll("input"))input.disabled=byId("demo-doctor-no-items").checked;
-  byId("demo-doctor-selected").textContent=s?`${person(row?.personId || demo.state.cases.find(c=>c.id===s.caseId).personId)} · ${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}${row.ready?"":" · ابتدا مراحل قبلی تکمیل شود"}`:"در این فهرست برنامهٔ عملی نیست.";
+  byId("demo-doctor-selected").textContent=s?`${person(row?.personId || demo.state.cases.find(c=>c.id===s.caseId).personId)} · ${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}${row?.ready?"":` · ${row?.reason || "در فهرست این روز نیست"}`}`:"در این فهرست برنامهٔ عملی نیست.";
   if(s) setContext(journeyForCase(s.caseId)?.id);
 }
 function renderDoctor() {
@@ -90,12 +133,15 @@ function renderDoctor() {
   const root=byId("demo-doctor-records");root.replaceChildren();
   for(const row of queue){
     const s=demo.state.surgeries.find(s=>s.id===row.surgeryId),c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record");card.dataset.surgeryId=s.id;card.dataset.personId=c.personId;
-    card.append(action(person(c.personId),()=>{byId("demo-doctor-surgery").value=s.id;doctorSelection();},"text-button"),el("p",`${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}`),el("span",row.ready?"آمادهٔ تکمیل کادر و تجهیزات":`در انتظار: ${stageForCase(c.id)}`,"tag neutral"));
+    card.append(action(person(c.personId),()=>{byId("demo-doctor-surgery").value=s.id;doctorSelection();},"text-button"),el("p",`${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}`),el("span",row.ready?"آمادهٔ تکمیل کادر و تجهیزات":row.reason,"tag neutral"));
+    if (!row.ready && row.reason === "مالی عمل ثبت نشده" && canView("patientfinance")) card.append(action("بازکردن مالی عمل", () => openPatientFinance(s.id), "text-button"));
+    if (!row.ready && row.reason === "پذیرش تأیید نشده" && canView("hospital")) card.append(action("بازکردن اتاق قوتی", () => openUnifiedRoom(c.id), "text-button"));
     if(s.doctorRecord)card.append(el("p",`${s.doctorRecord.team} · ${s.doctorRecord.equipment} · تعداد ${s.doctorRecord.quantity}`));
     if(row.ready && s.doctorRecord){const form=el("form",undefined,"demo-form"),label=el("label","تاریخ انجام عمل"),date=el("input");date.inputMode="numeric";date.required=true;date.value=jalaliText(todayISO);label.append(date);const submit=el("button","تأیید انجام عمل و تحویل به پشتیبان قوتی","refresh-button");submit.type="submit";form.append(label,submit);form.addEventListener("submit",e=>{e.preventDefault();try{demo.completeSurgery(s.id,parseSheetDate(date.value));renderAll();openSupportCase(c.id);byId("support-stage").value="72";renderSupport();message("demo-support-status","انجام عمل تأیید شد؛ پرونده به پشتیبان تعیین‌شده تحویل شد.");}catch(error){message("demo-doctor-status",error.message,true);}});card.append(form);}
     root.append(card);
   }
   for(const s of demo.state.surgeries.filter(s=>s.status==="completed"&&s.date===byId("demo-doctor-day").value)){const c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record");card.append(el("h3",person(c.personId)),el("p",`عمل تأیید شده · ${s.type} · پشتیبان: ${s.supportOwner}`),action("پروندهٔ پشتیبان",()=>openSupportCase(c.id),"text-button"));root.append(card);}
+  if (typeof canView === "function" && canView("hospital")) root.prepend(action("افزودن بیمار یا رزرو عمل", () => { roomCaseId=null; navigateToView("hospital"); renderUnifiedRoom(); }, "text-button"));
   if(!queue.length)root.append(el("p","عمل سررسیدشده‌ای در این فهرست نیست. برای برنامه‌های آینده، نمای همه را انتخاب کنید.","panel demo-empty"));
   byId("demo-doctor-save").disabled=!queue.find(r=>r.surgeryId===byId("demo-doctor-surgery").value)?.ready;
 }
@@ -203,5 +249,15 @@ function surgeryFinanceForm(s){
     for(const k of ['date','dueDate','checkDate'])if(f(k)?.value.trim())try{parseSheetDate(f(k).value);}catch(e){mark(f(k),`${label} · ${e.message}`);}
    });}
   return out;}
- form.addEventListener('submit',event=>{event.preventDefault();const issues=problems();if(issues.length){feedback.replaceChildren(el('strong',`${faDigits(issues.length)} مورد را کامل کنید:`),...issues.map(t=>el('span',t)));feedback.classList.add('warning','finance-issues');form.querySelector('[aria-invalid]')?.focus();return;}feedback.classList.remove('finance-issues');try{const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==='checkbox'?v.checked:['hospitalDebt','hospitalTax','companyShare'].includes(k)?num(v):v.value]));data.hospitalDebt=saved.hospitalDebt || '0';data.receipts=saved.receipts || [];for(const key of Object.keys(editors))data[key]=collect(key);demo.saveSurgeryFinance(s.id,data);patientFinanceState.open=null;renderAll();renderPatientFinance();message('patient-finance-status','مالی ثبت شد؛ پرونده در روز عمل برای پزشک در دسترس است.');}catch(e){feedback.textContent=e.message;feedback.classList.add('warning');}});update();return form;
+ form.addEventListener('submit',event=>{event.preventDefault();const issues=problems();if(issues.length){feedback.replaceChildren(el('strong',`${faDigits(issues.length)} مورد را کامل کنید:`),...issues.map(t=>el('span',t)));feedback.classList.add('warning','finance-issues');form.querySelector('[aria-invalid]')?.focus();return;}feedback.classList.remove('finance-issues');try{const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==='checkbox'?v.checked:['hospitalDebt','hospitalTax','companyShare'].includes(k)?num(v):v.value]));data.hospitalDebt=saved.hospitalDebt || '0';data.receipts=saved.receipts || [];for(const key of Object.keys(editors))data[key]=collect(key);const record=demo.saveSurgeryFinance(s.id,data);
+      if (can("fin")) {
+        fin.sync();
+        const posting=fin.data.synced[`surgery-finance:${s.id}:${record.at}`];
+        if (posting?.error) {
+          feedback.textContent=`فرم مالی ثبت شد. صدور سند حسابداری انجام نشد: ${posting.error}`;
+          feedback.classList.add("warning");
+          return;
+        }
+      }
+      patientFinanceState.open=null;renderAll();renderPatientFinance();message('patient-finance-status','مالی ثبت شد؛ پرونده در روز عمل برای پزشک در دسترس است.');}catch(e){feedback.textContent=e.message;feedback.classList.add('warning');}});update();return form;
 }

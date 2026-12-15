@@ -24,6 +24,18 @@ MAX_IP_FAILURES = 20  # رمزپاشی روی چند نام کاربری از ی
 IDLE_SECONDS = 30 * 60
 MAX_SESSION_SECONDS = 10 * 3600
 MIN_PASSWORD = 12
+RECOVERY_SECONDS = 600
+RECOVERY_ERROR = "کد بازیابی نامعتبر یا منقضی شده است."
+PHONE_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def validated_password(password):
+    password = str(password or "")
+    if not MIN_PASSWORD <= len(password) <= 128:
+        raise AuthError(f"رمز تازه باید {MIN_PASSWORD} تا ۱۲۸ نویسه داشته باشد.")
+    if not (re.search(r"[A-Za-z]", password) and re.search(r"[0-9]", password)):
+        raise AuthError("رمز تازه باید هم حرف و هم عدد داشته باشد.")
+    return password
 
 # مالی فقط: مدیر، دکتر (owner)، مدیر مالی و حسابدار. صندوق پذیرش و حساب بیمار: همین‌ها + پذیرش (fin-reception). مدارک قبل عمل: کال‌سنتر هم (preop).
 # دسترسی‌ها = گروه‌های منو. همه: میز کار، صندوق پیام، کارهای داخلی، گفت‌وگو، نامه، صورتجلسه، برنامه‌ریزی، گزارش واحد، پرداختی من، حساب من.
@@ -109,6 +121,10 @@ class UserStore:
         self.path = self.folder / "users.json"
         self._lock = threading.Lock()
         self._ip_failures = {}
+        self._recovery = {}
+        self._recovery_limits = {}
+        self._recovery_secret = secrets.token_bytes(32)
+        self._recovery_senders = threading.BoundedSemaphore(3)
         self.sessions_path = self.folder / "sessions.json"
         self._sessions = self._load_sessions()
         self._persisted = time.time()
@@ -194,7 +210,16 @@ class UserStore:
                 out.append((username, name, ROLES[role]["name"], self.create(username, name, staff_id, role, title)))
         return out
 
-    def update(self, username, *, role=None, active=None, title=None, nb_username=None):
+    def managed_users(self):
+        with self._lock:
+            self._refresh()
+            return [{**self.public(u), "recoveryPhone": u.get("recoveryPhone", "")} for u in self.users.values()]
+
+    def update(self, username, *, role=None, active=None, title=None, nb_username=None, recovery_phone=None):
+        if recovery_phone is not None:
+            recovery_phone = str(recovery_phone).translate(PHONE_DIGITS).strip()
+            if recovery_phone and not re.fullmatch(r"09[0-9]{9}", recovery_phone):
+                raise AuthError("شمارهٔ همراه بازیابی باید ۱۱ رقم باشد و با ۰۹ شروع شود.")
         with self._lock:
             u = self.users.get(username) or (_ for _ in ()).throw(AuthError("کاربر پیدا نشد.", 404))
             if role is not None:
@@ -211,6 +236,9 @@ class UserStore:
                 if nb_username and not re.fullmatch(r"[A-Za-z0-9_.-]{2,32}", nb_username):
                     raise AuthError("نام کاربری نوربخش معتبر نیست.")
                 u["nbUsername"] = nb_username
+            if recovery_phone is not None and recovery_phone != u.get("recoveryPhone", ""):
+                u["recoveryPhone"] = recovery_phone
+                self._recovery.pop(username, None)
             self._save()
             return self.public(u)
 
@@ -285,12 +313,82 @@ class UserStore:
             self._sessions.pop(k, None)
         self._save_sessions()
 
+    def _recovery_limit(self, key, now, limit, window):
+        if len(self._recovery_limits) >= 10000:
+            self._recovery_limits = {k: v for k, v in self._recovery_limits.items() if now - v[-1] < RECOVERY_SECONDS}
+        hits = [t for t in self._recovery_limits.get(key, []) if now - t < window]
+        if len(hits) >= limit or (key not in self._recovery_limits and len(self._recovery_limits) >= 10000):
+            raise AuthError("درخواست‌ها زیاد است. چند دقیقهٔ دیگر امتحان کنید.", 429)
+        self._recovery_limits[key] = hits + [now]
+
+    def _recovery_digest(self, username, code):
+        return hmac.digest(self._recovery_secret, f"{username}:{code}".encode(), "sha256")
+
+    def begin_recovery(self, username, client, send):
+        username = str(username or "").strip().lower()
+        now = time.monotonic()
+        with self._lock:
+            self._refresh()
+            self._recovery_limits = {k: v for k, v in self._recovery_limits.items() if now - v[-1] < RECOVERY_SECONDS}
+            self._recovery = {k: v for k, v in self._recovery.items() if now < v["until"]}
+            self._recovery_limit(("request", client), now, 8, RECOVERY_SECONDS)
+            user = self.users.get(username)
+            if not (send and user and user.get("active", True) and user.get("recoveryPhone")):
+                return
+            key = ("account", username)
+            hits = [t for t in self._recovery_limits.get(key, []) if now - t < RECOVERY_SECONDS]
+            if len(hits) >= 3 or (hits and now - hits[-1] < 60):
+                return
+            if not self._recovery_senders.acquire(blocking=False):
+                return
+            self._recovery_limits[key] = hits + [now]
+            code = f"{secrets.randbelow(10**8):08d}"
+            phone = user["recoveryPhone"]
+            challenge = {"digest": self._recovery_digest(username, code), "until": now + RECOVERY_SECONDS,
+                         "attempts": 0, "password": user["hash"], "phone": phone}
+            self._recovery[username] = challenge
+
+        def deliver():
+            try:
+                send(phone, code)
+            except Exception:
+                with self._lock:
+                    if self._recovery.get(username) is challenge:
+                        self._recovery.pop(username, None)
+            finally:
+                self._recovery_senders.release()
+
+        threading.Thread(target=deliver, daemon=True).start()
+
+    def finish_recovery(self, username, code, new, client):
+        username = str(username or "").strip().lower()
+        code = str(code or "").translate(PHONE_DIGITS).strip()
+        new = validated_password(new)
+        now = time.monotonic()
+        with self._lock:
+            self._refresh()
+            self._recovery_limit(("verify", client), now, 15, RECOVERY_SECONDS)
+            challenge = self._recovery.get(username)
+            user = self.users.get(username)
+            if not (challenge and user and user.get("active", True) and now < challenge["until"]
+                    and challenge["password"] == user["hash"] and challenge["phone"] == user.get("recoveryPhone")):
+                self._recovery.pop(username, None)
+                raise AuthError(RECOVERY_ERROR)
+            if not re.fullmatch(r"[0-9]{8}", code) or not hmac.compare_digest(challenge["digest"], self._recovery_digest(username, code)):
+                challenge["attempts"] += 1
+                if challenge["attempts"] >= 5:
+                    self._recovery.pop(username, None)
+                raise AuthError(RECOVERY_ERROR)
+            if hmac.compare_digest(_hash(new, bytes.fromhex(user["salt"])), user["hash"]):
+                raise AuthError("رمز تازه باید با رمز فعلی فرق کند.")
+            salt = secrets.token_bytes(16)
+            user.update(salt=salt.hex(), hash=_hash(new, salt), mustChange=False, failures=0, lockedUntil=0)
+            self._save()
+            self._recovery.pop(username, None)
+            self._drop_sessions(username)
+
     def change_password(self, username, old, new):
-        new = str(new or "")
-        if len(new) < MIN_PASSWORD:
-            raise AuthError(f"رمز تازه دست‌کم {MIN_PASSWORD} نویسه باشد.")
-        if not (re.search(r"[A-Za-z]", new) and re.search(r"\d", new)):
-            raise AuthError("رمز تازه باید هم حرف و هم عدد داشته باشد.")
+        new = validated_password(new)
         with self._lock:
             u = self.users[username]
             if not hmac.compare_digest(_hash(str(old or ""), bytes.fromhex(u["salt"])), u["hash"]):

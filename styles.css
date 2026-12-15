@@ -2238,15 +2238,22 @@ tr.voucher-lines > td { background: var(--surface-2); padding: 8px 14px 14px; }
 }
 /* نظر پزشکان: تب‌ها، برچسب‌ها، گزینه‌ها و فیلدها هم‌اندازه و هم‌وزن */
 .doctor-tabs .bt-tab, .doctors-root .bt-tab { font-size: 14px; font-weight: 600; padding: 8px 16px; min-height: 38px; }
-.doctor-form .bt-field > span, .doctor-form .bt-field > label > span { font-size: 12.5px; font-weight: 700; color: var(--muted); }
-.doctor-form input:not([type=checkbox]), .doctor-form select, .doctor-form textarea { font-size: 14px; min-height: 38px; }
-.doctor-form textarea { min-height: 84px; line-height: 1.7; }
-.doctor-form .check-grid { display: flex; flex-wrap: wrap; gap: 8px 10px; }
-.doctor-form .check-grid label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); font-size: 13.5px; font-weight: 500; cursor: pointer; }
-.doctor-form .check-grid label:has(input:checked) { border-color: var(--dept, var(--green)); background: var(--dept-soft, var(--green-soft)); color: var(--dept-ink, var(--green-dark)); font-weight: 700; }
-.doctor-form .bt-section legend { font-size: 14px; }
-.doctor-form .bt-grid { gap: 12px 14px; }
-@media (max-width: 700px) { .doctor-form .check-grid label { padding: 5px 10px; font-size: 13px; } .doctor-tabs .bt-tab { padding: 7px 12px; font-size: 13px; } }
+.doctor-form .bt-field > span { color: #263b5c; font-size: 14px; font-weight: 700; }
+.doctor-form .bt-section { margin-block: 0 14px; padding: 16px; border: 1px solid #cddbed; border-radius: 15px; background: #f4f8fe; }
+.doctor-form .bt-section legend { max-inline-size: 100%; padding: 3px 10px; border-radius: 7px; background: #dfeafb; color: #264471; font-size: 14px; }
+.doctor-form .bt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px 16px; align-items: start; }
+.doctor-form .bt-grid .bt-field { min-inline-size: 0; }
+.doctor-form .bt-field > :is(input, select, textarea) { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; padding: 8px 10px; background: #fff; border-color: #b8c9e1; }
+.doctor-form .bt-field > :is(input, select) { min-block-size: 44px; }
+.doctor-form .bt-field > textarea { min-block-size: 88px; line-height: 1.7; resize: vertical; }
+.doctor-form .doctor-options .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 8px; justify-content: start; }
+.doctor-form .doctor-options .check-grid label { display: flex; align-items: center; justify-content: start; gap: 8px; min-inline-size: 0; min-block-size: 44px; margin: 0; padding: 6px 9px; border: 1px solid #bdcce3; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+html:root body .doctor-form .doctor-options .check-grid input[type=checkbox] { flex: 0 0 18px; box-sizing: border-box; inline-size: 18px; block-size: 18px; min-inline-size: 0; min-block-size: 0; margin: 0; padding: 0; accent-color: #28558d; }
+.doctor-form .doctor-options .check-grid label:has(input:checked) { border-color: #28558d; background: #dfeafb; }
+@media (max-width: 560px) {
+  .doctor-form .bt-section { padding: 12px; }
+  .doctor-form .doctor-options .check-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr)); }
+}
 .gs-times { display: grid; gap: 10px; margin-bottom: 16px; } .gs-times > h3 { margin: 0; font-size: 16px; }
 .gs-times-table td { padding: 6px 10px; } .gs-times-table select, .gs-times-table input { min-height: 36px; inline-size: 100%; max-inline-size: 190px; }
 .gs-cand-table tr { cursor: pointer; } .gs-cand-table td:first-child { inline-size: 40px; } .gs-name { font-weight: 700; }
@@ -2292,10 +2299,7 @@ html:root body .lab-sheet input { inline-size: 110px; min-height: 32px; padding:
 .pf-box, .pf-groups { align-items: stretch; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .pf-group { display: flex; flex-direction: column; }
 .pf-group > .pf-grid { flex: 1; align-content: start; }
-.doctor-form .check-grid label { min-inline-size: 120px; justify-content: center; }
-.doctor-form .bt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .doctor-form .bt-grid > .bt-wide { grid-column: 1 / -1; }
-@media (max-width: 900px) { .doctor-form .bt-grid { grid-template-columns: 1fr 1fr; } }
 .wl-chart { inline-size: 100%; max-inline-size: 640px; block-size: auto; direction: ltr; }
 .wl-band { fill: color-mix(in srgb, var(--ok) 16%, transparent); stroke: color-mix(in srgb, var(--ok) 45%, transparent); stroke-width: 1; }
 .wl-grid { stroke: var(--line); stroke-width: 1; } .wl-axis { font-size: 12px; fill: var(--muted); font-family: Vazirmatn, sans-serif; }
@@ -3022,7 +3026,7 @@ html[data-world="rial"] .list-table td.lq-who .lq-av { margin-inline-end: 10px; 
 html[data-world="rial"] .list-table td.lq-who .lq-av { display: inline-grid; }
 
 /* ── پوستهٔ نمونهٔ دمو (prototype): منوی ۹ گزینه‌ای، زبانه‌های بخش، نوار پایین موبایل ── */
-html:root body.proto-shell .sidebar > :not(.brand):not(#p-nav):not(#p-foot) { display: none; }
+html:root body.proto-shell .sidebar > :not(.brand):not(#p-nav):not(#p-foot):not(.sidebar-tools) { display: none; }
 html:root body.proto-shell #page-crumbs { display: none; }
 html[data-world="rial"] body.proto-shell .sidebar { display: flex; flex-direction: column; gap: 8px; padding: 22px 16px; }
 html[data-world="rial"] body.proto-shell .sidebar .brand { padding: 4px 8px 18px; }
@@ -3691,3 +3695,95 @@ html:root body .party-list button.sure { color: var(--danger); font-weight: 700;
 html:root body .party-list li > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-inline-size: 0; }
 html:root body .party-list li > span > small { display: inline; margin: 0; }
 html:root body .party-dialog > p.muted { margin-block: 10px; }
+
+/* Clinic navigation and reception print layout */
+html body.proto-shell { background: #eef3fa; }
+html body.proto-shell .sidebar { background: #111d33; color: #edf4ff; }
+html body.proto-shell .sidebar .brand { color: #fff; }
+html body.proto-shell .sidebar .brand small { color: #b8cbe5; }
+.clinic-brand-logo { width: 148px; max-width: 100%; height: auto; display: block; background: #fff; border-radius: 10px; padding: 5px; }
+html body.proto-shell .sidebar .brand { flex-wrap: wrap; gap: 8px; }
+html:root body .sidebar .p-hub { color: #e2eafa; min-height: 44px; border-inline-start: 3px solid transparent; }
+html:root body .sidebar .p-hub:hover { background: #223451; }
+html:root body .sidebar .p-hub.on { background: #263d61; color: #fff; border-inline-start-color: #8db9ff; }
+html:root body .sidebar .p-hub svg { border-radius: 8px; }
+html body.proto-shell .p-foot .p-me { color: #edf4ff; }
+html body.proto-shell .p-foot .p-me small { color: #b8cbe5; }
+html[data-hub="nutrition"] { --hub-accent: #14786b; --hub-accent-soft: #def4ee; }
+html[data-hub="operation"] { --hub-accent: #244f9a; --hub-accent-soft: #e5edfb; }
+html[data-hub="support"] { --hub-accent: #7056a3; --hub-accent-soft: #f1eafb; }
+.rx-persian { display: block; margin-block-start: 4px; color: var(--muted); }
+.postop-history { display: grid; gap: 8px; margin-block-start: 12px; }
+.postop-history article { padding: 10px 14px; }
+.postop-history small { margin-inline-start: 10px; }
+.reception-print-sheet { display: none; }
+@media print {
+  body.reception-printing > :not(.reception-print-sheet) { display: none !important; }
+  body.reception-printing .reception-print-sheet { display: block; background: white; color: black; padding: 10mm; }
+  .reception-print-sheet dl { display: grid; grid-template-columns: 1fr 3fr; gap: 0.7em; }
+  .reception-print-sheet dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .reception-print-sheet .clinic-brand-logo { margin-block-end: 10mm; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root body .p-nav .p-hub, html:root body .p-nav .p-hub svg { transition: none; transform: none; }
+}
+body.proto-shell .p-nav :focus-visible { outline: 2px solid #91baff; outline-offset: -2px; }
+@media (max-width: 700px) {
+  body.proto-shell .p-bar { background: #14233a; border-radius: 18px 18px 0 0; }
+  body.proto-shell .p-bar .p-hub { color: #e2eafa; }
+  html:root body .p-bar .p-hub.on { color: #a3caff; }
+}
+@page reception-a5 { size: A5 portrait; margin: 8mm; }
+@media print {
+  body.reception-print-a5 .reception-print-sheet { page: reception-a5; padding: 0; }
+}
+
+/* Department navigation and scheduling */
+html:root body.proto-shell .main-content > .topbar { display: none; }
+html:root body.proto-shell .main-content { padding-block-start: clamp(16px, 3vw, 32px); }
+html:root body.proto-shell .main-content .view > .section-heading { margin-block-end: 16px; gap: 12px; }
+html:root body.proto-shell .sidebar .sidebar-tools { position: relative; display: flex; gap: 6px; flex-wrap: wrap; }
+.sidebar-tools :is(.command-open, .notif-bell, .avatar-btn) { flex: 0 1 auto; }
+html:root body .sidebar-tools .topbar-pop { inset: auto 0 calc(100% + 8px) auto; z-index: 3; inline-size: min(280px, 100%); }
+.sidebar-tools .command-open span, .sidebar-tools .command-open kbd, .sidebar-tools .cta-source { display: none; }
+.sidebar-tools .command-open { min-block-size: 44px; padding-inline: 11px; }
+.department-menu-body { display: grid; gap: 12px; padding: 18px; }
+.department-menu-body header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #46597a; padding-bottom: 10px; }
+.department-menu-body h2, .department-menu-group h3 { margin: 0; color: inherit; }
+.department-menu-group h3 { font-size: 13px; color: #c5d7f1; }
+.department-menu-group { display: grid; gap: 4px; }
+.department-menu-body .department-page, .department-menu-body header button { display: block; inline-size: 100%; min-block-size: 42px; padding: 8px 12px; border: 1px solid transparent; border-radius: 9px; color: #edf4ff; background: transparent; text-decoration: none; text-align: start; font: inherit; }
+.department-menu-body header button { inline-size: auto; }
+.department-menu-body .department-page:hover, .department-menu-body .department-page[aria-current], .department-menu-body header button:hover { background: #304d77; }
+.department-menu-body :focus-visible { outline: 2px solid #a3caff; outline-offset: -2px; }
+.department-menu-body .department-report { background: #203958; border-color: #46658e; }
+.doctor-department { margin-block: 12px; padding: 0; overflow: hidden; }
+.doctor-department h3 { margin: 0; padding: 12px 16px; background: #e8f0fd; color: #1d375e; }
+.doctor-department h3 small { margin-inline-start: 12px; font-weight: 400; }
+html:root body.proto-shell .main-content :is(.calendar-grid, .mcal) { gap: 6px; }
+html:root body.proto-shell .main-content :is(.calendar-day, .mcal-day) { min-block-size: clamp(62px, 9vw, 110px); border-radius: 10px; }
+html:root body.proto-shell .main-content :is(.calendar-head, .mcal-nav) { flex-wrap: wrap; gap: 8px; }
+html:root body.proto-shell :is(#demo-appointment-form, #groupsessions-root .gs-new, #demo-clinic-day-list .clinic-time-card, #surgery-calendar) { border-radius: 16px; }
+html:root body.proto-shell .booking-day .slot { border-radius: 10px; padding: 8px 12px; }
+html:root body.proto-shell .appt-when { align-self: stretch; justify-content: center; padding-block: 6px; border-radius: 8px; background: #edf3fd; }
+@media (max-width: 700px) {
+  html:root body.proto-shell .main-content :is(.calendar-grid, .mcal) { gap: 3px; }
+  html:root body.proto-shell .main-content :is(.calendar-day, .mcal-day) { min-block-size: 56px; border-radius: 7px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .department-menu-body { animation: department-in .16s ease-out; }
+  @keyframes department-in { from { opacity: .6; transform: translateY(5px); } }
+}
+
+.p-mobile-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
+
+html:root body .sidebar .department-menu-body {
+  min-inline-size: 0; padding: 0; color: #edf4ff;
+}
+.p-sheet .department-menu-body { background: #172843; color: #edf4ff; }
+.department-menu-body .department-page[aria-current] { font-weight: 700; }
+
+html:root body #demo-doctor-form :is(#demo-doctor-members, #demo-doctor-items) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+html:root body #demo-doctor-form :is(#demo-doctor-members, #demo-doctor-items) > label { min-inline-size: 0; border: 1px solid #bdcce3; border-radius: 8px; padding: 8px 10px; }
+html:root body #demo-doctor-form input[type=checkbox] { inline-size: 18px; block-size: 18px; min-inline-size: 0; min-block-size: 0; flex: 0 0 18px; padding: 0; accent-color: #28558d; }
+html:root body #demo-doctor-items input { inline-size: 64px; min-inline-size: 0; flex: 0 0 64px; }

@@ -476,8 +476,8 @@ LUCIDE["user-plus"] = LUCIDE["user-plus"] || '<path d="M16 21v-2a4 4 0 0 0-4-4H6
 LUCIDE["clock"] = LUCIDE["clock"] || '<circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />';
 // نوار بالا: جست‌وجوی پهن، زنگ، «لید تازه»؛ سوییچ فضا به منوی کناری می‌رود
 function v5Topbar() {
-  const bar = document.querySelector(".topbar"), cmd = byId("command-open"), actions = bar?.querySelector(".topbar-actions"); if (!bar || !cmd || !actions) return;
-  if (!cmd.dataset.v5) { cmd.dataset.v5 = "1"; cmd.replaceChildren(icon("search"), el("span", "جست‌وجوی بیمار، شماره یا صفحه…"), el("kbd", "⌘K")); bar.prepend(cmd); bar.classList.add("v5-top"); }
+  const bar = document.querySelector(".topbar"), cmd = byId("command-open"), actions = document.querySelector(".topbar-actions"); if (!bar || !cmd || !actions) return;
+  if (!cmd.dataset.v5) { cmd.dataset.v5 = "1"; cmd.replaceChildren(icon("search"), el("span", "جست‌وجوی بیمار، شماره یا صفحه…"), el("kbd", "⌘K")); actions.prepend(cmd); bar.classList.add("v5-top"); }
   const sw = bar.querySelector(".space-switch"), brand = document.querySelector(".sidebar .brand");
   if (sw && brand) brand.after(sw);
   let nl = byId("v5-newlead");
@@ -487,6 +487,7 @@ function v5Topbar() {
 }
 // منو: «همهٔ بخش‌ها» جمع‌شونده و شمار پیگیری کنار «لیدها»
 function v5SideExtras() {
+  if (document.body.classList.contains("proto-shell")) return;
   const all = byId("nav-all-label"), menu = byId("more-menu");
   if (all && menu && !all.dataset.v5) {
     all.dataset.v5 = "1"; all.setAttribute("role", "button"); all.tabIndex = 0; all.classList.add("v5-all-toggle");
@@ -510,25 +511,17 @@ document.addEventListener("DOMContentLoaded", () => setTimeout(() => { v5Topbar(
 byId("internal-me")?.addEventListener("change", () => setTimeout(() => { v5Topbar(); v5SideExtras(); }, 0));
 
 // صفحهٔ امروز: کارت‌های آمار + برنامهٔ امروز کلینیک + ارجاع‌های تازه
+function deskAppointmentMine(a) {
+  const me = internal.me, name = myName();
+  return [a.recordedBy, a.owner, a.provider].some(x => x === me || x === name);
+}
 function v5DeskStats() {
-  const st = demo.state, t = todayISO, unit = myUnit(), own = leadsMyOwner(), mine = l => own === "all" || l.owner === own;
-  const r = { preset: "today", ...rangeFor("today") };
-  const appts = st.appointments.filter(a => a.date === t && a.status !== "cancelled");
-  const fresh = st.leads.filter(l => mine(l) && (l.receivedDate || String(l.history?.[0]?.at || "").slice(0, 10)) === t);
-  const hot = staleHotLeads().filter(x => own === "all" || x.l.owner === own);
-  const fu = st.leads.filter(l => mine(l) && ccMatches(ccState(l), "today", r)).length;
-  const week = addDaysIso(t, 7), surg = st.surgeries.filter(s => s.status === "planned" && s.date >= t && s.date <= week).length;
-  const T = (n, label, sub, ic, tone, view) => ({ n, label, sub, ic, tone, view });
-  if (unit === "reception") return [
-    T(appts.length, "نوبت‌های امروز", `${faDigits(appts.filter(a => a.status === "arrived").length)} نفر حاضر شده‌اند`, "calendar-days", "ok", "clinicday"),
-    T(appts.filter(a => a.status === "booked").length, "منتظر حضور", "هنوز نیامده‌اند", "clock", "blue", "clinicday"),
-    T(st.receptions.filter(x => String(x.at || x.date || "").slice(0, 10) === t).length, "پذیرش امروز", "ثبت‌شده در پذیرش", "clipboard-list", "violet", "admitted"),
-    T(typeof intake === "object" ? intake.data.docs.filter(x => x.status === "pending").length : 0, "مدرک منتظر بررسی", "از سایت", "file-text", "amber", "intake")];
+  const buckets = myTaskBuckets();
   return [
-    T(fu, "پیگیری امروز", "سررسیده و عقب‌افتاده", "phone-call", "blue", "leads"),
-    T(appts.length, "نوبت‌های امروز", `${faDigits(appts.filter(a => a.status === "arrived").length)} نفر حاضر شده‌اند`, "calendar-days", "ok", "clinicday"),
-    T(fresh.length, "لید تازهٔ امروز", own === "all" ? "همهٔ کارشناس‌ها" : "لیدهای شما", "user-plus", "violet", "leads"),
-    unit === "callcenter" || own !== "all" ? T(hot.length, "داغِ بی‌پیگیری", "بیش از ۲۴ ساعت", "flame", "danger", "leads") : T(surg, "عمل‌های ۷ روز آینده", "برنامه‌ریزی‌شده", "stethoscope", "amber", "doctor")];
+    { n:buckets.today.length, label:"کارهای موعد امروز", sub:"به نام شما", ic:"calendar-days", tone:"blue", view:"admin" },
+    { n:buckets.overdue.length, label:"کارهای عقب‌افتاده", sub:"به نام شما", ic:"clock", tone:"amber", view:"admin" },
+    { n:buckets.nodate.length, label:"کارهای بدون موعد", sub:"به نام شما", ic:"clipboard-list", tone:"violet", view:"admin" },
+  ];
 }
 renderDesk = (orig => function () {
   orig.apply(this, arguments);
@@ -538,7 +531,7 @@ renderDesk = (orig => function () {
   const stats = el("section", undefined, "desk-stats");
   for (const s of v5DeskStats()) {
     const ok = typeof canView !== "function" || canView(s.view);
-    const c = el(ok ? "button" : "div", undefined, "desk-stat"); if (ok) { c.type = "button"; c.addEventListener("click", () => navigateToView(s.view)); }
+    const c = el(ok ? "button" : "div", undefined, "desk-stat"); if (ok) { c.type = "button"; c.addEventListener("click", () => openMyTasks(s.tone === "amber" ? "overdue" : "mine")); }
     const ic = el("span", undefined, `desk-stat-ico tone-${s.tone}`); ic.append(icon(s.ic));
     const tx = el("div"); tx.append(el("strong", faDigits(s.n), "v5-count"), el("span", s.label), el("small", s.sub));
     c.append(ic, tx); stats.append(c);
@@ -549,9 +542,9 @@ renderDesk = (orig => function () {
   const list = root.querySelector(".desk-grid, .desk-clear"), idle = root.querySelector(".desk-idle");
   main.append(el("h3", "کارهای امروز", "desk-h")); if (list) main.append(list); if (idle) main.append(idle);
   // برنامهٔ امروز کلینیک
-  const ap = demo.state.appointments.filter(a => a.date === todayISO && ["booked", "arrived"].includes(a.status)).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+  const ap = demo.state.appointments.filter(a => a.date === todayISO && ["booked", "arrived"].includes(a.status) && deskAppointmentMine(a)).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
   const card = el("section", undefined, "panel desk-card-side"), hd = el("header");
-  hd.append(el("h3", "برنامهٔ امروز کلینیک")); if (typeof canView !== "function" || canView("clinicday")) hd.append(action("روز مطب", () => navigateToView("clinicday"), "text-button"));
+  hd.append(el("h3", "نوبت‌های امروز من")); if (typeof canView !== "function" || canView("clinicday")) hd.append(action("روز مطب", () => navigateToView("clinicday"), "text-button"));
   card.append(hd);
   const now = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
   const nextIdx = ap.findIndex(a => a.status === "booked" && String(a.time || "") >= now);
@@ -566,7 +559,7 @@ renderDesk = (orig => function () {
   if (ap.length > 8) ul.append(el("li", `و ${faDigits(ap.length - 8)} نوبت دیگر`, "desk-none"));
   card.append(ul); aside.append(card);
   // ارجاع‌های تازه به بخش من
-  const refs = (demo.state.deptReferrals || []).filter(r => r.status === "open" && r.to === myUnit()).slice(-4).reverse();
+  const refs = (demo.state.deptReferrals || []).filter(r => r.status === "open" && (r.assignee ? r.assignee === internal.me : r.to === myUnit())).slice(-4).reverse();
   if (refs.length) {
     const rc = el("section", undefined, "panel desk-card-side"), rh = el("header"); rh.append(el("h3", "ارجاع‌های تازه به شما"), action("همه", () => navigateToView("referrals"), "text-button")); rc.append(rh);
     const ru = el("ul", undefined, "desk-day");
@@ -618,11 +611,9 @@ function v5RoleNav() {
   if (hint) hint.hidden = mgr || !byId("nav-quick");
 }
 function v5DupTitle(view) {
-  const h1 = byId("page-title")?.textContent.trim(), head = view?.querySelector(":scope > .section-heading"); if (!head) return;
-  const h2 = head.querySelector("h2"); if (!h2) return;
-  const dup = h2.textContent.trim() === h1 || !!document.querySelector(".topbar.v5-top");
-  h2.classList.toggle("sr-title", dup);
-  head.classList.toggle("sr-head", dup && ![...head.children].some(c => !c.contains(h2) && c.getClientRects().length));
+  const head = view?.querySelector(":scope > .section-heading");
+  head?.classList.remove("sr-head");
+  head?.querySelector("h2")?.classList.remove("sr-title");
 }
 document.addEventListener("clinic:view", e => { setTimeout(() => { v5RoleNav(); v5DupTitle(byId(`view-${e.detail}`)); }, 0); });
 byId("internal-me")?.addEventListener("change", () => setTimeout(v5RoleNav, 0));

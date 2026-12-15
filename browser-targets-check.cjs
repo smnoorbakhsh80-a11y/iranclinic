@@ -8,7 +8,9 @@ try {
   for (let i = 0; i < 100; i++) { if (await run(`document.readyState==='complete'&&typeof demo==='object'`)) break; await wait(80); }
   await run(`navigateToView('targets')`); await wait(80);
   assert.equal(await run(`document.querySelector('.view.active').id`), 'view-targets');
-  assert.ok(await run(`[...document.querySelectorAll('#hub-tabs button')].some(b=>b.textContent==='هدف‌ها'&&b.classList.contains('on'))`));
+  await run(`document.querySelector('#p-nav [data-hub="reports"]').click()`);
+  assert.ok(await run(`!!document.querySelector('#p-nav [href="#targets"][aria-current="page"]')`));
+  await run(`document.querySelector('#p-nav button[aria-label="بازگشت به بخش‌ها"]').click()`);
   const row = name => `[...document.querySelectorAll('.tg-table tbody tr')].find(r=>r.children[1]?.textContent===${JSON.stringify(name)})`;
   assert.equal(await run(`${row('جمع عمل')}.querySelector('.tag').textContent`), 'ثبت نشده');
   // ثبت با عدد نامعتبر رد می‌شود و خطا کنار فرم می‌آید

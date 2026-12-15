@@ -77,6 +77,7 @@ PERSIAN_MONTHS_ORDERED = (
     "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
 )
 ASSET_TYPES = {
+    "/clinic-logo.png": ("clinic-logo.png", "image/png"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -1503,8 +1504,8 @@ class PortalHandler(BaseHTTPRequestHandler):
         return morsel.value if morsel else ""
 
     def _client(self):
-        if os.environ.get("CLINIC_BEHIND_PROXY") == "1":
-            fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        if os.environ.get("CLINIC_BEHIND_PROXY") == "1" and self.client_address[0] in ("127.0.0.1", "::1"):
+            fwd = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
             if fwd:
                 return fwd
         return self.client_address[0]
@@ -1846,7 +1847,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             if not self._is_manager():
                 self._send(403, json.dumps({"error": "فقط مدیر."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
-            self._send(200, json.dumps([self.users.public(u) for u in self.users.users.values()], ensure_ascii=False), "application/json; charset=utf-8")
+            self._send(200, json.dumps(self.users.managed_users(), ensure_ascii=False), "application/json; charset=utf-8")
             return
 
         asset = ASSET_TYPES.get(path)
@@ -1880,6 +1881,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/crm/inspect", "/api/crm/import",
             "/api/integrations/sms/send", "/api/integrations/bale/send",
             "/api/auth/login", "/api/auth/logout", "/api/auth/password",
+            "/api/auth/recovery/request", "/api/auth/recovery/confirm",
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
             "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload",
@@ -1932,7 +1934,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/api/auth/"):
-            self._auth_post(path, payload)
+            self._auth_post(path, payload if isinstance(payload, dict) else {})
             return
 
         if path.startswith("/api/patient/"):
@@ -2046,7 +2048,8 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             # رکوردهای مالیِ تعارضی فقط به نقش‌های مالی برگردانده می‌شود.
             res["conflicts"] = [c for c in res["conflicts"] if self._store_allowed(c["c"])] if callable(getattr(self, "_store_allowed", None)) else res["conflicts"]
-            self._send(200, json.dumps({**res, "saved": len(res["applied"]), "skipped": len(changes) - len(ok), "denied": denied}, ensure_ascii=False), "application/json; charset=utf-8")
+            denied.extend(res.get("denied", []))
+            self._send(200, json.dumps({**res, "saved": len(res["applied"]), "skipped": len(denied), "denied": denied}, ensure_ascii=False), "application/json; charset=utf-8")
             return
 
         if path == "/api/finance/upload":
@@ -2201,6 +2204,15 @@ class PortalHandler(BaseHTTPRequestHandler):
                 self.users.logout(self._cookie(USER_COOKIE))
                 self._send(200, json.dumps({"ok": True}), js, cookie("", 0))
                 return
+            if path == "/api/auth/recovery/request":
+                sender = self._send_staff_recovery if integrations.configured()["sms"] else None
+                self.users.begin_recovery(payload.get("username"), client, sender)
+                self._send(200, json.dumps({"ok": True}), js)
+                return
+            if path == "/api/auth/recovery/confirm":
+                self.users.finish_recovery(payload.get("username"), payload.get("code"), payload.get("password"), client)
+                self._send(200, json.dumps({"ok": True}), js, cookie("", 0))
+                return
             u = self._user()
             if not u:
                 raise auth.AuthError("دوباره وارد شوید.", 401)
@@ -2214,14 +2226,22 @@ class PortalHandler(BaseHTTPRequestHandler):
                 pw = self.users.create(payload.get("username"), payload.get("name"), payload.get("staffId") or payload.get("username"), payload.get("role"), payload.get("title", ""))
                 self._send(200, json.dumps({"tempPassword": pw}, ensure_ascii=False), js)
             elif path == "/api/auth/users/update":
+                if payload.get("recoveryPhone") is not None and (u["role"] != "manager" or u.get("mustChange")):
+                    raise auth.AuthError("ثبت شمارهٔ بازیابی فقط با حساب مدیر امکان دارد.", 403)
                 if payload.get("username") == u["username"] and (payload.get("active") is False or (payload.get("role") and payload.get("role") != "manager")):
                     raise auth.AuthError("نقش یا فعال بودن حساب خودتان را این‌جا عوض نکنید.")
-                user = self.users.update(payload.get("username"), role=payload.get("role"), active=payload.get("active"), title=payload.get("title"), nb_username=payload.get("nbUsername"))
+                user = self.users.update(payload.get("username"), role=payload.get("role"), active=payload.get("active"), title=payload.get("title"), nb_username=payload.get("nbUsername"), recovery_phone=payload.get("recoveryPhone"))
                 self._send(200, json.dumps({"user": user}, ensure_ascii=False), js)
             elif path == "/api/auth/users/reset":
                 self._send(200, json.dumps({"tempPassword": self.users.reset(payload.get("username"))}, ensure_ascii=False), js)
         except auth.AuthError as exc:
             self._send(exc.status, json.dumps({"error": str(exc)}, ensure_ascii=False), js)
+
+    @staticmethod
+    def _send_staff_recovery(phone, code):
+        result = integrations.send_sms({"to": phone, "text": f"کد بازیابی رمز پرتال کلینیک: {code}\nاین کد را به کسی ندهید.", "line": "line-service"})
+        if result.get("status") != "sent":
+            raise integrations.IntegrationError("ارسال کد بازیابی انجام نشد.")
 
     # ── پنل بیماران ─────────────────────────────────────────
     def _patient_staff(self):
@@ -2237,12 +2257,16 @@ class PortalHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _patient_otp_sender():
-        """کد ورود بیمار با همان درگاه پیامک پنل؛ اگر درگاه تنظیم نشده یا CLINIC_PATIENT_OTP=off، ورود بدون کد می‌ماند."""
-        if os.environ.get("CLINIC_PATIENT_OTP", "on") == "off":
-            return None
-        if not (os.environ.get("CLINIC_SMS_PROVIDER") in ("melipayamak", "payamresan") or (os.environ.get("CLINIC_SMS_URL") and os.environ.get("CLINIC_SMS_KEY"))):
-            return None
-        return lambda phone, code: integrations.send_sms({"to": phone, "text": f"کد ورود پنل بیماران کلینیک: {code}\nاین کد را به کسی ندهید.", "line": "line-service"})
+        """Use SMS when configured; strict OTP can be enabled after the gateway is ready."""
+        if os.environ.get("CLINIC_PATIENT_OTP", "on") != "off" and integrations.configured()["sms"]:
+            def send(phone, code):
+                result = integrations.send_sms({"to": phone, "text": f"کد ورود پنل بیماران کلینیک: {code}\nاین کد را به کسی ندهید.", "line": "line-service"})
+                if result.get("status") != "sent":
+                    raise integrations.IntegrationError("ارسال کد ورود انجام نشد.")
+            return send
+        if os.environ.get("CLINIC_PATIENT_REQUIRE_OTP") == "1":
+            raise patient_portal.PortalError("ورود بیمار موقتاً در دسترس نیست. با پذیرش تماس بگیرید.", 503)
+        return None
 
     def _patient_get(self, path):
         js = "application/json; charset=utf-8"

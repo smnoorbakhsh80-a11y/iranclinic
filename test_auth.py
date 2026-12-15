@@ -1,5 +1,5 @@
 """Login, roles and access for the portal (auth.py + real-mode server). Temporary user file only; nothing real."""
-import json, os, subprocess, sys, tempfile, time, unittest, urllib.request, urllib.error, http.cookiejar
+import json, os, queue, subprocess, sys, tempfile, time, unittest, urllib.request, urllib.error, http.cookiejar
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import auth
 
@@ -20,6 +20,26 @@ class Model(unittest.TestCase):
         with self.assertRaises(auth.AuthError): self.s.change_password("salmani", made["salmani"], "onlyletterslong")
         self.s.change_password("salmani", made["salmani"], "Sabz-Kalinik-2026")
         self.assertFalse(self.s.public(self.s.users["salmani"])["mustChange"])
+
+    def test_staff_recovery_with_verified_phone_and_single_use(self):
+        old = self.s.create("recovery", "آزمون", "recovery", "support")
+        self.s.update("recovery", recovery_phone="۰۹۱۲۰۰۰۰۰۰۰")
+        token, public = self.s.login("recovery", old, "office")
+        self.assertNotIn("recoveryPhone", public)
+        self.assertEqual(self.s.managed_users()[0]["recoveryPhone"], "09120000000")
+        codes = queue.Queue()
+        self.s.begin_recovery("unknown", "office", lambda phone, code: codes.put((phone, code)))
+        self.assertTrue(codes.empty())
+        self.s.begin_recovery("recovery", "office", lambda phone, code: codes.put((phone, code)))
+        phone, code = codes.get(timeout=2)
+        self.assertEqual(phone, "09120000000")
+        with self.assertRaisesRegex(auth.AuthError, auth.RECOVERY_ERROR):
+            self.s.finish_recovery("recovery", "00000000" if code != "00000000" else "00000001", "Reset-Password-1405", "office")
+        self.s.finish_recovery("recovery", code, "Reset-Password-1405", "office")
+        self.assertIsNone(self.s.session(token, "office"))
+        with self.assertRaisesRegex(auth.AuthError, auth.RECOVERY_ERROR):
+            self.s.finish_recovery("recovery", code, "Second-Password-1405", "office")
+        self.assertFalse(self.s.login("recovery", "Reset-Password-1405", "office")[1]["mustChange"])
 
     def test_lockout_session_and_disable(self):
         pw = self.s.create("tester", "آزمون", "tester", "support")

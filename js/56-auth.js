@@ -54,7 +54,7 @@ function clearDemoSamples() {
 }
 // ── ورود (اجرای واقعی) ─────────────────────────────────────────
 const api = async (path, body) => { const r = await fetch(path, body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { credentials: "same-origin" }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "درخواست انجام نشد."); return j; };
-function loginScreen(mustChange = false) {
+function loginScreen(mustChange = false, notice = "") {
   let box = byId("login-screen"); if (box) box.remove();
   box = el("div", undefined, "login-screen"); box.id = "login-screen"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
   const card = el("form", undefined, "panel login-card"), msg = el("p", "", "data-message"); msg.setAttribute("role", "status");
@@ -62,11 +62,50 @@ function loginScreen(mustChange = false) {
   const inp = (label, type, auto) => { const l = el("label", undefined, "bt-field"), i = el("input"); i.type = type; i.autocomplete = auto; i.required = true; l.append(el("span", label), i); card.append(l); return i; };
   const a = mustChange ? inp("رمز موقت یا فعلی", "password", "current-password") : inp("نام کاربری", "text", "username"), b = inp(mustChange ? "رمز تازه" : "رمز", "password", mustChange ? "new-password" : "current-password"), c = mustChange ? inp("تکرار رمز تازه", "password", "new-password") : null;
   const go = el("button", mustChange ? "ذخیرهٔ رمز" : "ورود", "refresh-button"); go.type = "submit"; card.append(go, msg); box.append(card); document.body.append(box); a.focus();
+  if (!mustChange) card.append(action("رمزم را فراموش کرده‌ام", () => recoveryScreen(card, a.value), "text-button"));
+  msg.textContent = notice;
   card.addEventListener("submit", async e => { e.preventDefault(); go.disabled = true; try {
     if (mustChange) { if (b.value !== c.value) throw new Error("تکرار رمز با رمز تازه یکی نیست."); await api("/api/auth/password", { old: a.value, new: b.value }); }
     else { const r = await api("/api/auth/login", { username: a.value, password: b.value }); if (r.user.mustChange) { loginScreen(true); return; } }
     location.reload();
   } catch (err) { msg.textContent = err.message; msg.classList.add("warning"); go.disabled = false; } });
+}
+function recoveryScreen(previous, username = "", confirm = false) {
+  const form = el("form", undefined, "panel login-card"), status = el("p", "", "data-message");
+  status.setAttribute("role", "status");
+  form.append(el("h2", "بازیابی رمز"));
+  const input = (label, type, autocomplete, max) => {
+    const i = el("input"); i.type = type; i.autocomplete = autocomplete; i.maxLength = max; i.required = true;
+    const wrapper = el("label", undefined, "bt-field"); wrapper.append(el("span", label), i); form.append(wrapper); return i;
+  };
+  const user = input("نام کاربری", "text", "username", 32); user.value = username; user.readOnly = confirm;
+  let code, password, repeat;
+  if (confirm) {
+    status.textContent = "اگر شمارهٔ بازیابی حساب ثبت شده باشد، کد پیامک می‌شود. کد تا ۱۰ دقیقه اعتبار دارد.";
+    code = input("کد ۸ رقمی پیامک", "text", "one-time-code", 8); code.inputMode = "numeric";
+    password = input("رمز تازه (۱۲ نویسه یا بیشتر، با حرف و عدد)", "password", "new-password", 128); password.minLength = 12;
+    repeat = input("تکرار رمز تازه", "password", "new-password", 128);
+  }
+  const submit = submitButton(confirm ? "ثبت رمز تازه" : "دریافت کد");
+  form.append(submit, status);
+  if (confirm) form.append(action("تغییر نام کاربری یا درخواست دوباره", () => recoveryScreen(form, user.value), "text-button"));
+  form.append(action("بازگشت به ورود", () => loginScreen(), "text-button"));
+  previous.replaceWith(form);
+  (confirm ? code : user).focus();
+  form.addEventListener("submit", async e => {
+    e.preventDefault(); submit.disabled = true;
+    try {
+      if (confirm) {
+        if (password.value !== repeat.value) throw new Error("تکرار رمز با رمز تازه یکی نیست.");
+        await api("/api/auth/recovery/confirm", { username: user.value, code: code.value, password: password.value });
+        loginScreen(false, "رمز تازه ثبت شد. دوباره وارد شوید.");
+      } else {
+        await api("/api/auth/recovery/request", { username: user.value.trim() });
+        if (form.isConnected) recoveryScreen(form, user.value.trim(), true);
+      }
+    } catch (err) { status.textContent = err.message; status.classList.add("warning"); }
+    finally { submit.disabled = false; }
+  });
 }
 async function startSession() {
   try { const me = await api("/api/auth/me"); Object.assign(session, { demo: !!me.demo, user: me.user || null, roster: me.roster || [], roles: me.roles || {}, nbAppUrl: me.nbAppUrl || "" }); }
@@ -98,12 +137,9 @@ async function startSession() {
     if (["manager"].includes(session.user.role) || session.user.perms.includes("fin") || session.user.perms.includes("beauty")) session.finance = typeof loadFinanceSnapshot === "function" ? await loadFinanceSnapshot() : null;
     document.body.classList.add("real-session"); // اجرای واقعی: انتخاب کاربر و دکمهٔ نام تکراری پنهان؛ فقط منوی آدمک
     const sel = byId("internal-me"); internal.me = session.user.staffId; if (sel) { if (![...sel.options].some(o => o.value === internal.me)) sel.append(new Option(session.user.name, internal.me)); sel.value = internal.me; sel.disabled = session.user.role !== "manager"; sel.dispatchEvent(new Event("change")); }
-    if (typeof loadFinanceUploads === "function" && (session.user.role === "manager" || session.user.perms.includes("fin"))) session.uploads = await loadFinanceUploads();
-    if (typeof loadFinanceMonth === "function" && (session.user.role === "manager" || session.user.perms.includes("fin"))) session.month = await loadFinanceMonth();
     // ذخیرهٔ دائمی: بعد از ساخت همهٔ دادهٔ پایه، ثبت‌های ذخیره‌شده روی آن می‌نشیند و از این به بعد هر تغییر ذخیره می‌شود.
     if (typeof storeInit === "function") session.store = await storeInit();
     if (typeof ads === "object") Object.values(ads.data.sources).forEach(rememberAdSource);
-    if (typeof loadAdsSheet === "function" && (session.user.role === "manager" || session.user.perms.includes("marketing"))) session.ads = await loadAdsSheet();
   } else {
     // دمو: فهرست «کاربر» همان چارت سازمانی است (بدون رمز)
     const sel = byId("internal-me"); if (sel) { for (const r of session.roster) if (!staff.some(s => s.id === r.staffId)) staff.push({ id: r.staffId, name: r.name, unit: r.unit }); options(sel, staff.map(x => { const r = rosterFor(x.id); return { id: x.id, name: r ? `${r.name} · ${r.roleName}` : `${x.name} · ${units[x.unit] || ""} (نمایشی)` }; }), internal.me); }
@@ -117,9 +153,20 @@ async function startSession() {
     if (foot) foot.textContent = live ? "ثبت‌ها واقعی‌اند و روی سرور ذخیره می‌شوند" : "دمو: دادهٔ ساختگی؛ چیزی ذخیره نمی‌شود";
     document.body.classList.toggle("env-live", live); }
   document.body.classList.remove("session-pending");
+  if (!session.demo) {
+    const refresh = (key, request, views) => request().then(result => {
+      session[key] = result;
+      const view = location.hash.slice(1).split("/")[0];
+      if (views.includes(view) && !document.activeElement?.closest("form")) internalRenderers[view]?.();
+    }).catch(() => {});
+    if (can("fin")) {
+      refresh("uploads", loadFinanceUploads, ["fin-payroll", "fin-bankrec", "fin-pettycash"]);
+    }
+    if (can("marketing")) refresh("ads", loadAdsSheet, ["adsmanual"]);
+  }
   document.body.classList.toggle("overview-allowed", session.demo || session.user?.role === "manager");
-  const active = location.hash.slice(1).split("/")[0] || "overview";
-  applyPermNav(); if (!canView(active)) navigateToView("mydesk");
+  const active = location.hash.slice(1).split("/")[0] || "mydesk";
+  applyPermNav(); if (!location.hash || !canView(active)) navigateToView("mydesk");
   else if (active === "beautyfile" && typeof renderBeautyFile === "function") renderBeautyFile();
 }
 
@@ -163,12 +210,13 @@ async function renderUsers() {
   try { usersCache = await api("/api/auth/users"); } catch (e) { root.append(el("p", e.message, "panel data-message warning")); return; }
   if (lastTemp) { root.append(el("p", `رمز موقت ${lastTemp[0]}: ${lastTemp[1]} — فقط همین یک بار نمایش داده می‌شود؛ به خود فرد بدهید.`, "panel data-message warning")); lastTemp = null; }
   const roleOpts = Object.entries(session.roles);
-  const body = finTable(root, ["نام", "نام کاربری", "نقش", "عنوان", "نوربخش", "وضعیت", "آخرین ورود", ""], [], ""); body.replaceChildren();
+  const body = finTable(root, ["نام", "نام کاربری", "نقش", "عنوان", "نوربخش", "همراه بازیابی", "وضعیت", "آخرین ورود", ""], [], ""); body.replaceChildren();
   for (const u of usersCache) {
     const tr = el("tr"), role = finSel(roleOpts, u.role), nb = textInput(u.nbUsername || "", 32); role.setAttribute("aria-label", "نقش"); nb.setAttribute("aria-label", "نام کاربری نوربخش"); nb.placeholder = "nb…";
+    const recovery = textInput(u.recoveryPhone || "", 11); recovery.inputMode = "numeric"; recovery.setAttribute("aria-label", "شمارهٔ همراه بازیابی");
     const td = x => { const c = el("td"); typeof x === "object" ? c.append(x) : c.textContent = x; tr.append(c); };
-    td(u.name); td(u.username); td(role); td(u.title || "—"); td(nb); td(!u.active ? "غیرفعال" : u.locked ? "قفل (رمز اشتباه)" : u.mustChange ? "منتظر رمز شخصی" : "فعال"); td(u.lastLogin ? faDigits(u.lastLogin.slice(0, 16).replace("T", " ")) : "—");
-    const acts = el("span"); acts.append(action("ذخیره", async () => { try { await api("/api/auth/users/update", { username: u.username, role: role.value, nbUsername: nb.value.trim() }); renderUsers(); message("users-status", "ذخیره شد."); } catch (e) { message("users-status", e.message, true); } }, "text-button"), action("رمز موقت تازه", async () => { try { const r = await api("/api/auth/users/reset", { username: u.username }); lastTemp = [u.username, r.tempPassword]; renderUsers(); } catch (e) { message("users-status", e.message, true); } }, "text-button"), action(u.active ? "غیرفعال" : "فعال", async () => { try { await api("/api/auth/users/update", { username: u.username, active: !u.active }); renderUsers(); } catch (e) { message("users-status", e.message, true); } }, "text-button"));
+    td(u.name); td(u.username); td(role); td(u.title || "—"); td(nb); td(recovery); td(!u.active ? "غیرفعال" : u.locked ? "قفل (رمز اشتباه)" : u.mustChange ? "منتظر رمز شخصی" : "فعال"); td(u.lastLogin ? faDigits(u.lastLogin.slice(0, 16).replace("T", " ")) : "—");
+    const acts = el("span"); acts.append(action("ذخیره", async () => { try { await api("/api/auth/users/update", { username: u.username, role: role.value, nbUsername: nb.value.trim(), recoveryPhone: recovery.value.trim() }); renderUsers(); message("users-status", "ذخیره شد."); } catch (e) { message("users-status", e.message, true); } }, "text-button"), action("رمز موقت تازه", async () => { try { const r = await api("/api/auth/users/reset", { username: u.username }); lastTemp = [u.username, r.tempPassword]; renderUsers(); } catch (e) { message("users-status", e.message, true); } }, "text-button"), action(u.active ? "غیرفعال" : "فعال", async () => { try { await api("/api/auth/users/update", { username: u.username, active: !u.active }); renderUsers(); } catch (e) { message("users-status", e.message, true); } }, "text-button"));
     td(acts); body.append(tr);
   }
   const f = el("form", undefined, "panel bt-form"), g = section(f, "کاربر تازه", "نام کاربری انگلیسی؛ رمز موقت ساخته و یک بار نمایش داده می‌شود."), un = field(g, "نام کاربری", textInput("", 32)), nm = field(g, "نام", textInput("", 60)), rl = field(g, "نقش", finSel(roleOpts, "support")), sid = field(g, "شناسهٔ کارمند در پنل (اختیاری)", textInput("", 32)), tt = field(g, "عنوان شغلی", textInput("", 120));

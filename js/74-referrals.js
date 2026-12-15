@@ -5,12 +5,12 @@ const refUnits = () => Object.entries(units).filter(([k]) => !["services", "mana
 const refMyUnit = () => staff.find(s => s.id === internal.me)?.unit || "";
 const refState = { status: "open", to: "mine", open: null, mode: null, ...rangeFor("month"), preset: "month" };
 const deptReferrals = () => (demo.state.deptReferrals ||= []);
-function addDeptReferral({ from, to, personId, name, phone, reason, note }) {
-  if (!units[from] || !units[to] || from === to) throw new Error("بخش مبدأ و مقصد را درست انتخاب کنید.");
+function addDeptReferral({ from, to, personId, name, phone, reason, note, assignee }) {
+  if (!units[from] || !units[to] || (from === to && !assignee) || (assignee && !staff.some(p => p.id === assignee && p.unit === to))) throw new Error("بخش مبدأ و مقصد را درست انتخاب کنید.");
   if (!reason) throw new Error("موضوع ارجاع را انتخاب کنید.");
   let pid = personId;
   if (!pid) { const ph = normalizeDigits(phone || "").replace(/\D/g, "").replace(/^98/, "0"), hit = demo.people.find(p => normalizeDigits(String(p.phone || "")).replace(/\D/g, "").endsWith(ph.slice(-10))); pid = hit?.id || demo.registerPerson({ name, phone: ph }).id; }
-  const r = { id: `dref-${globalThis.clinicId ? globalThis.clinicId(() => deptReferrals().length + 1) : deptReferrals().length + 1}`, from, to, personId: pid, reason, note: String(note || "").trim().slice(0, 300), status: "open", at: new Date().toISOString(), by: typeof staffName === "function" ? staffName(internal.me) : "" };
+  const r = { id: `dref-${globalThis.clinicId ? globalThis.clinicId(() => deptReferrals().length + 1) : deptReferrals().length + 1}`, from, to, ...(assignee ? {assignee} : {}), personId: pid, reason, note: String(note || "").trim().slice(0, 300), status: "open", at: new Date().toISOString(), by: typeof staffName === "function" ? staffName(internal.me) : "" };
   deptReferrals().push(r); demo.state.cases.filter(c => c.personId === pid).at(-1)?.history.push({ at: r.at, text: `ارجاع از ${units[from]} به ${units[to]}: ${reason}${r.note ? ` · ${r.note}` : ""}` });
   return r;
 }
@@ -18,11 +18,11 @@ function renderReferralsPage() {
   const root = byId("referrals-root"); if (!root) return; root.replaceChildren();
   if (refState.mode === "new") { root.append(action("بازگشت به فهرست", () => { refState.mode = null; renderReferralsPage(); }, "text-button cc-back"), referralForm()); return; }
   const cur = refState.open && deptReferrals().find(r => r.id === refState.open);
-  const mine = refMyUnit(), list = deptReferrals().filter(r => (refState.status === "all" || r.status === refState.status) && (refState.to === "all" || (refState.to === "mine" ? (!mine || r.to === mine) : refState.to === "sent" ? r.from === mine : r.to === refState.to)) && inRange(r.at.slice(0, 10), refState)).sort((a, b) => b.at.localeCompare(a.at));
+  const mine = refMyUnit(), list = deptReferrals().filter(r => (refState.status === "all" || r.status === refState.status) && (refState.to === "all" || (refState.to === "mine" ? (r.assignee ? r.assignee === internal.me : r.to === mine) : refState.to === "sent" ? r.from === mine : r.to === refState.to)) && inRange(r.at.slice(0, 10), refState)).sort((a, b) => b.at.localeCompare(a.at));
   const body = listShell(root, [dateRangeControl(refState, renderReferralsPage, "تاریخ ارجاع"),
     selectFilter("بخش", [["mine", "به بخش من"], ["sent", "ارسالی بخش من"], ["all", "همهٔ بخش‌ها"], ...refUnits()], refState.to, v => { refState.to = v; renderReferralsPage(); }),
     selectFilter("وضعیت", [["open", "باز"], ["done", "انجام‌شده"], ["all", "همه"]], refState.status, v => { refState.status = v; renderReferralsPage(); })], ["بیمار", "از", "به", "موضوع", "تاریخ", "وضعیت"]);
-  for (const r of list) rowWith(body, person(r.personId), () => { refState.open = refState.open === r.id ? null : r.id; renderReferralsPage(); }, [units[r.from], units[r.to], r.reason, timestamp(r.at), el("span", r.status === "open" ? "باز" : "انجام شد", `tag ${r.status === "open" ? "cc-tag-due" : "success"}`)]);
+  for (const r of list) rowWith(body, person(r.personId), () => { refState.open = refState.open === r.id ? null : r.id; renderReferralsPage(); }, [units[r.from], r.assignee ? staffName(r.assignee) : units[r.to], r.reason, timestamp(r.at), el("span", r.status === "open" ? "باز" : "انجام شد", `tag ${r.status === "open" ? "cc-tag-due" : "success"}`)]);
   if (!list.length) emptyRow(body, "ارجاعی در این فیلتر نیست. برای ارجاع تازه «ارجاع جدید» را بزنید.", 6);
   // کادر هر بخش: ارجاع‌های باز همان بخش جدا دیده می‌شود؛ کلیک فهرست را به همان بخش محدود می‌کند.
   const strip = el("div", undefined, "ref-units"); strip.setAttribute("aria-label", "ارجاع‌های هر بخش");

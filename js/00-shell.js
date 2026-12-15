@@ -186,7 +186,7 @@ const openRecordBack = () => { const b = document.querySelector(".view.active .c
 window.addEventListener("popstate", () => {
   if (navIgnorePop) { navIgnorePop--; return; }
   const back = openRecordBack(); if (back) { back.click(); return; }            // اول پروندهٔ باز بسته می‌شود
-  navRestoring = true; try { navigateToView(location.hash.slice(1).split("/")[0] || "overview"); } finally { navRestoring = false; }
+  navRestoring = true; try { navigateToView(location.hash.slice(1).split("/")[0] || "mydesk"); } finally { navRestoring = false; }
 });
 { let queued = false; new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false;
     const open = !!openRecordBack(), rec = history.state?.record;

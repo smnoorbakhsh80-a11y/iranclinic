@@ -52,13 +52,39 @@ class Store:
     def push(self, user, changes):
         return self.push_checked(user, changes)["version"]
 
+    def _conflicting_operation(self, record_id, data, prior):
+        if not isinstance(data, dict) or data.get("status") not in ("planned", "completed") or not data.get("caseId"):
+            return False
+        if data.get("importedHistorical") or (not prior and (data.get("imported") or data.get("sourceRefs"))):
+            return False
+        before = json.loads(prior) if prior else {}
+        if not isinstance(before, dict):
+            before = {}
+        if (before.get("status"), before.get("date"), before.get("caseId")) == (data.get("status"), data.get("date"), data.get("caseId")):
+            return False
+        case_id = data["caseId"]
+        result = self.db.execute(
+            """SELECT 1 FROM records AS op
+               WHERE op.coll='demo.state.surgeries' AND op.id<>? AND op.deleted=0
+               AND json_extract(op.data,'$.status') IN ('planned','completed')
+               AND (json_extract(op.data,'$.caseId')=? OR EXISTS (
+                    SELECT 1 FROM records AS a JOIN records AS b
+                    ON json_extract(a.data,'$.personId')=json_extract(b.data,'$.personId')
+                    WHERE a.coll='demo.state.cases' AND b.coll=a.coll AND a.id=?
+                    AND b.id=json_extract(op.data,'$.caseId') AND a.deleted=0 AND b.deleted=0
+                    AND json_extract(a.data,'$.service')='surgery' AND json_extract(b.data,'$.service')='surgery'
+               )) LIMIT 1""",
+            (record_id, case_id, case_id),
+        ).fetchone()
+        return result is not None
+
     def push_checked(self, user, changes, *, atomic=False):
         """ثبت تغییرها. اگر تغییری «bv» (نسخهٔ پایه‌ای که کاربر دیده) داشته باشد و همکار دیگری بعد از آن همین رکورد را عوض کرده باشد،
         آن تغییر ثبت نمی‌شود و در «conflicts» با دادهٔ تازهٔ سرور برمی‌گردد تا مرورگر فیلدبه‌فیلد ادغام کند (هیچ ثبتی بی‌صدا پاک نمی‌شود)."""
         if not isinstance(changes, list) or len(changes) > MAX_BATCH:
             raise StoreError("تغییرات معتبر نیست.")
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-        applied, conflicts = [], []
+        applied, conflicts, denied = [], [], []
         with self.lock, self.db:
             v = self.version()
             if atomic:
@@ -86,12 +112,15 @@ class Store:
                     if row and row[0] > base and row[3] != user:
                         conflicts.append({"c": coll, "id": rid, "v": row[0], "u": row[3], **({"del": True} if row[2] else {"d": json.loads(row[1])})})
                         continue
+                if coll == "demo.state.surgeries" and not deleted and self._conflicting_operation(rid, ch.get("d"), row[1] if row and not row[2] else None):
+                    denied.append({"c": coll, "id": rid, "why": "برای همین بیمار رزرو باز یا عمل تأییدشده وجود دارد. پرونده را تطبیق دهید."})
+                    continue
                 v += 1
                 self.db.execute("INSERT INTO record_history (coll, id, version, user, at, deleted, fields) VALUES (?,?,?,?,?,?,?)", (coll, rid, v, user, now, int(deleted), json.dumps(_changed_fields(json.loads(row[1]) if row and row[1] else None, ch.get("d")), ensure_ascii=False)))
                 self.db.execute("INSERT INTO records (coll, id, data, deleted, version, user, at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(coll, id) DO UPDATE SET data=excluded.data, deleted=excluded.deleted, version=excluded.version, user=excluded.user, at=excluded.at", (coll, rid, data, int(deleted), v, user, now))
                 applied.append({"c": coll, "id": rid, "v": v})
             self.db.commit()
-            return {"version": v, "applied": applied, "conflicts": conflicts}
+            return {"version": v, "applied": applied, "conflicts": conflicts, "denied": denied}
 
     def history(self, coll, rid, limit=50):
         """نسخه‌های یک رکورد، تازه‌ترین اول: کاربر، زمان، حذف، و نام فیلدهای عوض‌شده."""

@@ -52,6 +52,20 @@ class StoreTest(unittest.TestCase):
         self.assertEqual({r["id"] for r in rows}, {"first", "r"})
         self.assertEqual(next(r["d"]["invoice"] for r in rows if r["id"] == "r"), 110)
 
+    def test_operation_conflict_across_tabs_and_cases(self):
+        cases, surgeries = "demo.state.cases", "demo.state.surgeries"
+        self.s.push("coordinator", [
+            {"c": cases, "id": case_id, "d": {"personId": "same-person", "service": "surgery"}}
+            for case_id in ("case-1", "case-2")
+        ])
+        a = {"c": surgeries, "id": "first", "d": {"caseId": "case-1", "status": "planned", "date": "2027-01-01"}}
+        b = {"c": surgeries, "id": "second", "d": {"caseId": "case-2", "status": "planned", "date": "2027-01-02"}}
+        self.assertEqual(len(self.s.push_checked("one", [a])["applied"]), 1)
+        self.assertEqual(self.s.push_checked("two", [b])["denied"][0]["id"], b["id"])
+        a["d"]["status"] = "cancelled"
+        self.assertEqual(len(self.s.push_checked("one", [a])["applied"]), 1)
+        self.assertEqual(len(self.s.push_checked("two", [b])["applied"]), 1)
+
     def test_sms_sent_once(self):
         self.assertTrue(self.s.mark_sent("sms:1"))
         self.assertFalse(self.s.mark_sent("sms:1"))

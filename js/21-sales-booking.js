@@ -171,13 +171,24 @@ function renderBookingCalendar() {
   const head = el("div", undefined, "calendar-head");
   head.append(action("ماه قبل", () => { bookingState.month = jalaliMonthStart(addDays(start, -1)); renderBooking(); }, "text-button"), el("strong", jalaliMonthName(start)), action("ماه بعد", () => { bookingState.month = addDays(days.at(-1), 1); renderBooking(); }, "text-button"));
   const multiBtn = action(bookingState.multi ? "حالت چند روز: روشن" : "انتخاب چند روز", () => { bookingState.multi = !bookingState.multi; if (!bookingState.multi) bookingState.days = null; renderBooking(); }, `text-button${bookingState.multi ? " active" : ""}`);
+  const monthAppointments = new Map(), calendarEntries = new Map();
+  for (const a of demo.state.appointments) {
+    if (a.date < days[0] || a.date > days.at(-1)) continue;
+    if (!monthAppointments.has(a.date)) monthAppointments.set(a.date, []);
+    monthAppointments.get(a.date).push(a);
+    if (a.status === "cancelled" || !matchesBookingFilters(a) || (bookingState.category && appointmentCategory(a) !== bookingState.category)) continue;
+    if (!calendarEntries.has(a.date)) calendarEntries.set(a.date, []);
+    calendarEntries.get(a.date).push(a);
+  }
+  const provider = byId("demo-provider").value, department = byId("demo-department").value, personId = bookingPersonId();
   const allBtn = action("نمای کل ماه", () => { bookingState.multi = true; bookingState.days = days.filter(d => demo.state.appointments.some(a => a.date === d && a.status !== "cancelled" && matchesBookingFilters(a)) || demo.daySlots(d, { provider: byId("demo-provider").value, department: byId("demo-department").value }).length); renderBooking(); }, "text-button");
   head.append(multiBtn, allBtn);
   const grid = el("div", undefined, "calendar-grid");
   for (const w of ["ش", "ی", "د", "س", "چ", "پ", "ج"]) grid.append(el("span", w, "calendar-weekday"));
   for (let i = 0; i < persianWeekday(start); i++) grid.append(el("span", "", "calendar-blank"));
   for (const day of days) {
-    const count = demo.state.appointments.filter(a=>a.date===day&&matchesBookingFilters(a)&&(!bookingState.category||appointmentCategory(a)===bookingState.category)&&a.status!=="cancelled").length, free = demo.slots(day, service, bookingPersonId(), editingId,{provider:byId("demo-provider").value,department:byId("demo-department").value}).length;
+    const count = calendarEntries.get(day)?.length || 0;
+    const free = demo.slots(day, service, personId, editingId, { provider, department, appointments: monthAppointments.get(day) || [] }).length;
     // چند روز هم‌زمان: با حالت «چند روز» یا Ctrl/⌘ روی هر روز؛ ساعت‌های همهٔ روزهای انتخاب‌شده زیر هم می‌آید.
     const cell = action("", ev => { const multi = bookingState.multi || ev?.ctrlKey || ev?.metaKey; if (multi) { const set = new Set(bookingState.days || [bookingState.day]); set.has(day) && set.size > 1 ? set.delete(day) : set.add(day); bookingState.days = [...set].sort(); bookingState.day = day; } else bookingState.days = null; bookingState.day = day; byId("demo-date").value = day; renderSlots(); renderBooking(); }, `calendar-day${count ? " filled" : ""}${!free ? " full" : ""}${day === bookingState.day || (bookingState.days || []).includes(day) ? " selected" : ""}${day === todayISO ? " today" : ""}${day < todayISO ? " past" : ""}`);
     cell.append(el("span", faDigits(Number(sheetDate(day).slice(8))), "calendar-num"), el("small", count ? `${count.toLocaleString("fa-IR")} نوبت` : ""));
@@ -185,6 +196,7 @@ function renderBookingCalendar() {
     grid.append(cell);
   }
   root.append(head, grid);
+  return calendarEntries;
 }
 function renderBookingDay() {
   const root = byId("booking-day"); root.replaceChildren();
@@ -226,9 +238,15 @@ function bookingContext(origin="reception",name="پذیرش آزمایشی"){
   byId("booking-registrar").readOnly=false;byId("booking-origin").value=origin;byId("booking-origin").disabled=false;byId("booking-registrar").value=name;byId("booking-mode").value="individual";byId("booking-members-label").hidden=true;
 }
 function renderGroupMembers(){
-  const selected=new Set(Array.from(byId("booking-members").selectedOptions).map(o=>o.value)),eligible=demo.people.filter(p=>demo.state.surgeries.some(s=>s.status==="completed"&&demo.state.cases.find(c=>c.id===s.caseId)?.personId===p.id));
-  byId("booking-members").replaceChildren(...eligible.map(p=>{const option=el("option",p.name);option.value=p.id;option.selected=selected.has(p.id);return option;}));
-  byId("booking-members-label").hidden=byId("booking-mode").value!=="group";
+  const select = byId("booking-members"), isGroup = byId("booking-mode").value === "group";
+  byId("booking-members-label").hidden = !isGroup;
+  if (!isGroup) return;
+  const selected = new Set(Array.from(select.selectedOptions, o => o.value));
+  const completedCases = new Set(demo.state.surgeries.filter(s => s.status === "completed").map(s => s.caseId));
+  const eligible = new Set(demo.state.cases.filter(c => completedCases.has(c.id)).map(c => c.personId));
+  select.replaceChildren(...demo.people.filter(p => eligible.has(p.id)).map(p => {
+    const option = el("option", p.name); option.value = p.id; option.selected = selected.has(p.id); return option;
+  }));
 }
 function beginCaseBooking(caseId,origin="support",mode="individual"){
   const c=demo.state.cases.find(c=>c.id===caseId);if(!c)return;resetForm();bookingContext(origin,origin==="support"?(demo.state.surgeries.filter(s=>s.caseId===caseId&&s.status==="completed").at(-1)?.supportOwner || "پشتیبان آزمایشی"):"پذیرش آزمایشی");

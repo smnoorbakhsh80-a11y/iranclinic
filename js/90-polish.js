@@ -152,7 +152,7 @@ async function readAbanWorkflow(){
   if(payload.externalImport){
    const days=demo.state.appointments.filter(a=>a.crmSource&&a.date>='2026-10-23'&&a.date<='2026-11-21').map(a=>a.date).sort(),last=days.at(-1)||'2026-11-21';
    bookingState.month=jalaliMonthStart('2026-11-01');bookingState.day=last;surgeryCalendarMonth=bookingState.month;roomCalendarMonth=bookingState.month;
-   byId('demo-clinic-day').value=last;byId('demo-doctor-day').value=last;admittedState.day=last;byId('view-appointments').dataset.mode='calendar';
+   byId('demo-clinic-day').value=last;byId('demo-doctor-day').value=todayISO;admittedState.day=last;byId('view-appointments').dataset.mode='calendar';
    Object.assign(repState,{preset:'custom',from:'2026-10-23',to:'2026-11-21'});
    Object.assign(billState,{preset:'all',from:'',to:'',status:'all',open:null});
   }

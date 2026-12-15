@@ -13,13 +13,28 @@ function createReports(src, today) {
   const diffDays = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
   const isOb = t => /اسلیو|بای‌?پس|بایپس/.test(t || "");
   const costs = st.adCosts ||= {}; // {"1405-08": {"اینستاگرام": 123}} ریال
-  const casesOf = pid => st.cases.filter(c => c.personId === pid);
-  const surgeriesOf = pid => { const ids = casesOf(pid).map(c => c.id); return st.surgeries.filter(s => ids.includes(s.caseId)); };
-
   // ۱. فروش و کال‌سنتر: هر منبع/مسئول تا عمل
   function sales(r) {
     const leads = st.leads.filter(l => inR(day(l.receivedDate || l.history?.[0]?.at), r));
-    const row = list => { const people = [...new Set(list.map(l => l.personId))]; const booked = people.filter(p => st.appointments.some(a => a.personId === p)), came = people.filter(p => st.appointments.some(a => a.personId === p && a.status === "arrived")), op = people.filter(p => surgeriesOf(p).some(s => s.status === "completed")), planned = people.filter(p => surgeriesOf(p).some(s => s.status !== "cancelled")); return { leads: list.length, booked: booked.length, came: came.length, planned: planned.length, surgery: op.length, conv: pct(op.length, list.length), bookRate: pct(booked.length, list.length), showRate: pct(came.length, booked.length) }; };
+    const booked = new Set(), arrived = new Set(), operated = new Set(), planned = new Set();
+    const peopleByCase = new Map(st.cases.map(c => [c.id, c.personId]));
+    for (const a of st.appointments) {
+      booked.add(a.personId);
+      if (a.status === "arrived") arrived.add(a.personId);
+    }
+    for (const s of st.surgeries) {
+      if (!peopleByCase.has(s.caseId)) continue;
+      const pid = peopleByCase.get(s.caseId);
+      if (s.status !== "cancelled") planned.add(pid);
+      if (s.status === "completed") operated.add(pid);
+    }
+    const row = list => {
+      const people = [...new Set(list.map(l => l.personId))];
+      const n = set => people.filter(id => set.has(id)).length;
+      const books = n(booked), came = n(arrived), surgery = n(operated);
+      return { leads: list.length, booked: books, came, planned: n(planned), surgery,
+        conv: pct(surgery, list.length), bookRate: pct(books, list.length), showRate: pct(came, books) };
+    };
     const by = key => Object.entries(leads.reduce((m, l) => ((m[l[key] || "نامشخص"] ||= []).push(l), m), {})).map(([k, v]) => ({ key: k, ...row(v) })).sort((a, b) => b.leads - a.leads);
     const ad = Object.entries(costs).filter(([m]) => !r.from || m >= r.from.slice(0, 7)).reduce((m, [, v]) => { for (const [k, x] of Object.entries(v)) m[k] = (m[k] || 0) + x; return m; }, {});
     const bySource = by("source").map(x => ({ ...x, cost: ad[x.key] || 0, cpl: ad[x.key] && x.leads ? Math.round(ad[x.key] / x.leads) : 0, cac: ad[x.key] && x.surgery ? Math.round(ad[x.key] / x.surgery) : 0 }));
@@ -147,11 +162,13 @@ const repTabs = { sales: "فروش و کال‌سنتر", booking: "نوبت و 
 function repCards(root, items) { const c = el("div", undefined, "demo-metrics"); for (const [l, v, f = ""] of items) { const x = el("article", undefined, "panel demo-metric"); x.append(el("span", l), el("strong", typeof v === "number" ? faDigits(v.toLocaleString("en")) .replace(/,/g, "٬") : v), el("small", f, "muted")); c.append(x); } root.append(c); }
 function repInsights(root, list) { if (!list?.length) return; const box = el("div", undefined, "panel report-insights"); box.append(el("h3", "نتیجه‌گیری")); const ul = el("ul"); for (const [lvl, t] of list) { const li = el("li", faDigits(t)); li.className = `insight-${lvl}`; ul.append(li); } box.append(ul); root.append(box); }
 const fpc = n => `${faDigits(n)}٪`;
-function renderMgmtReports(root) {
+function renderMgmtReports(root, allowedTabs = Object.keys(repTabs)) {
   const rial = toman; // درخواست مدیر: همهٔ مبلغ‌های گزارش به تومان
   if (!finCanUse() && repState.tab === "finance") repState.tab = "sales";
-  const tabs = Object.fromEntries(Object.entries(repTabs).filter(([k]) => k !== "finance" || finCanUse()));
-  clubTabs(root, tabs, repState.tab, k => { repState.tab = k; rerenderInternal(); });
+  const tabs = Object.fromEntries(Object.entries(repTabs).filter(([k]) => allowedTabs.includes(k) && (k !== "finance" || finCanUse())));
+  if (!Object.hasOwn(tabs, repState.tab)) repState.tab = Object.keys(tabs)[0];
+  if (!repState.tab) return;
+  if (Object.keys(tabs).length > 1) clubTabs(root, tabs, repState.tab, k => { repState.tab = k; rerenderInternal(); });
   const bar = el("div", undefined, "panel list-filters"); bar.append(dateRangeControl(repState, rerenderInternal, "بازه")); root.append(bar);
   const r = { from: repState.preset === "all" ? "" : repState.from, to: repState.preset === "all" ? "" : repState.to }, t = repState.tab;
   if (t === "sales") {

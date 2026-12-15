@@ -43,8 +43,8 @@ function storeFind(coll, id) {
   if (!map) { map = new Map(); coll.forEach((x, i) => { if (x && !map.has(String(x.id))) map.set(String(x.id), i); }); storeIndex.set(coll, map); }
   return map.get(id) ?? -1;
 }
-function storeApply(ch) {
-  const coll = storeRoots().find(([n]) => n === ch.c)?.[1]; if (!coll) return false;
+function storeApply(ch, roots) {
+  const coll = roots ? roots.get(ch.c) : storeRoots().find(([n]) => n === ch.c)?.[1]; if (!coll) return false;
   if (Array.isArray(coll)) {
     if (ch.id === "__all__") { if (!ch.del && Array.isArray(ch.d)) coll.splice(0, coll.length, ...ch.d); storeIndex?.delete(coll); return true; }
     const i = storeFind(coll, ch.id);
@@ -62,8 +62,9 @@ async function storePull() {
   for (let guard = 0; guard < 200; guard++) {
     const r = await fetch(`/api/store/pull?since=${storeState.version}`, { credentials: "same-origin", cache: "no-store" }); if (r.status === 401) { storeState.expired = true; throw Error("نشست شما تمام شده؛ دوباره وارد شوید."); } if (!r.ok) throw Error("خواندن ثبت‌های ذخیره‌شده ناموفق بود.");
     const body = await r.json();
+    const roots = new Map(storeRoots());
     storeIndex = new Map();
-    for (const ch of body.changes) { storeState.versions.set(storeKey(ch.c, ch.id), ch.v); if (storeApply(ch)) { applied++; storeState.hashes.set(storeKey(ch.c, ch.id), ch.del ? undefined : JSON.stringify(ch.d)); if (ch.del) storeState.hashes.delete(storeKey(ch.c, ch.id)); } }
+    for (const ch of body.changes) { storeState.versions.set(storeKey(ch.c, ch.id), ch.v); if (storeApply(ch, roots)) { applied++; storeState.hashes.set(storeKey(ch.c, ch.id), ch.del ? undefined : JSON.stringify(ch.d)); if (ch.del) storeState.hashes.delete(storeKey(ch.c, ch.id)); } }
     storeIndex = null;
     storeState.version = Math.max(storeState.version, body.version); if (!body.more) break;
   }

@@ -5,8 +5,27 @@
 const doctorTabs = [["surgeon", "جراح"], ["heart", "قلب"], ["nutrition", "تغذیه"], ["room", "اتاق قوتی"]];
 const doctorsState = { preset: "month", from: "", to: "", section: "all", status: "open", open: null, tab: "surgeon", ready: false };
 const sectionDone = (c, key) => key === "room" ? !!c.room : !!c.doctor?.[key];
-const doctorCases = () => demo.state.cases.filter(c => (demo.state.receptions.some(r => r.caseId === c.id)||c.importedCoordinatorRecord||c.importedOperationRecord));
-const receptionDay = c => { const r = demo.state.receptions.filter(r => r.caseId === c.id).at(-1), a = r && demo.state.appointments.find(a => a.id === r.appointmentId); return a?.date || c.roomSourceDate || ""; };
+function firstDoctorAdmissions() {
+  const appointments = new Map(demo.state.appointments.map(a => [a.id, a])), admissions = new Map();
+  for (const reception of demo.state.receptions) {
+    const a = appointments.get(reception.appointmentId);
+    const day = a?.date || (Number.isFinite(Date.parse(reception.at)) ? tehranDay(reception.at) : "");
+    if (!day) continue;
+    const current = admissions.get(reception.caseId);
+    if (!current || day < current.day || (day === current.day && String(reception.at || "") < current.at)) {
+      admissions.set(reception.caseId, { day, at: String(reception.at || ""), department: reception.profile?.department || a?.department });
+    }
+  }
+  return admissions;
+}
+const doctorCases = () => {
+  const admitted = new Set(demo.state.receptions.map(r => r.caseId));
+  return demo.state.cases.filter(c => admitted.has(c.id) || c.importedCoordinatorRecord || c.importedOperationRecord || c.roomDirect);
+};
+const receptionDay = c => {
+  const r = demo.state.receptions.filter(r => r.caseId === c.id).at(-1);
+  return (r && demo.state.appointments.find(a => a.id === r.appointmentId)?.date) || c.roomSourceDate || "";
+};
 const caseBmi = c => bmiText(c.emr?.["وزن"] || c.consultation?.weight, c.emr?.["قد"] || c.consultation?.height);
 
 function renderDoctors() {
@@ -22,21 +41,34 @@ function renderDoctors() {
   status.addEventListener("change", () => { doctorsState.status = status.value; renderDoctors(); });
   bar.append(sl, tl); root.append(bar);
   const keys = c => (doctorsState.section === "all" ? doctorTabs.map(t => t[0]) : [doctorsState.section]).filter(k => k !== "room" || c.service === "surgery");
-  const shown = doctorCases().filter(c => (!doctorsState.from && !doctorsState.to || inRange(receptionDay(c), doctorsState)) && keys(c).length
-    && (doctorsState.status === "all" || (doctorsState.status === "done" ? keys(c).every(k => sectionDone(c, k)) : keys(c).some(k => !sectionDone(c, k)))));
-  const wrap = el("div", undefined, "panel list-table"), table = el("table", undefined, "bt-table"), head = el("tr"), body = el("tbody");
-  for (const h of ["نام", "خدمت", "تاریخ پذیرش", ...doctorTabs.map(t => t[1])]) { const th = el("th", h); th.scope = "col"; head.append(th); }
-  const thead = el("thead"); thead.append(head); table.append(thead, body); wrap.append(table);
-  for (const c of shown.sort((x, y) => receptionDay(y).localeCompare(receptionDay(x)))) {
-    const tr = el("tr"); tr.dataset.caseId = c.id; tr.dataset.personId = c.personId;
-    const name = el("td"), open = action(person(c.personId), () => { doctorsState.open = c.id; doctorsState.tab = doctorsState.section === "all" ? (["surgeon","heart","nutrition"].includes(doctorsState.tab) ? doctorsState.tab : "surgeon") : doctorsState.section; setContext(journeyForCase(c.id)?.id); renderDoctors(); window.scrollTo({ top: 0 }); }, "row-open");
-    name.append(open); tr.append(name, el("td", demo.services[c.service]), el("td", receptionDay(c) ? dayLabel(receptionDay(c)) : "—"));
-    for (const [k] of doctorTabs) { const td = el("td"); td.append(k === "room" && c.service !== "surgery" ? el("span", "—", "muted") : el("span", sectionDone(c, k) ? "ثبت شد" : "مانده", `tag ${sectionDone(c, k) ? "success" : "cc-tag-new"}`)); tr.append(td); }
-    tr.addEventListener("click", event => { if (event.target === tr || event.target.tagName === "TD") open.click(); });
-    body.append(tr);
+  const admitted = firstDoctorAdmissions(), departments = new Map();
+  for (const c of demo.state.cases) {
+    const first = admitted.get(c.id), applicable = keys(c);
+    if (!first || !applicable.length || !inRange(first.day, doctorsState)) continue;
+    if (doctorsState.status === "open" && applicable.every(k => sectionDone(c, k))) continue;
+    if (doctorsState.status === "done" && !applicable.every(k => sectionDone(c, k))) continue;
+    const department = first.department || demo.services[c.service] || "بخش مشخص نشده";
+    if (!departments.has(department)) departments.set(department, []);
+    departments.get(department).push({ c, day: first.day });
   }
-  if (!shown.length) { const tr = el("tr"), td = el("td", doctorCases().length ? "پرونده‌ای با این فیلترها نیست." : "پرونده پس از ثبت پذیرش اینجا می‌آید.", "bt-empty"); td.colSpan = 7; tr.append(td); body.append(tr); }
-  root.append(wrap);
+  for (const [department, records] of [...departments].sort(([a], [b]) => a.localeCompare(b, "fa"))) {
+    const group = el("section", undefined, "panel doctor-department"), title = el("h3", department);
+    title.append(el("small", `${faDigits(records.length)} پرونده`));
+    const columns = doctorsState.section === "all" ? doctorTabs : doctorTabs.filter(([k]) => k === doctorsState.section);
+    const rows = records.sort((a, b) => b.day.localeCompare(a.day)).map(({ c, day }) => {
+      const open = action(person(c.personId), () => {
+        const key = doctorsState.section === "all" ? (keys(c).find(k => k !== "room" && !sectionDone(c, k)) || "surgeon") : doctorsState.section;
+        if (key === "room") { openUnifiedRoom(c.id); return; }
+        doctorsState.open = c.id; doctorsState.tab = key;
+        setContext(journeyForCase(c.id)?.id); renderDoctors(); window.scrollTo({ top: 0 });
+      }, "row-open");
+      const cells = columns.map(([k]) => !keys(c).includes(k) ? "—" : el("span", sectionDone(c, k) ? "ثبت شد" : "مانده", `tag ${sectionDone(c, k) ? "success" : "cc-tag-new"}`));
+      return [open, demo.services[c.service], dayLabel(day), ...cells];
+    });
+    group.append(title, dataTable(["نام", "خدمت", "اولین پذیرش", ...columns.map(([, label]) => label)], rows, ""));
+    root.append(group);
+  }
+  if (!departments.size) root.append(el("p", admitted.size ? "در این بازه پرونده‌ای با فیلترهای انتخابی پیدا نشد." : "پرونده پس از اولین پذیرش در این فهرست قرار می‌گیرد.", "panel data-message"));
 }
 
 function doctorRecord(c) {
@@ -172,7 +204,29 @@ function renderAdmitted(){
 function renderUnifiedRoom(){
   const root=byId("unified-room-root");if(!root)return;root.replaceChildren();const cases=doctorCases().filter(c=>c.service==="surgery");
   if(!cases.some(c=>c.id===roomCaseId))roomCaseId=null;
-  if(!roomCaseId){const wrap=dataTable(['بیمار','تاریخ مراجعه','نوع عمل','روز رزرو','بیمارستان','پشتیبان'],cases.map(c=>{const s=demo.state.surgeries.filter(s=>s.caseId===c.id&&s.status!=='cancelled').at(-1);return [action(person(c.personId),()=>openUnifiedRoom(c.id),'row-open'),receptionDay(c)?dayLabel(receptionDay(c)):'',s?.type||c.room?.['نوع عمل'],s?.date?dayLabel(s.date):'',s?.location||c.room?.['بیمارستان'],s?.supportOwner||c.room?.['پشتیبان']];}),'پروندهٔ پذیرش‌شده‌ای وجود ندارد.');root.append(wrap);return;}
+  if(!roomCaseId){
+    if (typeof can === "function" && (can("surgery") || can("doctor"))) {
+      const add = el("details", undefined, "panel bt-section");
+      add.append(el("summary", "ثبت مستقیم بیمار برای جراحی"));
+      const form = el("form", undefined, "bt-form"), fields = section(form, "مشخصات بیمار");
+      const name = field(fields, "نام و نام خانوادگی", textInput("", 100));
+      const phone = field(fields, "شمارهٔ همراه", textInput("", 15));
+      phone.inputMode = "tel";
+      name.required = phone.required = true;
+      const status = el("p", "", "data-message");
+      status.setAttribute("role", "status");
+      form.append(submitButton("ثبت و باز کردن پرونده"), status);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        try {
+          const c = demo.registerRoomPatient({name:name.value, phone:normalizeDigits(phone.value)}, staffName(internal.me));
+          storeSoon();
+          openUnifiedRoom(c.id);
+        } catch (error) { status.textContent = error.message; status.classList.add("warning"); }
+      });
+      add.append(form); root.append(add);
+    }
+    const wrap=dataTable(['بیمار','تاریخ مراجعه','نوع عمل','روز رزرو','بیمارستان','پشتیبان'],cases.map(c=>{const s=demo.state.surgeries.filter(s=>s.caseId===c.id&&s.status!=='cancelled').at(-1);return [action(person(c.personId),()=>openUnifiedRoom(c.id),'row-open'),receptionDay(c)?dayLabel(receptionDay(c)):'',s?.type||c.room?.['نوع عمل'],s?.date?dayLabel(s.date):'',s?.location||c.room?.['بیمارستان'],s?.supportOwner||c.room?.['پشتیبان']];}),'پروندهٔ پذیرش‌شده‌ای وجود ندارد.');root.append(wrap);return;}
   root.append(action('بازگشت به فهرست',()=>{roomCaseId=null;renderUnifiedRoom();},'text-button cc-back'));
   const c=cases.find(c=>c.id===roomCaseId);if(!c){root.append(el("p","پس از ثبت پذیرش، پروندهٔ جراحی اینجا نمایش داده می‌شود."));return;}
   const form=roomForm(c),layout=el("div",undefined,"room-reservation-layout");layout.append(roomSurgeryCalendar(c,form),form);root.append(careSummary(c),layout,importedSourceDetails(c));

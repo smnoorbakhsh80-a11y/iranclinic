@@ -26,7 +26,11 @@
     if (!me) { $("pp-nid").value = ""; otpMode(false); return; }
     $("pp-hello").textContent = me.name ? `${me.name} عزیز، خوش آمدید` : "خوش آمدید";
     const appts = $("pp-appts"); appts.replaceChildren();
-    for (const a of me.appointments || []) appts.append(li(`${dayLabel(a.date)}${a.time ? ` · ساعت ${fa(a.time)}` : ""}`, [a.service, a.department].filter(Boolean).join(" · ")));
+    for (const a of me.appointments || []) {
+      const date = [dayLabel(a.date), a.time && `ساعت ${fa(a.time)}`].filter(Boolean).join(" · ");
+      const title = [a.service, a.department].filter((value, index, items) => value && items.indexOf(value) === index).join(" · ");
+      appts.append(li(title || "نوبت کلینیک", date, "pp-appointment"));
+    }
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
     const svc = $("pp-service"); if (!svc.options.length) for (const [k, v] of Object.entries(me.services || {})) svc.append(new Option(v, k));
     const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));

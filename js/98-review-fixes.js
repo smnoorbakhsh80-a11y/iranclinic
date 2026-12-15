@@ -88,15 +88,24 @@ Object.assign(FR_RENDER, { partyledger: renderPartyLedger, exledger: renderExcha
 const MONEY_SOURCE = { reception: "پذیرش", bill: "صندوق", "bill-payment": "صندوق", "surgery-finance": "مالی عمل", "surgery-receipt": "مالی عمل", "surgery-cheque": "چک عمل", receipt: "دریافت", deposit: "ودیعه", "deposit-refund": "عودت ودیعه" };
 function moneyTrail(personId) {
   const t = `party:${personId}`, out = [];
+  const caseIds = new Set(demo.state.cases.filter(c => c.personId === personId).map(c => c.id));
+  const receptionIds = new Set(demo.state.receptions.filter(r => caseIds.has(r.caseId)).map(r => r.id));
   for (const v of fin.data.vouchers) {
-    if (v.status === "void" || !v.lines.some(l => l.tafsili === t && l.credit)) continue;
-    for (const l of v.lines) if (l.debit && l.tafsili !== t && !/^0[67]|^09|^13/.test(l.moein)) out.push({ date: v.date, source: MONEY_SOURCE[v.source?.kind] || v.source?.kind || "سند", to: `${fin.tafsiliName(l.tafsili) || fcAcc(l.moein)}${l.tafsili ? ` (${fcAcc(l.moein)})` : ""}`, how: l.desc || "", amount: l.debit, no: v.fixedNo });
+    const isReception = v.source?.kind === "reception";
+    const belongs = isReception ? receptionIds.has(v.source.id) : v.lines.some(l => l.tafsili === t && l.credit);
+    if (v.status === "void" || !belongs) continue;
+    for (const l of v.lines) {
+      if (!l.debit || l.tafsili === t || /^0[67]|^09|^13/.test(l.moein)) continue;
+      out.push({ date: v.date, source: MONEY_SOURCE[v.source?.kind] || v.source?.kind || "سند",
+        to: `${fin.tafsiliName(l.tafsili) || fcAcc(l.moein)}${l.tafsili ? ` (${fcAcc(l.moein)})` : ""}`,
+        how: l.desc || "", amount: l.debit, no: v.fixedNo });
+    }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 buildPatientFinance = (orig => function (c) {
   const root = orig(c); try {
-    const rows = moneyTrail(c.personId), unposted = demo.state.receptions.filter(r => patientCases(c).some(x => x.id === r.caseId) && r.invoice && !r.importedHistorical && !fin.data.synced[`reception-invoice:${r.id}`]);
+    const rows = moneyTrail(c.personId), unposted = demo.state.receptions.filter(r => patientCases(c).some(x => x.id === r.caseId) && r.invoice && !r.importedHistorical && (!fin.data.synced[`reception-invoice:${r.id}`] || fin.data.synced[`reception-invoice:${r.id}`]?.error));
     const box = el("section", undefined, "money-trail"); box.append(el("h3", "مسیر پول: هر پرداخت به کجا رفت"));
     box.append(dataTable(["تاریخ", "از کجا", "مقصد پول", "روش", "مبلغ (ریال)", "سند"], rows.map(r => [jalaliText(r.date), r.source, r.to, r.how || "—", faNumber(r.amount), faDigits(r.no)]), "پرداختی از این بیمار در دفتر ثبت نشده است."));
     if (unposted.length) box.append(el("p", `${faDigits(unposted.length)} صورتحساب پذیرش هنوز سند نخورده؛ «ثبت خودکار مالی ناموفق» را در میز کار مالی ببینید.`, "data-message warning"));

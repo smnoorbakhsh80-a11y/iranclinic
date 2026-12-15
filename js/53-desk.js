@@ -30,7 +30,7 @@ function deskQueues() {
   // برنامه‌های «اهداف و برنامه‌ریزی»: مرحلهٔ بعدیِ برنامه‌های من که موعدش امروز یا گذشته است، و یادآورهای امروز.
   { const ments = (internal.chats || []).flatMap(c => c.messages.filter(m => (m.mentions || []).includes(me) && !m.readBy?.[me]).map(m => ({ c, m }))); if (ments.length) Q.push({ title: "شما را در گفت‌وگو منشن کرده‌اند", n: ments.length, view: "chat", hint: ments.slice(0, 2).map(x => `${staffName(x.m.from)}: ${x.m.text.slice(0, 40)}`).join(" · ") }); }
   // ارجاع‌های باز به بخش من (صفحهٔ «ارجاع بین بخش‌ها»)
-  { const refs = (demo.state.deptReferrals || []).filter(r => r.status === "open" && r.to === unit); if (refs.length) Q.push({ title: "ارجاع از بخش‌های دیگر به بخش من", n: refs.length, view: "referrals", hint: refs.slice(0, 3).map(r => `${units[r.from]}: ${r.reason}`).join(" · ") }); }
+  { const refs = (demo.state.deptReferrals || []).filter(r => r.status === "open" && (r.assignee ? r.assignee === me : r.to === unit)); if (refs.length) Q.push({ title: "ارجاع از بخش‌های دیگر به بخش من", n: refs.length, view: "referrals", hint: refs.slice(0, 3).map(r => `${units[r.from]}: ${r.reason}`).join(" · ") }); }
   const myPlans = (internal.plans || []).filter(p => p.owner === me && p.steps?.some(s => !s.done));
   const planDue = myPlans.filter(p => { const nx = p.steps.find(s => !s.done); return nx?.due && nx.due <= t; });
   const planRem = (internal.plans || []).filter(p => p.owner === me && (p.reminders || []).some(r => !r.fired && String(r.at || r.date || "").slice(0, 10) <= t));
@@ -40,7 +40,7 @@ function deskQueues() {
     q("لید تازه بدون تماس و نوبت", st.leads.filter(l => mine(l) && l.result === "نیاز به پیگیری" && !st.appointments.some(a => a.personId === l.personId) && !st.salesFollowups.some(f => f.leadId === l.id && f.status !== "open")), "saleswork");
     q("پیگیری فروش سررسیدشده", st.salesFollowups.filter(f => f.status === "open" && f.dueAt <= demo.now() && mine(st.leads.find(l => l.id === f.leadId) || {})), "saleswork");
     q("عدم حضور برای نوبت مجدد", st.appointments.filter(a => a.status === "no_show" && mine(st.leads.find(l => l.id === a.leadId) || a) && !st.appointments.some(b => b.personId === a.personId && b.date > a.date)), "saleswork");
-    q("تماس بی‌پاسخ برای تماس برگشتی", voip.data.callbacks.filter(b => b.status === "open"), "voip");
+    q("تماس بی‌پاسخ برای تماس برگشتی", voip.data.callbacks.filter(b => b.status === "open" && [name, me].includes(b.owner || b.assignee)), "voip");
     // نوبت عمل قوتی برای لیدهای من + پیگیری مدارک قبل عمل (آزمایش، آندوسکوپی، سونو، اکو…) با کال‌سنتر است.
     const myCase = s => { const c = st.cases.find(c => c.id === s.caseId); return c && st.leads.some(l => l.personId === c.personId && l.service === "surgery" && mine(l)); };
     const upcoming = st.surgeries.filter(s => s.status === "planned" && s.date >= t && myCase(s));
@@ -70,7 +70,7 @@ function deskQueues() {
     if (unit === "nutrition") q("ویزیت تغذیه باز", (st.nutritionVisits || []).filter(v => v.status === "open" && v.dueDate <= t), "nutrition");
   }
   if (unit === "beauty") {
-    const mine = c => unit === "management" || !beauty.lists.sellers.includes(name) || c.seller === name;
+    const mine = c => c.seller === name || c.seller === me;
     q("پیگیری زیبایی امروز و عقب‌افتاده", beauty.data.calls.filter(c => mine(c) && c.nextDate && c.nextDate <= t), "beautycalls", "", () => { beautyState.view = "due"; });
     q("موعد تکرار خدمت زیبایی (یک هفتهٔ آینده و گذشته)", typeof beautyRepeatList === "function" ? beautyRepeatList().filter(x => !x.contacted && x.left <= 7) : [], "beautyrepeat");
     q("رزرو زیبایی منتظر نتیجه", beauty.data.calls.filter(c => mine(c) && c.serviceStatus === "رزرو شد" && c.bookedDate < t), "beautycalls", "", () => { beautyState.view = "booked"; });
