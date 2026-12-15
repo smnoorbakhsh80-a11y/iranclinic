@@ -211,7 +211,7 @@ function roomSurgeryCalendar(c,form){
 
 function ampouleDoseForm(c){
  const form=el('form',undefined,'bt-form'),set=el('fieldset',undefined,'bt-section'),grid=el('div',undefined,'bt-grid'),inputs={};set.append(el('legend','ثبت تزریق انجام‌شده'));
- for(const [key,label] of [['date','تاریخ تزریق'],['medicine','نام دارو'],['dose','دوز'],['unit','واحد دوز'],['provider','پزشک / ثبت‌کننده'],['note','یادداشت']]){const field=el('input');field.required=key!=='note';field.maxLength=key==='note'?300:100;if(key==='date')field.value=jalaliText(todayISO);if(key==='dose')field.inputMode='decimal';inputs[key]=field;grid.append(labelled(label,field));}
+ for(const [key,label] of [['date','تاریخ تزریق'],['medicine','نام دارو'],['dose','دوز'],['unit','واحد دوز'],['provider','پزشک / ثبت‌کننده'],['note','یادداشت']]){const field=el('input');field.required=key!=='note';field.maxLength=key==='note'?300:100;if(key==='date')field.value=jalaliText(todayISO);if(key==='provider'&&typeof whoAmI==='function')field.value=whoAmI();if(key==='dose')field.inputMode='decimal';inputs[key]=field;grid.append(labelled(label,field));}
  set.append(grid);const save=el('button','ثبت تزریق','refresh-button');save.type='submit';form.append(set,save);
  // دوز تثبیت (پزشک آمپول): بعد از ثبت، موعد تزریق بعدی در گزارش آمپول و میز کار دیده می‌شود.
  const stab=el('details',undefined,'cc-auto-details'),cur=c.ampouleStabilization;stab.append(el('summary',cur?`دوز تثبیت: ${cur.medicine} ${faDigits(cur.dose)} ${cur.unit} هر ${faDigits(cur.intervalDays)} روز · موعد بعدی ${jalaliText(demo.ampouleNextDue(c))}`:'تعیین دوز تثبیت (پزشک آمپول)'));

@@ -102,7 +102,7 @@ function createReports(src, today) {
     const revenue = sumBy(l => l.moein.startsWith("07") || l.moein === "090101", l => l.moein === "070101" ? `پذیرش · ${F.tafsiliName(l.tafsili) || l.desc || "—"}` : F.accounts.find(a => a.code === l.moein)?.name);
     const expense = Object.entries(sumBy(l => l.moein.startsWith("06") || l.moein === "130101", l => F.accounts.find(a => a.code === l.moein)?.name)).map(([k, v]) => [k, -v]).sort((a, b) => b[1] - a[1]);
     const totalRev = Object.values(revenue).reduce((a, b) => a + b, 0), totalExp = expense.reduce((a, [, v]) => a + v, 0);
-    const cash = F.boxes.map(b => [b.name, F.balance(b.kind === "petty" ? "010102" : "010101", `box:${b.id}`)]).concat(F.banks.map(b => [b.name, F.balance("010201", `bank:${b.id}`)])).filter(([, v]) => v);
+    const cash = F.boxes.map(b => [b.name, F.balance(b.kind === "petty" ? "010102" : "010101", `box:${b.id}`)]).concat(F.banks.map(b => [typeof bankLabel === "function" ? bankLabel(b) : b.name, F.balance("010201", `bank:${b.id}`)])).filter(([, v]) => v);
     const patientsDebt = d.people.reduce((a, p) => a + Math.max(0, F.balance("010303", `party:${p.id}`)), 0);
     const instOver = F.data.installments.filter(i => i.status !== "paid" && i.dueDate < today()), chqDue = F.dueCheques ? F.dueCheques(7) : [];
     const petty = F.data.costs.filter(c => c.approval?.status === "pending").length;

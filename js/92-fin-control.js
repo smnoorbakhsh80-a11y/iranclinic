@@ -18,7 +18,7 @@ function fcControls(s) {
   add("C02", "بحرانی", "دریافت", "واریزی به حساب ناشناخته", vs.flatMap(v => v.lines.filter(l => String(l.tafsili).startsWith("unmatched:")).map(l => it(v, `${l.tafsili.slice(10) || "بی‌نام"} · ${frMoney(l.debit || l.credit)}`))), "عنوان حساب را در «تعاریف پایه ← صندوق و بانک» تعریف کنید.");
   add("C03", "بحرانی", "ثبت خودکار", "ثبت خودکار ناموفق", fin.syncErrors().map(e => it(null, `${e.key} · ${e.error}`, "")));
   const neg = [...fin.boxes.map(b => [b, b.kind === "petty" ? "010102" : "010101", `box:${b.id}`]), ...fin.banks.map(b => [b, "010201", `bank:${b.id}`])].map(([b, m, t]) => [b, fin.balance(m, t)]).filter(([, n]) => n < 0);
-  add("C04", "بحرانی", "صندوق و بانک", "ماندهٔ منفی صندوق، تنخواه یا بانک", neg.map(([b, n]) => it(null, `${b.name} · ${frMoney(n)}`, "")), "دریافت ثبت‌نشده یا پرداخت اضافه؛ با صورتحساب بانک یا شمارش صندوق تطبیق دهید.");
+  add("C04", "بحرانی", "صندوق و بانک", "ماندهٔ منفی صندوق، تنخواه یا بانک", neg.map(([b, n]) => it(null, `${fin.banks.includes(b) ? bankLabel(b) : b.name} · ${frMoney(n)}`, "")), "دریافت ثبت‌نشده یا پرداخت اضافه؛ با صورتحساب بانک یا شمارش صندوق تطبیق دهید.");
   // سند تکراری محتمل: همان روز، همان مبلغ، همان طرف حساب، دو منبع متفاوت (دستی، هزینه، دریافت).
   const key = v => `${v.date}|${v.total}|${v.lines.map(l => l.tafsili).filter(t => t.startsWith("party:") || t.startsWith("bank:") || t.startsWith("box:")).sort().join(",")}`, seen = new Map();
   for (const v of vs.filter(v => ["manual", "cost", "receipt", "transfer"].includes(v.source?.kind))) { const k = key(v); seen.set(k, [...(seen.get(k) || []), v]); }

@@ -9,6 +9,8 @@ const finUser = () => { fin.data.user = typeof staffName === "function" ? staffN
 const partyName = id => { try { return fin.party(id).name; } catch { return "—"; } };
 // برچسب حساب بانکی همیشه با شمارهٔ کامل حساب (برای جلوگیری از انتخاب اشتباه)
 const bankLabel = b => !b ? "حساب نامشخص" : `${b.name}${b.accountNo ? ` · ${faDigits(b.accountNo)}` : " · شمارهٔ حساب ثبت نشده"}`;
+// نام حساب همراه با شمارهٔ حساب برای هر متنی که حساب را نام می‌برد؛ متن ذخیره‌شده تغییر نمی‌کند (اگر شماره ثبت نشده باشد همان متن می‌ماند)
+const accountText = text => { const t = String(text ?? ""); if (!t || typeof fin !== "object") return t; const a = fin.resolveAccount(t), b = a && a.key.startsWith("bank:") ? fin.banks.find(x => `bank:${x.id}` === a.key) : null; return b?.accountNo ? bankLabel(b) : t; };
 const placeName = key => { const [k, v] = String(key).split(":"); const b = k === "box" ? fin.boxes.find(x => x.id === v) : fin.banks.find(x => x.id === v); return b ? (k === "bank" ? bankLabel(b) : b.name) : key; };
 const rial = n => `${Number(n || 0).toLocaleString("fa-IR")} ریال`;
 const finCanUse = () => typeof can === "function" ? can("fin") : ["manager", "finance"].includes(internal.me);
@@ -665,7 +667,7 @@ function renderSurgeryControl() {
 }
 document.addEventListener("clinic:view", e => { if (e.detail === "surgerycontrol") renderSurgeryControl(); });
 // فهرست حساب‌های دریافت‌کننده برای فرم مالی عمل (پیشنهاد هنگام تایپ)
-function syncAccountList() { let dl = byId("receiving-accounts"); if (!dl) { dl = el("datalist"); dl.id = "receiving-accounts"; document.body.append(dl); } dl.replaceChildren(...fin.receivingAccounts().map(a => Object.assign(el("option"), { value: a.label }))); }
+function syncAccountList() { let dl = byId("receiving-accounts"); if (!dl) { dl = el("datalist"); dl.id = "receiving-accounts"; document.body.append(dl); } dl.replaceChildren(...fin.receivingAccounts().map(a => Object.assign(el("option"), { value: a.label, label: accountText(a.label) }))); }
 syncAccountList();
 document.addEventListener("focusin", e => { const k = e.target?.dataset?.key; if (k === "account" && e.target.tagName === "INPUT" && e.target.closest?.("form") && !e.target.getAttribute("list")) e.target.setAttribute("list", "receiving-accounts"); });
 

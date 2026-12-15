@@ -110,7 +110,7 @@ function reconcileFinance(x) {
   const { d, fin } = x, out = [];
   const push = (level, area, text, n) => out.push({ level, area, text, n });
   const unbalanced = fin.data.vouchers.filter(v => v.lines.reduce((s, l) => s + l.debit - l.credit, 0) !== 0).length; push(unbalanced ? "error" : "ok", "اسناد", `${unbalanced ? "سند تراز نیست" : "همهٔ اسناد تراز هستند"}`, unbalanced || fin.data.vouchers.length);
-  const neg = fin.banks.map(b => [b.name, fin.balance("010201", `bank:${b.id}`)]).filter(([, v]) => v < 0); if (neg.length) push("warn", "بانک‌ها", "حساب با ماندهٔ منفی (موجودی اول دوره یا واریزهای ثبت‌نشده)", neg.length);
+  const neg = fin.banks.map(b => [bankLabel(b), fin.balance("010201", `bank:${b.id}`)]).filter(([, v]) => v < 0); if (neg.length) push("warn", "بانک‌ها", "حساب با ماندهٔ منفی (موجودی اول دوره یا واریزهای ثبت‌نشده)", neg.length);
   const people = d.people.map(p => fin.balance("010303", `party:${p.id}`));
   const credit = people.filter(v => v < 0), debit = people.filter(v => v > 0);
   push("info", "بیماران", "بیمار با پیش‌دریافت (واریز بدون درآمد ثبت‌شده؛ قیمت توافق یا صورتحساب ثبت نشده)", credit.length);

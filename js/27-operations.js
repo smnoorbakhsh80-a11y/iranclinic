@@ -184,7 +184,7 @@ function surgeryFinanceForm(s){
 
  for(const k of ['recordedBy'])fields[k]?.closest('label')?.classList.add('is-required');
  const totals=el('dl',undefined,'demo-case-info finance-totals');form.append(totals);
- const footer=el('div',undefined,'bt-grid');footer.append(scalar('recordedBy','ثبت‌کنندهٔ مالی',saved.recordedBy||''),scalar('note','توضیحات مالی',saved.note||''));form.append(footer);
+ const footer=el('div',undefined,'bt-grid');footer.append(scalar('recordedBy','ثبت‌کنندهٔ مالی',saved.recordedBy||(typeof whoAmI==='function'?whoAmI():'')),scalar('note','توضیحات مالی',saved.note||''));form.append(footer);
  const submit=el('button','ثبت مالی و ارسال به لیست روز عمل','refresh-button');submit.type='submit';const feedback=el('p',undefined,'data-message');feedback.setAttribute('role','status');form.append(submit,feedback);
  const num=input=>parseRial(input.value);
  function collect(kind){if(!editors[kind]) return saved[kind] || []; return Array.from(editors[kind].children).filter(tr=>Array.from(tr.querySelectorAll('[data-key]')).filter(i=>!['payTo','share','tax','taxAmount'].includes(i.dataset.key)).some(i=>i.type==='checkbox'?i.checked:i.value.trim()!=='')).map(tr=>Object.fromEntries(Array.from(tr.querySelectorAll('[data-key]')).map(input=>[input.dataset.key,input.type==='checkbox'?input.checked:input.dataset.key==='taxAmount'?(num(input)||'0'):input.dataset.key==='amount'?num(input):['date','dueDate','checkDate'].includes(input.dataset.key)?(input.value.trim()?parseSheetDate(input.value):''):input.value])));}

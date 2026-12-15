@@ -73,7 +73,7 @@ function renderFinReview(root) {
 // ── تحلیل ماهانهٔ عمل ─────────────────────────────────────────
 // واریزی‌های شیت «ثبت واریزی» (F2): وقتی مالی عمل در پنل ثبت نشده، جایگزین می‌شود و منبعش کنار عدد می‌آید.
 const surgeryFinanceOf = caseId => (demo.state.surgeryFinance || []).find(f => f.caseId === caseId) || null;
-function impPaidTo(imp) { return imp.payments.filter(p => p.amount !== null).map(p => [p.account || "ثبت نشده", p.amount, p.kind]); }
+function impPaidTo(imp) { return imp.payments.filter(p => p.amount !== null).map(p => [accountText(p.account) || "ثبت نشده", p.amount, p.kind]); }
 function impTotals(imp) { const by = k => imp.payments.filter(p => p.kind === k).reduce((n, p) => n + (p.amount || 0), 0); return { equipTotal: by("تجهیزات"), roomTotal: by("اتاق عمل"), otherTotal: by("سایر"), cheques: imp.chequeTotal || 0 }; }
 // بیمارانی که فقط واریزی دارند (رکورد عمل در پنل نیست): با تاریخ اولین واریزی؛ تاریخ عمل نامعلوم است و همین در وضعیت گفته می‌شود.
 function depositOnlyRows(month) {
@@ -85,7 +85,7 @@ function depositOnlyRows(month) {
 function surgeryMonthRows(month) {
   return demo.state.surgeries.filter(x => x.status !== "cancelled" && sheetDate(x.actualDate || x.date).startsWith(month)).map(x => { const c = demo.state.cases.find(k => k.id === x.caseId) || {}, f = x.finance, imp = !f && surgeryFinanceOf(c.id), room = c.room || {};
     const equip = (x.doctorRecord?.items || []).map(i => `${i.name}${i.qty ? ` ×${i.qty}` : ""}`).join("، ") || x.doctorRecord?.equipment || "";
-    const paidTo = imp ? impPaidTo(imp) : f ? [...f.equipmentPayments.map(r => [r.account || r.counterparty || "ثبت نشده", r.amount, "تجهیزات"]), ...f.roomPayments.map(r => [r.counterparty || r.settlement || "ثبت نشده", r.amount, "اتاق عمل"])] : [];
+    const paidTo = imp ? impPaidTo(imp) : f ? [...f.equipmentPayments.map(r => [accountText(r.account) || r.counterparty || "ثبت نشده", r.amount, "تجهیزات"]), ...f.roomPayments.map(r => [r.counterparty || r.settlement || "ثبت نشده", r.amount, "اتاق عمل"])] : [];
     return { x, c, date: x.actualDate || x.date, hospital: x.location || room["بیمارستان"] || "ثبت نشده", insurance: [room["بیمه پایه"] || room["نوع بیمه"], room["بیمه تکمیلی"]].filter(x => x && x !== "ثبت نشده").join(" + ") || "ثبت نشده", type: x.type || room["نوع عمل"] || "ثبت نشده", status: x.status === "completed" ? "انجام‌شده" : "رزرو", price: Number(String(room["قیمت"] || "").replace(/\D/g, "")) || null, equip, f, paidTo,
       equipTotal: f?.totals?.equipment || 0, roomTotal: f?.totals?.room || 0, tax: f?.totals?.tax || 0, cheques: f?.totals?.cheques || 0, bank: f?.totals?.bank || 0, company: f?.companyShare || 0, finSource: f ? "ثبت پنل" : imp ? "شیت ثبت واریزی" : "", ...(imp ? impTotals(imp) : {}) };
   }).concat(depositOnlyRows(month)).sort((a, b) => a.date.localeCompare(b.date));
