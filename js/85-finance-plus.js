@@ -70,6 +70,31 @@ function renderFinReview(root) {
   root.append(wrap);
 }
 
+// ── گزارش چک (اسناد دریافتنی و پرداختنی) ───────────────────────────
+// بازهٔ تاریخ بر پایهٔ سررسید چک است؛ جمع هر وضعیت و فهرست کامل با شمارهٔ چک، سررسید، مبلغ و منبع ثبت. خروجی اکسل دارد.
+const CHEQUE_ORIGIN = { receipt: "دریافت و پرداخت", surgery: "مالی عمل", import: "ورود از فایل" };
+function renderChequeReport(root, s) {
+  const bar = el("div", undefined, "panel list-filters");
+  bar.append(action("بازگشت به فهرست چک‌ها", () => { s.report = false; rerenderFin(); }, "text-button"), dateRangeControl(s, rerenderFin, "سررسید چک"),
+    selectFilter("جهت", [["all", "همه"], ["in", "دریافتی"], ["out", "پرداختی"]], s.rdir || "all", v => { s.rdir = v; rerenderFin(); }),
+    selectFilter("وضعیت", [["all", "همه (جز برگ خام)"], ...Object.entries(fin.chequeStatus).filter(([k]) => k !== "blank")], s.rstatus || "all", v => { s.rstatus = v; rerenderFin(); }),
+    selectFilter("منبع ثبت", [["all", "همه"], ...Object.entries(CHEQUE_ORIGIN)], s.rorigin || "all", v => { s.rorigin = v; rerenderFin(); }));
+  const list = fin.data.cheques.filter(c => c.status !== "blank" && c.dueDate && inRange(c.dueDate, s) && (!s.rdir || s.rdir === "all" || c.direction === s.rdir)
+    && (!s.rstatus || s.rstatus === "all" || c.status === s.rstatus) && (!s.rorigin || s.rorigin === "all" || (c.origin || "") === s.rorigin)).sort((a, b) => a.dueDate.localeCompare(b.dueDate) || String(a.no).localeCompare(String(b.no)));
+  const rows = list.map(c => [c.no, c.sayadi || "", c.direction === "in" ? "دریافتی" : "پرداختی", c.bank, c.partyId ? partyName(c.partyId) : "", c.amount, c.dueDate, fin.chequeStatus[c.status], CHEQUE_ORIGIN[c.origin] || "—", c.history?.[0]?.at ? String(c.history[0].at).slice(0, 10) : ""]);
+  bar.append(action("خروجی اکسل گزارش چک", () => finDownload("گزارش-چک", [
+    { name: "چک‌ها", headers: ["شمارهٔ چک", "صیادی", "جهت", "بانک", "طرف حساب", "مبلغ (ریال)", "سررسید", "وضعیت", "منبع ثبت", "تاریخ ثبت"], rows: rows.map(r => { const x = r.slice(); x[6] = sheetDate(x[6]); x[9] = x[9] ? sheetDate(x[9]) : ""; return x; }) }])));
+  root.append(bar);
+  // جمع هر وضعیت: تعداد و مبلغ
+  const by = new Map(); for (const c of list) { const k = `${c.direction}|${c.status}`, g = by.get(k) || { dir: c.direction, st: c.status, n: 0, sum: 0 }; g.n++; g.sum += c.amount; by.set(k, g); }
+  root.append(el("h3", "جمع به تفکیک جهت و وضعیت"), dataTable(["جهت", "وضعیت", "تعداد", "جمع مبلغ"], [...by.values()].sort((a, b) => a.dir.localeCompare(b.dir)).map(g => [g.dir === "in" ? "دریافتی" : "پرداختی", fin.chequeStatus[g.st], faDigits(g.n), fnum(g.sum)]), "چکی در این بازه نیست."));
+  const wrap = el("div", undefined, "panel list-table"), t = el("table", undefined, "bt-table"), th = el("thead"), hr = el("tr"), tb = el("tbody");
+  for (const h of ["شمارهٔ چک", "جهت", "بانک", "طرف حساب", "مبلغ", "سررسید", "وضعیت", "منبع ثبت"]) { const c = el("th", h); c.scope = "col"; hr.append(c); } th.append(hr); t.append(th, tb); wrap.append(t); root.append(wrap);
+  for (const r of rows.slice(0, 500)) { const tr = el("tr"); for (const v of [faDigits(r[0]), r[2], r[3], r[4] || "—", fnum(r[5]), jalaliText(r[6]), r[7], r[8]]) tr.append(el("td", v)); tb.append(tr); }
+  if (!rows.length) { const tr = el("tr"), td = el("td", "چکی با این فیلتر نیست؛ بازهٔ سررسید را بازتر کنید.", "bt-empty"); td.colSpan = 8; tr.append(td); tb.append(tr); }
+  else root.append(el("p", `جمع ${faDigits(rows.length)} چک: ${fnum(list.filter(c => c.status !== "void").reduce((n, c) => n + c.amount, 0))} ریال (بدون چک باطل)${rows.length > 500 ? " · ۵۰۰ ردیف اول نمایش داده شد؛ بقیه در اکسل" : ""}`, "muted"));
+}
+
 // ── تحلیل ماهانهٔ عمل ─────────────────────────────────────────
 // واریزی‌های شیت «ثبت واریزی» (F2): وقتی مالی عمل در پنل ثبت نشده، جایگزین می‌شود و منبعش کنار عدد می‌آید.
 const surgeryFinanceOf = caseId => (demo.state.surgeryFinance || []).find(f => f.caseId === caseId) || null;

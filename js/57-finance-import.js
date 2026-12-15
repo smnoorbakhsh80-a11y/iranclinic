@@ -43,7 +43,7 @@ function importFinanceSnapshot(x, snap) {
   const chqStatus = s => /وصول|پاس/.test(s) ? "cleared" : /برگشت/.test(s) ? "bounced" : /عودت/.test(s) ? "returned" : "received";
   (snap.patientCheques || []).forEach((r, i) => {
     const p = personFor(r.name), due = iso(r.due) || x.today();
-    const c = step("cheque", () => fin.registerCheque({ direction: "in", no: `شیت-${i + 1}`, bank: r.payTo || "نامشخص", amount: r.amount, dueDate: due, partyId: p.id, payTo: r.payTo }));
+    const c = step("cheque", () => fin.registerCheque({ direction: "in", no: `شیت-${i + 1}`, bank: r.payTo || "نامشخص", amount: r.amount, dueDate: due, partyId: p.id, payTo: r.payTo, origin: "import" }));
     if (!c) return; step("cheque", () => fin.post({ date: due <= x.today() ? due : x.today(), desc: "چک دریافتی بیمار (از شیت)", source: { kind: "import-cheque", id: c.id }, costCenter: "surgery", lines: [{ moein: "010401", tafsili: `cheque:${c.id}`, debit: r.amount }, { moein: "010303", tafsili: `party:${p.id}`, credit: r.amount }] }));
     const to = chqStatus(r.status); if (to !== "received") step("cheque", () => fin.chequeAction(c.id, to, { bankId: "bank-a", date: due }));
     if (!r.due) issue("cheque", "چک بدون تاریخ وصول"); if (!r.status) issue("cheque", "چک بدون وضعیت");

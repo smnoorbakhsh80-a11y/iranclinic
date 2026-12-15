@@ -383,3 +383,25 @@ test("counterparty can be added with any type, removed from lists and restored; 
   f.saveReceipt({ direction: "out", date: DAY, partyId: p.id, payments: [{ method: "cash", amount: 1000, boxId: "box-cash" }] });
   assert.throws(() => f.setPartyActive(p.id, false), /مانده/);
 });
+
+test("void and replace: reverses the voucher and unwinds cheque, deposit and installment; a failed replacement changes nothing", () => {
+  const { d, f } = setup(), pid = P(d), cheque = { method: "cheque", amount: 5000, chequeNo: "77", chequeBank: "ملت", dueDate: "2026-12-30" };
+  const r = f.saveReceipt({ direction: "in", date: DAY, partyId: pid, payments: [cheque] });
+  assert.equal(f.data.cheques.at(-1).origin, "receipt");
+  assert.throws(() => f.voidRecord("receipt", r.id, ""), /علت/);
+  const before = JSON.stringify(f.data.vouchers);
+  assert.throws(() => f.replaceRecord("receipt", r.id, "مبلغ", { direction: "in", date: DAY, partyId: pid, payments: [] }));
+  assert.equal(JSON.stringify(f.data.vouchers), before); assert.notEqual(f.data.receipts.at(-1).status, "void");
+  const n = f.replaceRecord("receipt", r.id, "مبلغ اشتباه", { direction: "in", date: DAY, partyId: pid, payments: [{ ...cheque, amount: 6000 }] });
+  assert.equal(f.data.receipts.find(x => x.id === r.id).status, "void"); assert.equal(n.replaces, r.id);
+  assert.equal(f.balance("010401"), 6000); assert.ok(balanced(f));
+  assert.throws(() => f.voidRecord("receipt", r.id, "دوباره"), /ابطال/);
+  const c = f.data.cheques.find(x => x.status === "received" && x.no === "77"); f.chequeAction(c.id, "cleared", { bankId: "bank-a" });
+  assert.throws(() => f.voidRecord("receipt", n.id, "دیر"), /وضعیت/);
+  const dep = f.saveDeposit({ date: DAY, patientId: pid, payments: [{ method: "cash", amount: 900, boxId: "box-cash" }] });
+  const [ins] = f.saveInstallments({ partyId: pid, rows: [{ dueDate: DAY, amount: 400 }] });
+  const q = f.saveReceipt({ direction: "in", date: DAY, partyId: pid, installmentId: ins.id, payments: [{ method: "deposit", amount: 400, depositId: dep.id }] });
+  f.voidAny(q.voucherId, "اشتباه");
+  assert.equal(f.depositFree(f.data.deposits.find(x => x.id === dep.id)), 900);
+  assert.equal(f.data.installments.find(x => x.id === ins.id).status, "open"); assert.equal(f.data.receipts.find(x => x.id === q.id).status, "void");
+});

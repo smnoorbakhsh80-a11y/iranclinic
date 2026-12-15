@@ -149,7 +149,7 @@ function createFinance(d, today) {
       return { moein: "010401", tafsili: `cheque:${c.id}`, amount };
     }
     if (p.method === "cheque") {
-      if (direction === "in") { const c = registerCheque({ direction: "in", no: p.chequeNo, sayadi: p.sayadi, bank: p.chequeBank, amount, dueDate: p.dueDate, partyId: ctx.partyId, payTo: "کلینیک" }); ctx.cheques?.push(c.id); return { moein: "010401", tafsili: `cheque:${c.id}`, amount }; }
+      if (direction === "in") { const c = registerCheque({ direction: "in", no: p.chequeNo, sayadi: p.sayadi, bank: p.chequeBank, amount, dueDate: p.dueDate, partyId: ctx.partyId, payTo: "کلینیک", origin: "receipt" }); ctx.cheques?.push(c.id); return { moein: "010401", tafsili: `cheque:${c.id}`, amount }; }
       const c = issueCheque({ bankId: p.bankId, no: p.chequeNo, amount, dueDate: p.dueDate, partyId: ctx.partyId }); ctx.cheques?.push(c.id); return { moein: "040101", tafsili: `cheque:${c.id}`, amount };
     }
     if (p.method === "credit" || p.method === "party") { const a = partyAccount(p.partyId || fail("طرف حساب را انتخاب کنید.")); return { ...a, amount }; }
@@ -209,6 +209,42 @@ function createFinance(d, today) {
     t.voucherId = post({ date, desc: `انتقال از ${tafsiliName(from)} به ${tafsiliName(to)}`, source: { kind: "transfer", id: t.id }, lines: [{ ...acct(to), debit: a }, { ...acct(from), credit: a }] }).id;
     F.transfers.push(t); return t;
   }
+  // ابطال و جایگزین (تصمیم مدیر ۱۴۰۵/۰۹/۲۴): دریافت، پرداخت، هزینه و انتقال حذف نمی‌شوند؛ سند معکوس می‌خورد و اثر جانبی (چک، ودیعه، قسط) برمی‌گردد.
+  const RECORDS = { receipt: () => F.receipts, cost: () => F.costs, transfer: () => F.transfers };
+  function voidRecord(kind, rid, reason, date = today()) {
+    const rec = RECORDS[kind]?.().find(x => x.id === rid) || fail("ثبت پیدا نشد.");
+    const v = F.vouchers.find(x => x.id === rec.voucherId) || fail("این ثبت از فایل یا سی‌آر‌ام آمده و سند پنل ندارد؛ در پنل ابطال نمی‌شود.");
+    if (rec.status === "void" || v.status !== "active") fail("این ثبت قبلاً ابطال شده است.");
+    if (!String(reason || "").trim()) fail("علت ابطال را بنویسید.");
+    const pays = rec.payments || [];
+    if (pays.some(p => p.method === "wallet")) fail("ثبت دارای کیف پول باشگاه از اینجا ابطال نمی‌شود.");
+    for (const cid of new Set(v.lines.map(l => String(l.tafsili || "")).filter(t => t.startsWith("cheque:")).map(t => t.slice(7)))) {
+      const c = F.cheques.find(x => x.id === cid) || fail("چک این ثبت پیدا نشد."), spent = pays.some(p => p.method === "existingCheque" && p.chequeId === cid);
+      const [need, to] = spent ? ["spent", "received"] : c.direction === "in" ? ["received", "void"] : ["issued", "blank"];
+      if (c.status !== need) fail(`چک ${c.no} در وضعیت «${chequeStatus[c.status]}» است؛ اول همان را برگردانید.`);
+      c.history.push({ from: c.status, to, at: now(), note: `ابطال سند ${v.fixedNo}` }); c.status = to;
+      if (spent) delete c.spentTo;
+      if (to === "blank") { c.amount = 0; delete c.dueDate; delete c.partyId; }
+    }
+    for (const p of pays) if (p.method === "deposit") { const dep = F.deposits.find(x => x.id === p.depositId); if (dep) dep.used -= Number(p.amount); }
+    if (rec.installmentId) { const i = F.installments.find(x => x.id === rec.installmentId); if (i) { i.paid -= rec.total; i.status = i.paid > 0 ? "partial" : "open"; } }
+    const reversal = voidVoucher(v.id, String(reason).trim(), date);
+    if (rec.petty) rec.approval = { status: "returned", note: String(reason).trim(), at: now(), by: F.user || "" };
+    Object.assign(rec, { status: "void", voidReason: String(reason).trim(), voidedAt: now(), voidedBy: F.user || "", reversalId: reversal.id });
+    return rec;
+  }
+  function replaceRecord(kind, rid, reason, data) {
+    const old = voidRecord(kind, rid, reason);
+    const rec = { receipt: saveReceipt, cost: saveCost, transfer: saveTransfer }[kind]({ ...data, ...(old.installmentId ? { installmentId: old.installmentId } : {}) });
+    rec.replaces = old.id; old.replacedBy = rec.id; return rec;
+  }
+  // ابطال از فهرست اسناد: سند دریافت، هزینه یا انتقال همراه خود ثبت باطل می‌شود تا چک، ودیعه و قسط جا نماند.
+  function voidAny(vid, reason) {
+    const v = F.vouchers.find(x => x.id === vid) || fail("سند پیدا نشد."), k = v.source?.kind;
+    const rec = RECORDS[k]?.().find(x => x.id === v.source.id && x.voucherId === vid);
+    if (rec) voidRecord(k, rec.id, reason); else voidVoucher(vid, reason);
+    return v;
+  }
 
   // ── چک: دسته‌چک، ثبت، ماشین وضعیت (FN-05) ─────────────────────
   const chequeStatus = { blank: "خام", received: "دریافت‌شده (نزد صندوق)", collecting: "در جریان وصول", cleared: "وصول‌شده", bounced: "برگشتی", returned: "عودت‌شده", spent: "خرج‌شده", issued: "پرداختی", void: "باطل" };
@@ -221,10 +257,10 @@ function createFinance(d, today) {
     for (let n = s; n <= e; n++) F.cheques.push({ id: id("chq"), direction: "out", bankId, bank: b.name, no: String(n), amount: 0, status: "blank", bookId: book.id, history: [] });
     return book;
   }
-  function registerCheque({ direction, no, sayadi = "", bank, amount, dueDate, partyId, payTo = "" }) {
+  function registerCheque({ direction, no, sayadi = "", bank, amount, dueDate, partyId, payTo = "", origin = "" }) {
     if (!String(no || "").trim() || !String(bank || "").trim()) fail("شماره و بانک چک لازم است."); day(dueDate, "سررسید چک");
-    if (F.cheques.some(c => c.direction === direction && c.bank === bank && c.no === String(no).trim())) fail("این شمارهٔ چک در همین بانک قبلاً ثبت شده است.");
-    const c = { id: id("chq"), direction, no: String(no).trim(), sayadi, bank, amount: pos(amount, "مبلغ چک"), dueDate, partyId, payTo, status: "received", history: [{ to: "received", at: now() }] };
+    if (F.cheques.some(c => c.status !== "void" && c.direction === direction && c.bank === bank && c.no === String(no).trim())) fail("این شمارهٔ چک در همین بانک قبلاً ثبت شده است.");
+    const c = { id: id("chq"), direction, no: String(no).trim(), sayadi, bank, amount: pos(amount, "مبلغ چک"), dueDate, partyId, payTo, origin, status: "received", history: [{ to: "received", at: now() }] };
     F.cheques.push(c); return c;
   }
   function issueCheque({ bankId, no, amount, dueDate, partyId }) {
@@ -734,7 +770,7 @@ function createFinance(d, today) {
       for (const r of fin.roomPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ اتاق عمل", r.counterparty, "or-team", "اتاق عمل (اور)");
       if (fin.hospitalDebt) lines.push({ moein: expenseCode("هزینهٔ بیمارستان"), debit: fin.hospitalDebt }, { ...partyAccount(hosp), credit: fin.hospitalDebt });
       const v = lines.length ? post({ date: s.date, desc: `مالی عمل ${party(pid).name} · هزینه‌ها و واریزی`, source: { kind: "surgery-finance", id: s.id }, costCenter: "surgery", lines }) : null;
-      for (const ch of fin.cheques || []) { const cq = registerCheque({ direction: "in", no: ch.number, bank: ch.bank, amount: ch.amount, dueDate: ch.dueDate, partyId: pid }); post({ date: s.date, desc: `چک دریافتی عمل ${party(pid).name}`, source: { kind: "surgery-cheque", id: cq.id }, costCenter: "surgery", lines: [{ moein: "010401", tafsili: `cheque:${cq.id}`, debit: ch.amount }, { ...partyAccount(pid), credit: ch.amount }] }); }
+      for (const ch of fin.cheques || []) { const cq = registerCheque({ direction: "in", no: ch.number, bank: ch.bank, amount: ch.amount, dueDate: ch.dueDate, partyId: pid, origin: "surgery" }); post({ date: s.date, desc: `چک دریافتی عمل ${party(pid).name}`, source: { kind: "surgery-cheque", id: cq.id }, costCenter: "surgery", lines: [{ moein: "010401", tafsili: `cheque:${cq.id}`, debit: ch.amount }, { ...partyAccount(pid), credit: ch.amount }] }); }
       for (const r of fin.receipts || []) { const b = resolveAccount(r.bank); if (!b) unmatched.push(r.bank); post({ date: r.date || s.date, desc: `دریافت بانکی عمل ${party(pid).name}`, source: { kind: "surgery-receipt", id: s.id }, costCenter: "surgery", lines: [{ ...(b ? { moein: b.moein, tafsili: b.tafsili } : { moein: "010301", tafsili: `unmatched:${norm(r.bank)}` }), debit: r.amount }, { ...partyAccount(pid), credit: r.amount }] }); }
       return { voucher: v?.id || "no-cost", unmatched, hasPosting: !!(v || fin.cheques?.length || fin.receipts?.length) };
     })());
@@ -778,9 +814,9 @@ function createFinance(d, today) {
     try { return fn(...args); } catch (e) { F.seq = snap.seq; fiscalYears.forEach((y, i) => { y.lastRefNo = snap.years[i]; }); festivals.forEach((f, i) => { f.used = snap.fest[i]; }); for (const k of KEYS) { const byId = new Map(F[k].map(o => [o.id, o])); F[k].length = 0; for (const saved of snap.data[k]) { const o = byId.get(saved.id); if (o) { for (const key of Object.keys(o)) delete o[key]; Object.assign(o, saved); F[k].push(o); } else F[k].push(saved); } } throw e; }
   };
   const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, setPartyActive, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
-    post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, addChequebook, registerCheque, chequeAction, dueCheques, overdueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
+    post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, voidRecord, replaceRecord, voidAny, addChequebook, registerCheque, chequeAction, dueCheques, overdueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
     saveService, saveFixedAsset, serviceMaterials, computeBill, saveBill, correctReceptionInvoice, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
-  const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "correctReceptionInvoice", "saveFixedAsset", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
+  const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "voidRecord", "replaceRecord", "voidAny", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "correctReceptionInvoice", "saveFixedAsset", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
   const api = { ...api0, get data() { return F; }, withReceptionIssue: tx((input, admit) => {
     const issue = saveIssue(input);
     const reception = admit();

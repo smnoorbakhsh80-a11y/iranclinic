@@ -58,7 +58,7 @@ function buildPanelFinance(pid) {
     const rows=(demo.state.externalSources?.crm[kind]||[]).filter(r=>r.personId===pid);
     if(rows.length){const details=el('details',undefined,'auto-fields');details.append(el('summary',({'factors':'فاکتورهای CRM','accounting-receipts':'دریافت‌های CRM','accounting-costs-payments':'پرداخت‌های CRM','sanads':'اسناد CRM'})[kind]));for(const r of rows)details.append(dataTable(['فیلد','مقدار'],Object.entries(r.fields),''));root.append(details);}
   }
-  root.append(dataTable(["تاریخ", "دریافت/پرداخت", "روش‌ها", "مبلغ"], fin.data.receipts.filter(r => r.partyId === pid).map(r => [jalaliText(r.date), r.direction === "in" ? "دریافت" : "پرداخت", r.payments.map(x => fin.methods[x.method]).join("، "), rial(r.total)]), "دریافت جداگانه‌ای ثبت نشده."));
+  root.append(dataTable(["تاریخ", "دریافت/پرداخت", "روش‌ها", "مبلغ"], fin.data.receipts.filter(r => r.status !== "void" && r.partyId === pid).map(r => [jalaliText(r.date), r.direction === "in" ? "دریافت" : "پرداخت", r.payments.map(x => fin.methods[x.method]).join("، "), rial(r.total)]), "دریافت جداگانه‌ای ثبت نشده."));
   root.append(dataTable(["چک", "بانک", "سررسید", "مبلغ", "وضعیت"], fin.data.cheques.filter(x => x.partyId === pid).map(x => [faDigits(x.no), x.bank || "—", jalaliText(x.dueDate), rial(x.amount), fin.chequeStatus?.[x.status] || x.status]), "چکی ندارد."));
   root.append(action("ودیعه و حساب بیمار", () => openPatientAccount(pid), "text-button"));
   return root;
