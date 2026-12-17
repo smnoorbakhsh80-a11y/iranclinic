@@ -20,7 +20,9 @@ function firstDoctorAdmissions() {
 }
 const doctorCases = () => {
   const admitted = new Set(demo.state.receptions.map(r => r.caseId));
-  return demo.state.cases.filter(c => admitted.has(c.id) || c.importedCoordinatorRecord || c.importedOperationRecord || c.roomDirect);
+  // بیماری که برای جراحی حاضر شده (حتی اگر پذیرشش با خدمت دیگری مثل آمپول ثبت شده) هم در اتاق قوتی دیده می‌شود.
+  const visited = new Set(demo.state.appointments.filter(a => a.status === "arrived" && a.service === "surgery").map(a => a.personId));
+  return demo.state.cases.filter(c => admitted.has(c.id) || c.importedCoordinatorRecord || c.importedOperationRecord || c.roomDirect || (c.service === "surgery" && visited.has(c.personId)));
 };
 const receptionDay = c => {
   const r = demo.state.receptions.filter(r => r.caseId === c.id).at(-1);
@@ -209,9 +211,15 @@ function renderUnifiedRoom(){
       const add = el("details", undefined, "panel bt-section");
       add.append(el("summary", "ثبت مستقیم بیمار برای جراحی"));
       const form = el("form", undefined, "bt-form"), fields = section(form, "مشخصات بیمار");
+      // اول جست‌وجوی بیمار موجود؛ اگر نبود، فقط نام و موبایل کافی است.
+      const pick = field(fields, "بیمار موجود (جست‌وجوی نام یا شماره)", textInput("", 120)), list = el("datalist"); list.id = "room-existing-people";
+      const label = p => `${p.name}${p.phone ? " · " + faDigits(String(p.phone).slice(-4)) : ""}`, byLabel = new Map();
+      pick.addEventListener("focus", () => { if (list.childElementCount) return; for (const p of demo.people) { const t = label(p); byLabel.set(t, p.id); list.append(Object.assign(el("option"), { value: t })); } }, { once: true });
+      pick.setAttribute("list", list.id); pick.placeholder = "خالی بگذارید اگر بیمار تازه است"; fields.append(list);
       const name = field(fields, "نام و نام خانوادگی", textInput("", 100));
       const phone = field(fields, "شمارهٔ همراه", textInput("", 15));
       phone.inputMode = "tel";
+      pick.addEventListener("input", () => { const on = byLabel.has(pick.value); name.required = phone.required = !on; name.closest("label")?.toggleAttribute("hidden", on); phone.closest("label")?.toggleAttribute("hidden", on); });
       name.required = phone.required = true;
       const status = el("p", "", "data-message");
       status.setAttribute("role", "status");
@@ -219,7 +227,8 @@ function renderUnifiedRoom(){
       form.addEventListener("submit", e => {
         e.preventDefault();
         try {
-          const c = demo.registerRoomPatient({name:name.value, phone:normalizeDigits(phone.value)}, staffName(internal.me));
+          const chosen = byLabel.get(pick.value);
+          const c = demo.registerRoomPatient(chosen ? { personId: chosen } : {name:name.value, phone:normalizeDigits(phone.value)}, staffName(internal.me));
           storeSoon();
           openUnifiedRoom(c.id);
         } catch (error) { status.textContent = error.message; status.classList.add("warning"); }

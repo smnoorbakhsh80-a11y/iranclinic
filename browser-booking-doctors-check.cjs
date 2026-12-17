@@ -68,8 +68,8 @@ const assert = require('node:assert/strict');
     console.log('PASS clinic day: attendance opens reception directly; saving opens today’s admissions; cancel without reason refused.');
 
     // Doctors: the admitted patient is listed; the one unified room books the surgery plan.
-    await run(`navigateToView('doctors')`); await wait(60);
-    assert.ok(await run(`document.querySelector('#doctors-root .list-table').textContent.includes(${JSON.stringify(target)})`));
+    await run(`navigateToView('doctors')`); await wait(400);
+    assert.ok(await run(`document.querySelector('#doctors-root .doctor-department').textContent.includes(${JSON.stringify(target)})`));
     await run(`Array.from(document.querySelectorAll('#doctors-root .row-open')).find(b=>b.textContent===${JSON.stringify(target)}).click()`); await wait(60);
     assert.deepEqual(await run(`Array.from(document.querySelectorAll('#doctors-root .doctor-tabs .bt-tab')).map(t=>t.textContent.replace(' ✓',''))`), ['جراح و سونوگرافی', 'قلب', 'تغذیه', 'هماهنگی عمل']);
     await run(`const s=${field('#doctors-root form', 'نتیجه مشاوره قلب')};`).catch(() => {});

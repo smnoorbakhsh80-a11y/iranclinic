@@ -9,7 +9,8 @@ try{
  for(let i=0;i<100;i++){if(await run(`document.readyState==='complete'&&document.querySelector('#unified-room-root')`))break;await c.sleep(80);}
  assert.equal(await run(`document.querySelector('.view.active').id`),'view-hospital');
  assert.equal(await run(`document.querySelector('#manager-login').hidden`),false);
- assert.ok(await run(`document.querySelector('#unified-room-root').textContent.includes('پروندهٔ پذیرش‌شده‌ای وجود ندارد')`));
+ // بیمار حاضرشده برای جراحی هم در اتاق قوتی دیده می‌شود؛ فهرست خالی یا جدول، هر دو درست است.
+ assert.ok(await run(`/پروندهٔ پذیرش‌شده‌ای وجود ندارد/.test(document.querySelector('#unified-room-root').textContent)||!!document.querySelector('#unified-room-root table')`));
  await run(`navigateToView('reception');(document.getElementById('demo-reception-no-history').checked=true,document.querySelector('#demo-reception-form .rec-items .minutes-row')||(document.getElementById('demo-reception-no-items').checked=true),document.querySelector('#demo-reception-form').requestSubmit());navigateToView('admitted');document.querySelector('#admitted-root tr button').click()`);
  for(const label of ['جراح و سونوگرافی','قلب','تغذیه']){
   await run(`Array.from(document.querySelectorAll('#doctors-root .doctor-tabs button')).find(b=>b.firstChild.textContent===${JSON.stringify(label)}).click();document.querySelector('#doctors-root form').requestSubmit()`);

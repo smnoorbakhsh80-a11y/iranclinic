@@ -29,7 +29,7 @@ function options(select, values, selected) {
   }));
 }
 let peopleIndex=null,peopleIndexHead=null;
-function person(id){if(!peopleIndex||peopleIndex.size!==demo.people.length||peopleIndexHead!==demo.people[0]){peopleIndex=new Map(demo.people.map(p=>[p.id,p]));peopleIndexHead=demo.people[0];}return peopleIndex.get(id)?.name||'نام ثبت نشده';}
+function person(id){if(!peopleIndex||peopleIndex.size!==demo.people.length||peopleIndexHead!==demo.people[0]){peopleIndex=new Map(demo.people.map(p=>[p.id,p]));peopleIndexHead=demo.people[0];}return (peopleIndex.get(id)||peopleIndex.get(typeof personAlias!=='undefined'?personAlias.get(id):''))?.name||'نام ثبت نشده';}
 // جست‌وجوی لید با شناسه از نمایه (نه پیمایش همهٔ لیدها برای هر ردیف).
 let leadIndex = null, leadIndexArr = null, leadIndexN = -1;
 function leadById(id) { const a = demo.state.leads; if (leadIndexArr !== a || leadIndexN !== a.length) { leadIndex = new Map(a.map(l => [l.id, l])); leadIndexArr = a; leadIndexN = a.length; } return leadIndex.get(id); }

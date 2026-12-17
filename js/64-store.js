@@ -154,6 +154,8 @@ async function storeInit() {
   if (document.body.dataset.abanNative !== "ready") { storeState.error = "دادهٔ پایه کامل بارگذاری نشد؛ صفحه را دوباره باز کنید. تا آن موقع چیزی ثبت نکنید."; storeIndicator(); return null; }
   try {
     await storePull();                         // ثبت‌های ذخیره‌شده روی دادهٔ پایه
+    // یک بیمار = یک پرونده: ثبت‌های ذخیره‌شده‌ای که هنوز به پروندهٔ تکراری اشاره دارند، پیش از نقطهٔ مقایسه یکی می‌شوند (چیزی حذف یا ارسال نمی‌شود).
+    if (typeof unifyPeople === "function") globalThis.unifyReport = unifyPeople(demo, unifyRoots());
     storeState.hashes = storeSnapshot();      // نقطهٔ شروع مقایسه
     const pending = storeReadPending(); for (const ch of pending) storeApply(ch); // ثبت‌های فرستاده‌نشدهٔ قبلی همین کاربر
     const r = new Uint32Array(1); crypto.getRandomValues(r);

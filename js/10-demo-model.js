@@ -69,7 +69,13 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const name=textValue(identity.name||'',100),phone=String(identity.phone||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s()-]/g,'').replace(/^\+98/,'0');
     if(name.length<2||!/^09\d{9}$/.test(phone))throw Error('نام و شمارهٔ موبایل معتبر را وارد کنید.');
     const old=people.find(p=>p.phone===phone);if(old)return old;
+    // هم‌نامِ بی‌شماره همان بیمار است: شماره روی همان پرونده می‌نشیند و پروندهٔ تازه ساخته نمی‌شود.
+    const twin=sameNameNoPhone(name);if(twin){twin.phone=phone;return twin;}
     const p={id:nextId('portal-person'),name,phone,nationalCode:'',birthDate:'',address:''};people.push(p);return p;
+  }
+  function sameNameNoPhone(name){
+    const k=s=>String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ').trim();const n=k(name);if(n.split(' ').length<2)return null;
+    const list=people.filter(p=>!p.phone&&k(p.name)===n);return list.length===1?list[0]:null;
   }
   // شمارهٔ تماس دوم (پذیرش و پرونده؛ درخواست مدیر ۱۴۰۵/۰۹/۱۴). خالی = حذف؛ تکراری با شمارهٔ اول پذیرفته نمی‌شود.
   function setPhone2(personId, value){
@@ -86,6 +92,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if(people.some(p=>p.phone===phone))throw Error('این شماره در پنل وجود دارد؛ مراجع قبلی را انتخاب کنید.');
     const nationalCode=textValue(identity.nationalCode||'',10);if(nationalCode&&!/^\d{10}$/.test(nationalCode))throw Error('کد ملی باید ۱۰ رقم باشد.');
     const birthDate=identity.birthDate?validDay(identity.birthDate,'تاریخ تولد'):'';
+    const twin=sameNameNoPhone(name);
+    if(twin){const before={...twin};Object.assign(twin,{phone,nationalCode:nationalCode||twin.nationalCode||'',birthDate:birthDate||twin.birthDate||'',address:textValue(identity.address||'',500)||twin.address||''});
+      try{return book({...input,personId:twin.id,source:'تماس مستقیم کلینیک',owner:'پذیرش',createdFrom:'reception',leadId:null});}catch(error){Object.assign(twin,before);throw error;}}
     const p={id:nextId('portal-person'),name,phone,nationalCode,birthDate,address:textValue(identity.address||'',500)};
     people.push(p);
     try{return book({...input,personId:p.id,source:'تماس مستقیم کلینیک',owner:'پذیرش',createdFrom:'reception',leadId:null});}
@@ -684,7 +693,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     "بیمه پایه": ["ثبت نشده", "ندارد (آزاد)", "تأمین اجتماعی", "سلامت ایرانیان", "نیروهای مسلح", "بانک‌ها", "شهرداری", "کمیته امداد", "سایر"],
     "بیمه تکمیلی": ["ثبت نشده", "ندارد", "ایران", "آسیا", "البرز", "دانا", "دی", "پارسیان", "سامان", "ملت", "معلم", "کوثر", "رازی", "تعاون", "سینا", "تجارت نو", "میهن", "آرمان", "حافظ", "ما", "نوین", "سرمد", "پاسارگاد", "سایر"] };
   function registerRoomPatient(identity, recordedBy) {
-    const p = registerPerson(identity);
+    // بیمار موجود (مثلاً آمپولی که حالا عمل می‌خواهد): عمل در همان پرونده ثبت می‌شود، پروندهٔ تازه ساخته نمی‌شود.
+    const p = identity.personId ? people.find(x => x.id === identity.personId) : registerPerson(identity);
+    if (!p) throw Error("بیمار انتخاب‌شده پیدا نشد.");
     const existing = state.cases.find(c => c.personId === p.id && c.service === "surgery");
     if (existing?.roomDirect || (existing && state.receptions.some(r => r.caseId === existing.id))) return existing;
     const by = textValue(recordedBy || "", 80);
@@ -799,6 +810,9 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     s.status = "cancelled"; if (exitReasonOf(reason)) { s.exitReason = exitReasonOf(reason); s.cancelReason = String(reason).trim().slice(0, 200); }
     caseRecord(s.caseId).history.push({ at: stamp(), text: `برنامهٔ عمل لغو شد؛ وضعیت پرونده تغییر نکرد${s.cancelReason ? `؛ علت: ${s.cancelReason}` : ""}` });
   }
+  function readyForSurgeryPath(c, admitted) {
+    return !!(c.roomDirect || c.room || (admitted ? admitted.has(c.id) : state.receptions.some(r => r.caseId === c.id)) || state.appointments.some(a => a.personId === c.personId && a.status === "arrived"));
+  }
   function completeSurgery(id, actualDate) {
     const s = state.surgeries.find(s => s.id === id);
     if (!s || s.status === "cancelled") throw new Error("برنامهٔ عمل معتبر نیست.");
@@ -809,7 +823,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if(s.supportOwnerUnverified)throw new Error("ابتدا پشتیبان واقعی این پرونده را در اتاق قوتی انتخاب کنید.");
     const beforeCase = caseRecord(s.caseId);
     checkSurgeryConflict(beforeCase, s.id);
-    if ((!beforeCase.roomDirect && !state.receptions.some(r => r.caseId === s.caseId)) || (state.financeWorkflow?!s.finance:(!beforeCase.workflowTasks.consult.every(Boolean)||!beforeCase.workflowTasks.preop.every(Boolean)))) throw new Error(state.financeWorkflow?"ابتدا پذیرش و اطلاعات مالی همین عمل را ثبت کنید.":"ابتدا پذیرش و کارهای اتاق قوتی و قبل عمل را تکمیل کنید.");
+    if (!readyForSurgeryPath(beforeCase) || (state.financeWorkflow?!s.finance:(!beforeCase.workflowTasks.consult.every(Boolean)||!beforeCase.workflowTasks.preop.every(Boolean)))) throw new Error(state.financeWorkflow?"ابتدا پذیرش و اطلاعات مالی همین عمل را ثبت کنید.":"ابتدا پذیرش و کارهای اتاق قوتی و قبل عمل را تکمیل کنید.");
     if(!s.doctorRecord)throw new Error("ابتدا مرحلهٔ دکتر، کادر اتاق عمل و تجهیزات مصرفی را تکمیل کنید.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(actualDate) || !Number.isFinite(new Date(`${actualDate}T12:00:00Z`).getTime()) || new Date(`${actualDate}T12:00:00Z`).toISOString().slice(0, 10) !== actualDate) throw new Error("تاریخ واقعی انجام عمل معتبر نیست.");
     const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(clock());
@@ -941,7 +955,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const s=state.surgeries.find(s=>s.id===id && s.status==="planned");if(!s)throw new Error("برنامهٔ عمل باز پیدا نشد.");
     const c=caseRecord(s.caseId); checkSurgeryConflict(c, s.id);
     const j=state.journeys.find(j=>j.personId===c.personId && j.service===c.service),t=timeline(j.id);
-    if(t.steps[t.current]?.key!=="doctor"||(state.financeWorkflow&&!c.roomDirect&&!state.receptions.some(r=>r.caseId===c.id)))throw new Error(state.financeWorkflow?"ابتدا پذیرش و اطلاعات مالی عمل را ثبت کنید.":"ابتدا مراحل قوتی و قبل عمل را تکمیل کنید.");
+    if(t.steps[t.current]?.key!=="doctor"||(state.financeWorkflow&&!readyForSurgeryPath(c)))throw new Error(state.financeWorkflow?"ابتدا پذیرش و اطلاعات مالی عمل را ثبت کنید.":"ابتدا مراحل قوتی و قبل عمل را تکمیل کنید.");
     if(!Array.isArray(data.members) || !Array.isArray(data.items))throw new Error("اعضا و اقلام را از فهرست انتخاب کنید.");
 
       if(!data.members.length || new Set(data.members).size!==data.members.length || data.members.some(m=>!doctorCatalog.members.includes(m)))throw new Error("اعضای حاضر در عمل را از فهرست انتخاب کنید.");
@@ -962,7 +976,8 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
         const c = cases.get(s.caseId), j = state.journeys.find(j => j.personId === c.personId && j.service === c.service);
         const t = j && timeline(j.id), phase = t?.steps[t.current]?.key;
         const reason = !j ? "مسیر پرونده ناقص است" : state.financeWorkflow && !s.finance ? "مالی عمل ثبت نشده" :
-          state.financeWorkflow && !c.roomDirect && !admitted.has(c.id) ? "پذیرش تأیید نشده" :
+          // پروندهٔ اتاق قوتی (ورود مستقیم یا فرم اتاق پرشده) یا نوبتِ حاضرشده جای تأیید پذیرش را می‌گیرد تا بیمار از مسیر جا نماند.
+          state.financeWorkflow && !readyForSurgeryPath(c, admitted) ? "پذیرش تأیید نشده" :
           conflictingSurgery(c, s.id, true) ? "سابقهٔ عمل یا رزرو متعارض؛ پرونده را تطبیق دهید" :
           s.supportOwnerUnverified ? "پشتیبان را در اتاق قوتی تعیین کنید" : phase !== "doctor" ? "مرحلهٔ قبلی هنوز باز است" : "";
         return { surgeryId:s.id, caseId:c.id, personId:c.personId, date:s.date, phase, ready:!reason, reason };
@@ -1459,3 +1474,65 @@ function linkImportedCase(demo,caseId,personId){
  demo.state.importLinks ||= [];demo.state.importLinks.push({caseId:result.id,sourceRefs:[...(source.sourceRefs||[])],confirmedAt:demo.now()});
  result.history.push({at:demo.now(),text:'تطبیق دستی پرونده با تأیید کاربر در محیط آزمایشی انجام شد.'});return result;
 }
+
+// یک بیمار = یک پرونده (درخواست مدیر ۱۴۰۵/۰۹/۲۶): ورودی‌های بی‌شماره یا تکراری با نام کامل یکسان، اگر شمارهٔ موبایل یا کد ملی
+// متفاوت نداشته باشند، یک نفر می‌شوند و هر خدمت (آمپول، جراحی، زیبایی…) فقط یک مسیر در همان پرونده دارد.
+// هم‌نام‌هایی که دو شمارهٔ متفاوت دارند خودکار یکی نمی‌شوند و فقط شمرده می‌شوند تا کارشناس بررسی کند.
+const personAlias = new Map(), caseAlias = new Map(), journeyAlias = new Map();
+const aliasOf = (m, id) => { let x = id, n = 0; while (m.has(x) && n++ < 20) x = m.get(x); return x; };
+function unifyPeople(demo, extraRoots = []) {
+ const st = demo.state, people = demo.people;
+ const key = s => String(s || "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[ً-ٰٟ]/g, "").replace(/[\s‌‏‎‌.,،-]+/g, " ").trim();
+ const tel = s => { const d = String(s || "").replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/\D/g, ""); return d.length >= 10 ? d.slice(-10) : ""; };
+ const arrays = []; const seen = new Set();
+ const addArrays = obj => { for (const v of Object.values(obj || {})) if (Array.isArray(v) && !seen.has(v)) { seen.add(v); arrays.push(v); } };
+ addArrays(st); for (const r of extraRoots) addArrays(r);
+ const refs = new Map(); for (const a of arrays) for (const x of a) if (x && typeof x === "object" && x.personId) refs.set(x.personId, (refs.get(x.personId) || 0) + 1);
+ const groups = new Map();
+ for (const p of people) { const k = key(p.name); if (k.split(" ").length < 2 || k.length < 6 || /ثبت نشده|نامشخص|بدون نام/.test(k)) continue; (groups.get(k) || groups.set(k, []).get(k)).push(p); }
+ const personMap = new Map(); let review = 0;
+ for (const list of groups.values()) {
+  if (list.length < 2) continue;
+  const phones = new Set(list.map(p => tel(p.phone)).filter(Boolean)), codes = new Set(list.map(p => String(p.nationalCode || "").trim()).filter(Boolean));
+  if (phones.size > 1 || codes.size > 1) { review++; continue; }
+  list.sort((a, b) => (personAlias.has(a.id) - personAlias.has(b.id)) || (!!tel(b.phone) - !!tel(a.phone)) || ((refs.get(b.id) || 0) - (refs.get(a.id) || 0)));
+  const keep = list[0];
+  for (const o of list.slice(1)) {
+   for (const f of ["phone", "phone2", "nationalCode", "birthDate", "address", "gender", "city", "province"]) if (!keep[f] && o[f]) keep[f] = o[f];
+   if (o.id === keep.id || aliasOf(personAlias, keep.id) === o.id) continue;
+   personMap.set(o.id, keep.id); personAlias.set(o.id, keep.id);
+  }
+  if (keep.linkStatus && keep.linkStatus !== "phone_key") keep.linkStatus = tel(keep.phone) ? "phone_key" : "name_unified";
+ }
+ // شناسه‌های قدیمی (این دور و دورهای قبل، مثلاً ثبت ذخیره‌شده‌ای که هنوز به پروندهٔ تکراری اشاره دارد) به پروندهٔ اصلی برمی‌گردند.
+ if (!personMap.size && !personAlias.size) return { people: 0, cases: 0, review };
+ for (const a of arrays) for (const x of a) if (x && typeof x === "object" && personAlias.has(x.personId)) x.personId = aliasOf(personAlias, x.personId);
+ // هر خدمت یک پرونده: پروندهٔ دارای عمل/اتاق قوتی/بیشترین نوبت می‌ماند و بقیه در آن ادغام می‌شوند.
+ const caseMap = new Map(), byKey = new Map();
+ const weight = c => (st.surgeries.some(s => s.caseId === c.id && s.status !== "cancelled") ? 1000 : 0) + (c.room ? 100 : 0) + (st.receptions.some(r => r.caseId === c.id) ? 50 : 0) + (c.appointmentIds?.length || 0);
+ for (const c of st.cases) (byKey.get(c.personId + "|" + c.service) || byKey.set(c.personId + "|" + c.service, []).get(c.personId + "|" + c.service)).push(c);
+ for (const list of byKey.values()) {
+  if (list.length < 2) continue; list.sort((a, b) => (caseAlias.has(a.id) - caseAlias.has(b.id)) || weight(b) - weight(a)); const keep = list[0];
+  const last = c => (c.history || []).reduce((m, h) => String(h.at || "") > m ? String(h.at || "") : m, "");
+  for (const o of list.slice(1)) {
+   // فیلد خالی پر می‌شود؛ در اختلاف، ثبت تازه‌تر (آخرین سابقه) می‌ماند تا ویرایش‌های ذخیره‌شده گم نشوند.
+   const newer = last(o) > last(keep);
+   for (const [k, v] of Object.entries(o)) if (!["id", "personId", "service", "appointmentIds", "sourceRefs", "history"].includes(k) && v !== undefined && v !== null && v !== "" && (keep[k] === undefined || keep[k] === null || keep[k] === "" || newer)) keep[k] = v;
+   keep.appointmentIds = [...new Set([...(keep.appointmentIds || []), ...(o.appointmentIds || [])])];
+   keep.sourceRefs = [...new Set([...(keep.sourceRefs || []), ...(o.sourceRefs || [])])];
+   keep.history = [...(keep.history || []), ...(o.history || [])].sort((x, y) => String(x.at || "").localeCompare(String(y.at || "")));
+   if (aliasOf(caseAlias, keep.id) !== o.id) { caseMap.set(o.id, keep.id); caseAlias.set(o.id, keep.id); }
+  }
+ }
+ const jMap = new Map(), jKey = new Map();
+ for (const j of st.journeys || []) (jKey.get(j.personId + "|" + j.service) || jKey.set(j.personId + "|" + j.service, []).get(j.personId + "|" + j.service)).push(j);
+ for (const list of jKey.values()) { if (list.length < 2) continue; list.sort((a, b) => (journeyAlias.has(a.id) - journeyAlias.has(b.id)) || (b.appointmentIds?.length || 0) - (a.appointmentIds?.length || 0)); const keep = list[0];
+  for (const o of list.slice(1)) { keep.appointmentIds = [...new Set([...(keep.appointmentIds || []), ...(o.appointmentIds || [])])]; jMap.set(o.id, keep.id); journeyAlias.set(o.id, keep.id); } }
+ for (const a of arrays) for (const x of a) if (x && typeof x === "object") { if (caseAlias.has(x.caseId)) x.caseId = aliasOf(caseAlias, x.caseId); if (journeyAlias.has(x.journeyId)) x.journeyId = aliasOf(journeyAlias, x.journeyId); }
+ const drop = (arr, ids) => { for (let i = arr.length - 1; i >= 0; i--) if (ids.has(arr[i].id)) arr.splice(i, 1); };
+ drop(st.cases, caseAlias); if (st.journeys) drop(st.journeys, journeyAlias); drop(people, personAlias);
+ demo.dedupeImported?.();
+ return { people: personMap.size, cases: caseMap.size, review };
+}
+// داده‌ی بخش‌های دیگر که به شناسهٔ بیمار یا پرونده اشاره دارند (در زمان اجرا همه تعریف شده‌اند).
+function unifyRoots() { return [typeof fin === "object" ? fin.data : null, typeof beauty === "object" ? beauty.data : null, typeof club === "object" ? club.data : null, typeof intake === "object" ? intake.data : null, typeof inbox === "object" ? inbox.data : null].filter(Boolean); }

@@ -139,7 +139,7 @@ async function readAbanWorkflow(){
   // دادهٔ پایه بزرگ است؛ اگر اتصال وسط کار قطع شد، تا سه بار دوباره گرفته می‌شود.
   let payload=null;for(let attempt=1;attempt<=3&&!payload;attempt++){try{const response=await fetch('/api/aban-review',{cache:'no-store'});if(response.status===401)throw Error('برای دیدن اطلاعات بیماران وارد شوید.');if(!response.ok)throw Error('دادهٔ آبان دریافت نشد.');payload=await response.json();}catch(e){if(attempt===3||/وارد شوید/.test(e.message))throw e;if(notice)notice.textContent=`اتصال کند است؛ تلاش دوباره (${attempt+1} از ۳)…`;await new Promise(r=>setTimeout(r,2000*attempt));}}
   if(payload.externalImport&&typeof clearDemoSamples==='function')clearDemoSamples();
-  const imported=payload.salesScoped ? loadSalesBaseline(payload) : importAbanWorkflow(demo,payload);demo.remapSupportOwners?.();demo.dedupeImported?.();demo.state.sourceOverview=payload.summary.overview;
+  const imported=payload.salesScoped ? loadSalesBaseline(payload) : importAbanWorkflow(demo,payload);demo.remapSupportOwners?.();demo.dedupeImported?.();if(typeof unifyPeople==='function')globalThis.unifyReport=unifyPeople(demo,unifyRoots());demo.state.sourceOverview=payload.summary.overview;
   if(payload.externalImport || payload.salesScoped){
    hydrateAbanCsvFinance(demo,fin);
    for(const [kind,records] of Object.entries(demo.state.sheetBeauty)) beauty.data[kind].splice(0,beauty.data[kind].length,...records);
