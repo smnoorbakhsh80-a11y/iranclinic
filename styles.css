@@ -3910,3 +3910,30 @@ html:root body.proto-shell .sidebar .sidebar-tools .internal-me select { inline-
 #demo-doctor-records .demo-record.surgery-done { border: 1px solid #9bd3b0; background: #eefaf2; box-shadow: inset 4px 0 0 #2f9e5b; }
 #demo-doctor-records .demo-record.is-picked { outline: 2px solid var(--green); outline-offset: 2px; }
 #demo-doctor-records .surgery-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+/* دور ۶: نوبت‌دهی و روز مطب در یک صفحه */
+#view-appointments.appt-form #r6-dayhost, #view-appointments.appt-list :is(#demo-appointment-metrics, .all-appointments), #view-appointments .booking-period { display: none; }
+.r6-dayhost { display: grid; grid-template-columns: minmax(260px, 320px) 1fr; gap: 16px; align-items: start; margin-bottom: 16px; }
+.r6-cal { position: sticky; top: 12px; padding: 12px; }
+.r6-cal .mcal { gap: 4px; }
+.r6-cal .mcal-day { min-height: 44px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.r6-cal .mcal-day.picked { background: #16233d; color: #fff; border-color: #16233d; }
+.r6-cal .mcal-day.has:not(.picked) { background: #eef3fb; }
+.r6-n { font-size: 11px; line-height: 1; padding: 2px 6px; border-radius: 999px; background: #f5c442; color: #16233d; font-weight: 700; }
+.r6-daylist { display: grid; gap: 12px; min-width: 0; }
+.r6-daylist #clinicday-filters { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.r6-dayhead { margin: 0; font-size: 18px; flex-basis: 100%; }
+.r6-svc { display: grid; gap: 8px; margin-top: 8px; }
+.r6-svc h4 { margin: 4px 0 0; font-size: 14px; color: #6b3fa0; }
+@media (max-width: 900px) { .r6-dayhost { grid-template-columns: 1fr; } .r6-cal { position: static; } }
+.r6-cal .mcal-day { min-height: 0; height: 42px; aspect-ratio: auto; }
+.r6-cal .mcal-wd { font-size: 10px; overflow: hidden; text-overflow: clip; white-space: nowrap; text-align: center; }
+.r6-daylist .clinic-group { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.r6-daylist .clinic-time-card { padding: 10px 14px; display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: 4px 12px; align-items: center; }
+.r6-daylist .clinic-time-card h3 { margin: 0; font-size: 15px; }
+.r6-daylist .clinic-time-card > p { margin: 0; grid-column: 1; font-size: 12px; color: #5b6475; }
+.r6-daylist .clinic-time-card > .clinic-row { grid-column: 2; grid-row: 1 / span 2; border: 0; padding: 0; margin: 0; flex-wrap: wrap; justify-content: flex-end; }
+.r6-daylist .clinic-time-card > .clinic-row > span:first-child { display: none; }
+@media (max-width: 700px) { .r6-daylist .clinic-time-card { grid-template-columns: 1fr; } .r6-daylist .clinic-time-card > .clinic-row { grid-column: 1; grid-row: auto; justify-content: flex-start; } }
+html:root body.proto-shell .main-content .r6-cal .mcal-day { min-block-size: 0; block-size: 42px; }
+html:root body .r6-daylist #demo-clinic-day-list .clinic-group { grid-template-columns: 1fr; gap: 8px; }

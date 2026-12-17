@@ -64,7 +64,7 @@ const assert = require('node:assert/strict');
     assert.equal(await run(`document.querySelector('.view.active').id`), 'view-reception');
     assert.ok(await run(`document.querySelector('#demo-reception-first-name').value+' '+document.querySelector('#demo-reception-last-name').value`).then(v => v.trim() === target));
     await run(`(document.getElementById('demo-reception-no-history').checked=true,document.querySelector('#demo-reception-form .rec-items .minutes-row')||(document.getElementById('demo-reception-no-items').checked=true),document.querySelector('#demo-reception-form').requestSubmit())`); await wait(80);
-    assert.equal(await run(`document.querySelector('.view.active').id`), 'view-clinicday');
+    assert.equal(await run(`document.querySelector('.view.active').id`), 'view-appointments');
     console.log('PASS clinic day: attendance opens reception directly; saving opens today’s admissions; cancel without reason refused.');
 
     // Doctors: the admitted patient is listed; the one unified room books the surgery plan.

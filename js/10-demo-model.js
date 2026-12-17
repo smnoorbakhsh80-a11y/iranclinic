@@ -307,8 +307,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const clean=rows.map((r,i)=>{const w=Number(r.weekday),slot=Number(r.slot||30),cap=Number(r.capacity||1);
       if(!(w>=0&&w<=6))throw new Error(`ردیف ${i+1}: روز هفته معتبر نیست.`);if(!hhmm(r.start)||!hhmm(r.end)||toMin(r.end)<=toMin(r.start))throw new Error(`ردیف ${i+1}: ساعت شروع و پایان معتبر نیست.`);
       if(!(slot>=5&&slot<=240))throw new Error(`ردیف ${i+1}: طول نوبت بین ۵ تا ۲۴۰ دقیقه.`);if(!(cap>=1&&cap<=50))throw new Error(`ردیف ${i+1}: ظرفیت بین ۱ تا ۵۰.`);
-      if(!String(r.doctor||"").trim())throw new Error(`ردیف ${i+1}: پزشک را انتخاب کنید.`);
-      return {id:r.id||nextId("sched"),weekday:w,doctor:String(r.doctor).trim(),department:String(r.department||"").trim(),services:(r.services||[]).map(String).slice(0,60),start:r.start,end:r.end,slot,capacity:cap};});
+      return {id:r.id||nextId("sched"),weekday:w,doctor:String(r.doctor||"").trim(),department:String(r.department||"").trim(),services:(r.services||[]).map(String).slice(0,60),start:r.start,end:r.end,slot,capacity:cap};});
     for(const d of closed)if(!/^\d{4}-\d{2}-\d{2}$/.test(d))throw new Error("روز تعطیل معتبر نیست.");
     state.bookingSchedule={rows:clean,closed:[...new Set(closed)].sort()};return state.bookingSchedule;
   }
@@ -319,7 +318,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     // نام بخش منعطف («آمپول» = «تزریق آمپول»)؛ اگر برای آن بخش ردیفی با پزشک انتخاب‌شده نیست، ردیف‌های همان بخش با هر پزشکی (مثلاً ظرفیت آمپول با پزشک دیگر).
     const norm=v=>String(v||"").replace(/تزریق|نوبت|خدمات|\s+/g,"").trim(),sameDept=(a,b)=>{const x=norm(a),y=norm(b);return !x||!y||x===y||x.includes(y)||y.includes(x);};
     const cand=sch.rows.filter(r=>r.weekday===w&&(!criteria.department||!r.department||sameDept(r.department,criteria.department))&&(!criteria.serviceName||!r.services.length||r.services.includes(criteria.serviceName)));
-    const byDoc=criteria.provider?cand.filter(r=>r.doctor===criteria.provider):cand,useRows=byDoc.length||!criteria.department?byDoc:cand;
+    const byDoc=criteria.provider?cand.filter(r=>!r.doctor||r.doctor===criteria.provider):cand,useRows=byDoc.length||!criteria.department?byDoc:cand;
     for(const r of useRows)
       for(let m=toMin(r.start);m+r.slot<=toMin(r.end);m+=r.slot){const t=fromMin(m),x=out.get(t);out.set(t,{time:t,capacity:(x?.capacity||0)+r.capacity,doctor:r.doctor,department:r.department});}
     return [...out.values()].sort((a,b)=>a.time.localeCompare(b.time));
@@ -480,7 +479,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     cashDesks: ["صندوق"], terminals: ["۱", "۲"], counterparties: ["دکتر ایرانمنش"],
   };
   const medicalConditionNames = ["دیابت", "چربی خون", "حساسیت", "سابقه جراحی", "بیماری خاص"];
-  const profileTextLimits = { referrer: 100, address: 500, city: 40, job: 40, region: 40, tag: 300, surgeryHistory: 300, meds: 300, specialDisease: 300, surgeryGoal: 300 };
+  const profileTextLimits = { howFound: 60, referrer: 100, address: 500, city: 40, job: 40, region: 40, tag: 300, surgeryHistory: 300, meds: 300, specialDisease: 300, surgeryGoal: 300 };
   const profileFlagNames = ["diabetes", "bloodFat", "allergy", "heart", "hasSurgery"];
   const invoiceAmountFields = [["amount", "مبلغ صورتحساب"], ["centerDiscount", "کل تخفیف مرکز"], ["doctorDiscount", "کل تخفیف سهم پزشک"], ["festivalDiscount", "کل تخفیف جشنواره"], ["cash", "مبلغ نقدی"], ["card", "مبلغ کارتخوان"], ["cardToCard", "مبلغ کارت به کارت"], ["deposit", "ودیعه"], ["installment", "بدهی / اقساط"], ["counterpartyPayment", "مبلغ واریز به طرف حساب"], ["referrerPoints", "امتیاز معرف"]];
   function cleanMeasure(value, min, max, label) {
@@ -534,7 +533,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     const allowed = {
       // فهرست‌های CRM (receptionCatalog.lists) به‌علاوهٔ مقدارهای قدیمی معتبرند.
       reason: ["ثبت نشده", "ویزیت تغذیه", "مشاوره جراحی", "آمپول", "درمانی", "ویزیت بعد عمل", "زیبایی", "پیگیری پس از عمل", ...(receptionCatalog.lists?.reasons || [])], doctor: ["ثبت نشده", ...receptionCatalog.doctors.map(d => d.name)],
-      province: ["ثبت نشده", "تهران", "سایر استان‌ها", ...(receptionCatalog.lists?.provinces || [])], session: ["ثبت نشده", "ویزیت اولیه", "ویزیت پیگیری", ...(receptionCatalog.lists?.visits || [])],
+      province: ["ثبت نشده", "تهران", "سایر استان‌ها", ...(receptionCatalog.lists?.provinces || []), ...(typeof IRAN_PROVINCES !== "undefined" ? IRAN_PROVINCES : [])], session: ["ثبت نشده", "ویزیت اولیه", "ویزیت پیگیری", ...(receptionCatalog.lists?.visits || [])],
       gender: receptionCatalog.genders, discount: receptionCatalog.discounts, department: receptionCatalog.departments.map(d => d.name),
       assistant: receptionCatalog.assistants.map(d => d.name), device: receptionCatalog.devices.map(d => d.name),
     };
@@ -584,7 +583,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (p.specialDisease !== undefined) emr["شرح بیماری خاص"] = p.specialDisease;
     if (p.height) emr["قد"] = p.height;
     if (p.weight) emr["وزن"] = p.weight;
-    for (const key of ["gender", "job", "city", "region", "tag", "referrer"]) if (p[key] !== undefined) emr.identity[key] = p[key];
+    for (const key of ["gender", "job", "city", "region", "tag", "referrer", "howFound", "province"]) if (p[key] !== undefined) emr.identity[key] = p[key];
     // تاریخ تولد و نشانی اگر قبلاً خالی بود، از پذیرش ثبت می‌شود (روی پرونده و خود شخص).
     const who = people.find(x => x.id === c.personId);
     if (p.birthDate) { emr.identity.birthDate ||= p.birthDate; if (who && !who.birthDate) who.birthDate = p.birthDate; }

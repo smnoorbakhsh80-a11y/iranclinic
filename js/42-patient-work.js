@@ -287,14 +287,16 @@ function renderNutrition() {
   if (nutritionState.open === "new") { root.append(back, nutritionNewForm()); return; }
   const current = nutritionState.open && demo.state.nutritionVisits.find(v => v.id === nutritionState.open);
   if (current) { root.append(back, nutritionRecord(current)); return; }
-  const count = g => demo.state.nutritionVisits.filter(v => v.status === "open" && (g === "all" || v.group === g)).length;
+  // دور ۶: تغذیهٔ قبل و بعد عمل جزو مسیر جراحی و پشتیبانی است؛ اینجا فقط رژیم اختصاصی (آنلاین و آمپول).
+  const dedicated = v => !["preop", "postop"].includes(v.group); if (["preop", "postop"].includes(nutritionState.group)) nutritionState.group = "all";
+  const count = g => demo.state.nutritionVisits.filter(v => v.status === "open" && dedicated(v) && (g === "all" || v.group === g)).length;
   const bar = el("div", undefined, "panel list-filters");
   bar.append(dateRangeControl(nutritionState, renderNutrition, "تاریخ ویزیت"),
-    selectFilter("گروه بیمار", [["all", `همه (${faDigits(count("all"))} باز)`], ...Object.entries(pa.nutritionGroups).map(([k, v]) => [k, `${v} (${faDigits(count(k))})`])], nutritionState.group, v => { nutritionState.group = v; renderNutrition(); }),
+    selectFilter("گروه بیمار", [["all", `همه (${faDigits(count("all"))} باز)`], ...Object.entries(pa.nutritionGroups).filter(([k]) => !["preop", "postop"].includes(k)).map(([k, v]) => [k, `${v} (${faDigits(count(k))})`])], nutritionState.group, v => { nutritionState.group = v; renderNutrition(); }),
     selectFilter("نمایش", [["board", "بورد"], ["list", "فهرست"]], nutritionState.mode, v => { nutritionState.mode = v; renderNutrition(); }),
     action("ویزیت جدید", () => { nutritionState.open = "new"; renderNutrition(); }));
   root.append(bar);
-  const shown = demo.state.nutritionVisits.filter(v => v.status !== "cancelled" && (nutritionState.group === "all" || v.group === nutritionState.group) && (v.status === "open" ? (!nutritionState.to || v.dueDate <= nutritionState.to) : inRange(v.dueDate, nutritionState))).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const shown = demo.state.nutritionVisits.filter(v => v.status !== "cancelled" && dedicated(v) && (nutritionState.group === "all" || v.group === nutritionState.group) && (v.status === "open" ? (!nutritionState.to || v.dueDate <= nutritionState.to) : inRange(v.dueDate, nutritionState))).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const open = v => { nutritionState.open = v.id; renderNutrition(); };
   if (nutritionState.mode === "board") {
     const board = el("div", undefined, "board");
@@ -303,7 +305,6 @@ function renderNutrition() {
     const cols = g === "postop" ? [["s14", "۲ هفته"], ["s45", "۱.۵ ماه"], ["s90", "۳ ماه"], ["s180", "۶ ماه"], ["s270", "۹ ماه"], ["s365", "یک سال"], ["visited", "ویزیت‌شده"]]
       : g === "preop" ? [["unpaid", "نوبت قبل عمل · پرداخت‌نشده"], ["paid", "نوبت قبل عمل · پرداخت‌شده یا داخل بستهٔ عمل"], ["visited", "ویزیت قبل عمل انجام شد"]] : pa.nutritionColumns;
     const colOf = v => g === "postop" ? (v.status === "visited" ? "visited" : stageOf(v)) : pa.nutritionColumn(v) === "followup" && g === "preop" ? "paid" : pa.nutritionColumn(v);
-    if (!["preop", "postop"].includes(g)) board.before?.(el("p", "برای ستون‌های مرحله‌ای، «گروه بیمار» را روی «قبل عمل جراحی» یا «بعد عمل جراحی» بگذارید.", "muted"));
     for (const [col, label] of cols) {
       const items = shown.filter(v => colOf(v) === col), c = el("section", undefined, `board-col${col === "visited" ? " done" : ""}`), head = el("header");
       head.append(el("h4", label), el("span", faDigits(items.length), "tag neutral")); c.append(head);

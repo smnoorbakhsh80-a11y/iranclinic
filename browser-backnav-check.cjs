@@ -6,7 +6,7 @@ try {
   await c.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await c.send('Page.navigate', { url: (process.env.CLINIC_BASE_URL || 'http://localhost:8000') + '/#overview' });
   for (let i = 0; i < 100; i++) { if (await run(`document.readyState==='complete'&&typeof demo==='object'`)) break; await wait(80); }
-  const views = JSON.parse(await run(`JSON.stringify([...new Set([...document.querySelectorAll('.nav-item[data-view]')].map(b=>b.dataset.view))].filter(v=>document.getElementById('view-'+v)))`));
+  const views = JSON.parse(await run(`JSON.stringify([...new Set([...document.querySelectorAll('.nav-item[data-view]')].map(b=>b.dataset.view))].filter(v=>v!=='clinicday'&&document.getElementById('view-'+v)))`));
   for (const v of views) {
     c.logs.length = 0;
     await run(`try{navigateToView('${v}')}catch(e){console.error('NAVERR '+e.message)}`); await wait(60);

@@ -7,8 +7,8 @@ try{
  await c.send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
  await c.send('Page.navigate',{url:(process.env.CLINIC_BASE_URL||'http://localhost:8000')+'/#clinicday'});
  for(let i=0;i<100;i++){if(await run(`document.readyState==='complete'&&typeof demo!=='undefined'&&demo.state.appointments.length===3`))break;await c.sleep(80);}
- assert.ok(await run(`(()=>{const a=[...document.querySelectorAll('#demo-clinic-day-list .clinic-time-card')].map(n=>n.getBoundingClientRect());return a.length>1&&Math.abs(a[0].top-a[1].top)<2&&Math.abs(a[0].left-a[1].left)>20;})()`));
- console.log('PASS daily appointment cards sit side by side on desktop.');
+ assert.ok(await run(`(()=>{const a=[...document.querySelectorAll('#demo-clinic-day-list .clinic-time-card')].map(n=>n.getBoundingClientRect());return a.length>1&&Math.abs(a[0].left-a[1].left)<2&&a[1].top>a[0].top&&!!document.querySelector('#r6-cal .mcal-day.picked');})()`));
+ console.log('PASS appointments and clinic day share one page: month calendar beside the day list.');
  await run(`navigateToView('patientfiles');document.querySelector('#demo-case-list .row-open').click()`);
  assert.deepEqual(await run(`[...document.querySelectorAll('#demo-case-detail .patient-overview >.bt-tab-row button')].map(t=>t.textContent.replace('+','').trim())`),['خط زمان','نقشهٔ راه و سوابق بیمار','تمام سوابق مالی', 'آمپول و تغذیه', 'پیام و تماس','مدارک','باشگاه و زیبایی','پشتیبانی']);
  assert.ok(await run(`[...document.querySelectorAll('#demo-case-detail .bt-identity-grid output')].every(o=>!['','—','ثبت نشده'].includes(o.textContent.trim()))`));

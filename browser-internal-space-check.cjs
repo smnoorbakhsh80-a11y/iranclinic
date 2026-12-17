@@ -102,7 +102,7 @@ const assert = require('node:assert/strict');
 
     await as('manager'); await wait(20);
     await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',metaKey:true}));const i=document.querySelector('dialog.command input');i.value='روز مطب';i.dispatchEvent(new Event('input'));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))`); await wait(60);
-    assert.equal(await active(), 'view-clinicday');
+    assert.equal(await active(), 'view-appointments');
     assert.ok(await run(`document.querySelector('#page-crumbs').textContent.includes('ارتباط با بیمار')`));
     assert.equal(await run(`document.querySelector('#nav-booking-items').hidden`), false);
     console.log('PASS navigation: ⌘K jumps to any page, breadcrumb shows the workspace, the active menu group stays open.');
