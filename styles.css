@@ -3809,3 +3809,42 @@ html:root .lq-drawer .d-body { gap: 12px; }
 html:root .lq-stage .lq-docs { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 5px 10px; }
 html:root .lq-card { border-block-start: 3px solid var(--hub-accent, #4776bf); }
 @media (max-width: 700px) { html:root .lq-drawer { inline-size: 100%; } }
+
+/* ── اصلاحات حسابداری ۱۴۰۵/۰۹/۲۴ ───────────────────────────── */
+/* شمارهٔ ردیف و تعداد ردیف در جدول‌های مالی و انبار، و در ردیف‌های چندتایی فرم‌ها (مورد ۹) */
+:is([id^="view-fin-"], [id^="view-inv-"]) .list-table:not(.trial-table) { counter-reset: fin-row; }
+:is([id^="view-fin-"], [id^="view-inv-"]) .list-table:not(.trial-table) > table > thead > tr::before { content: "ردیف"; display: table-cell; padding: 10px 8px; font-weight: 700; color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+:is([id^="view-fin-"], [id^="view-inv-"]) .list-table:not(.trial-table) > table > tbody > tr::before { content: ""; display: table-cell; padding: 10px 8px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
+:is([id^="view-fin-"], [id^="view-inv-"]) .list-table:not(.trial-table) > table > tbody > tr:not(.voucher-lines):not(:has(> td.bt-empty))::before { counter-increment: fin-row; content: counter(fin-row, persian); }
+:is([id^="view-fin-"], [id^="view-inv-"]) .list-table:not(.trial-table)::after { content: "تعداد ردیف: " counter(fin-row, persian); display: block; padding: 8px 12px; font-size: 12px; color: var(--muted); }
+@media (max-width: 700px) { :is([id^="view-fin-"], [id^="view-inv-"]) .list-table:not(.trial-table) > table.m-cards > tbody > tr::before { display: block; padding: 0; border: 0; } }
+:is([id^="view-fin-"], [id^="view-inv-"], .surgery-finance-form) .pay-rows, :is([id^="view-fin-"], [id^="view-inv-"]) .minutes-rows { counter-reset: form-row; }
+:is([id^="view-fin-"], [id^="view-inv-"]) :is(.pay-row, .minutes-row)::before { counter-increment: form-row; content: counter(form-row, persian); min-inline-size: 1.6em; font-size: 12px; font-weight: 700; color: var(--muted); }
+:is([id^="view-fin-"], [id^="view-inv-"]) :is(.pay-rows, .minutes-rows)::after { content: "تعداد ردیف: " counter(form-row, persian); font-size: 12px; color: var(--muted); }
+.finance-editor { counter-reset: fe-row; }
+.finance-editor > thead > tr::before { content: "ردیف"; display: table-cell; padding: 6px; font-weight: 700; color: var(--muted); background: var(--surface-2); }
+.finance-editor > tbody > tr::before { counter-increment: fe-row; content: counter(fe-row, persian); display: table-cell; padding: 6px; font-size: 12px; color: var(--muted); vertical-align: middle; border-top: 1px solid var(--line); }
+/* ردیف باطل و دکمه‌های اصلاح و ابطال */
+.rec-actions { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.reason-dialog { max-inline-size: min(480px, calc(100vw - 24px)); }
+.reason-dialog input { inline-size: 100%; min-height: 40px; margin-block: 8px; }
+/* پیام صدور سند: «رویت سند» یا «بستن» (مورد ۱۶) */
+.vc-prompt { position: fixed; inset-block-end: 18px; inset-inline-start: 18px; z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-inline-size: min(560px, calc(100vw - 24px)); padding: 12px 16px; box-shadow: 0 12px 32px rgba(15, 30, 55, .2); border-inline-start: 4px solid var(--green); }
+.vc-prompt strong { flex: 1 1 220px; font-size: 14px; }
+/* جدول نهایی سند */
+.vc-final { display: grid; gap: 8px; }
+.vc-final tr.vc-total td { font-weight: 700; background: var(--surface-2); }
+/* درخت مرور حساب‌ها (مورد ۱۰) */
+.trial-table .tree-toggle { inline-size: 24px; block-size: 24px; margin-inline-end: 6px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: inherit; font-weight: 800; line-height: 1; cursor: pointer; }
+/* مالی عمل فشرده‌تر و جمع‌ها بالای فرم (مورد ۱۳) */
+html:root body .surgery-finance-form > .bt-section { margin-block: 8px; padding: 10px 12px 8px; }
+html:root body .surgery-finance-form > .bt-section > legend { margin-block-end: 4px; }
+html:root body .surgery-finance-form > .bt-section > .demo-check { margin-block: 4px 0; }
+html:root body .surgery-finance-form > .bt-section > .text-button { margin-block: 4px; }
+html:root body .surgery-finance-form > .data-message { margin-block: 6px; font-size: 13px; }
+html:root body .surgery-finance-form .finance-editor th, html:root body .surgery-finance-form .finance-editor td { padding: 6px; }
+html:root body .surgery-finance-form .finance-editor input:not([type=checkbox]), html:root body .surgery-finance-form .finance-editor select { min-height: 34px; min-width: 96px; padding: 4px 8px; }
+html:root body .surgery-finance-form .finance-totals { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 14px; margin-block: 8px; }
+html:root body .surgery-finance-form .finance-totals dt { font-size: 12px; color: var(--muted); }
+html:root body .surgery-finance-form .finance-totals dd { margin: 0 0 0 10px; font-weight: 700; }
+html:root body .surgery-finance-form { gap: 10px; }

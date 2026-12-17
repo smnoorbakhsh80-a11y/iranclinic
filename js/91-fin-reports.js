@@ -257,6 +257,77 @@ function renderFinReports(root) {
   FR_RENDER[s.kind](root, s, bar);
 }
 finRenderers["fin-reports"] = renderFinReports; internalRenderers["fin-reports"] = rerenderFin;
+
+// ── کاردکس کالا و گزارش جامع انبار (درخواست مالی ۱۴۰۵/۰۹/۲۴، مورد ۶) ─────────
+// مقدار و بها از گردش انبار (همان لایه‌های بهای تمام‌شده)؛ شمارهٔ سند از سند همان حرکت. چیزی ثبت یا تغییر نمی‌شود.
+const FR_IN_KIND = { opening: "موجودی اول دوره", purchase: "خرید", saleReturn: "برگشت از فروش", "wh-transfer": "حوالهٔ ورود", count: "اضافهٔ انبارگردانی" };
+const FR_OUT_KIND = { ...FR_MOVE_KIND, issue: "حوالهٔ مصرف", "wh-transfer": "حوالهٔ خروج", count: "کسری انبارگردانی" };
+const frMoveValue = m => m.qty > 0 ? (m.cost ?? m.qty * (m.unitCost || 0)) : -(m.cost ?? -m.qty * (m.unitCost || 0));
+const frWh = id => fin.warehouses.find(w => w.id === fin.warehouseKey(id))?.name || id || "ثبت نشده";
+function frMoveDocs() {
+  const F = fin.data, by = new Map(), put = (id, vid) => { const v = vid && F.vouchers.find(x => x.id === vid); if (v) by.set(id, voucherNo(v.id)); };
+  for (const v of F.vouchers) if (v.source?.kind === "stock-use") by.set(v.source.id, voucherNo(v.id));
+  for (const f of F.factors) put(f.id, f.voucherId); for (const t of F.issues || []) put(t.id, t.voucherId); for (const c of F.counts) put(c.id, c.voucherId);
+  const opening = F.vouchers.find(v => v.source?.kind === "opening" && v.lines.some(l => l.moein === "010501")); if (opening) by.set("opening", voucherNo(opening.id));
+  return m => by.get(m.id) || by.get(m.source?.kind === "opening" ? "opening" : m.source?.id) || (m.source?.kind === "wh-transfer" ? "حواله بدون سند" : "بدون سند");
+}
+function frMoveRef(m) {
+  const k = m.source?.kind, id = m.source?.id, F = fin.data, kind = (m.qty > 0 ? FR_IN_KIND : FR_OUT_KIND)[k] || k || "ثبت نشده";
+  if (["purchase", "saleReturn", "factor-sale", "factor-preturn"].includes(k)) { const f = F.factors.find(x => x.id === id); return f ? `${kind} ${faDigits(f.no)}` : kind; }
+  if (k === "wh-transfer") { const t = F.whTransfers.find(x => x.id === id); return t ? `${kind} ${faDigits(t.no)} · ${m.qty > 0 ? `از ${frWh(t.from)}` : `به ${frWh(t.to)}`}` : kind; }
+  if (k === "issue") { const t = (F.issues || []).find(x => x.id === id); return t ? `${kind} ${faDigits(t.no)}` : kind; }
+  if (k === "or-use") { const x = demo.state.surgeries.find(y => y.id === id); return x ? `${kind} ${jalaliText(x.actualDate || x.date)}${x.location ? ` · ${x.location}` : ""}` : kind; }
+  return kind;
+}
+const frMovesOf = (pid, wid) => fin.data.moves.map((m, i) => ({ m, i })).filter(({ m }) => m.productId === pid && (!wid || fin.warehouseKey(m.warehouseId) === wid)).sort((a, b) => a.m.date.localeCompare(b.m.date) || a.i - b.i).map(x => x.m);
+function renderFrKardex(root, s, bar) {
+  const products = fin.products.slice().sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  if (!s.product || !products.some(p => p.id === s.product)) s.product = (products.find(p => fin.data.moves.some(m => m.productId === p.id)) || products[0])?.id || "";
+  const pick = finSel(products.map(p => [p.id, `${p.name} (${p.unit})`]), s.product); pick.dataset.searchable = "1"; pick.addEventListener("change", () => { s.product = pick.value; rerenderFin(); });
+  bar.append(labelled("کالا", pick), selectFilter("انبار", [["", "همهٔ انبارها"], ...fin.warehouses.map(w => [w.id, w.name])], s.warehouse || "", v => { s.warehouse = v; rerenderFin(); }));
+  const p = fin.products.find(x => x.id === s.product); if (!p) { root.append(el("p", "کالایی تعریف نشده است.", "panel demo-empty")); return; }
+  const doc = frMoveDocs(), all = frMovesOf(p.id, s.warehouse || ""), before = all.filter(m => s.from && m.date < s.from), list = all.filter(m => inRange(m.date, s));
+  let qty = before.reduce((n, m) => n + m.qty, 0), value = before.reduce((n, m) => n + frMoveValue(m), 0); const q0 = qty, v0 = value;
+  const rows = list.map(m => { qty += m.qty; value += frMoveValue(m); const v = Math.abs(frMoveValue(m)); return { m, date: m.date, ref: frMoveRef(m), wh: frWh(m.warehouseId), inQ: m.qty > 0 ? m.qty : 0, inV: m.qty > 0 ? v : 0, outQ: m.qty < 0 ? -m.qty : 0, outV: m.qty < 0 ? v : 0, unit: m.unitCost ?? null, qty, value, doc: doc(m) }; });
+  const sum = k => rows.reduce((n, r) => n + r[k], 0), r3 = n => Math.round(n * 1000) / 1000;
+  const head = ["تاریخ", "شرح", "انبار", "وارده (تعداد)", "وارده (بها)", "صادره (تعداد)", "صادره (بها)", "بهای واحد", "مانده (تعداد)", "مانده (ارزش)", "شمارهٔ سند"];
+  bar.append(action("خروجی اکسل کاردکس", () => finDownload(`کاردکس-${p.name}`, [{ name: "کاردکس", headers: head, rows: [[s.from ? sheetDate(s.from) : "", "موجودی اول بازه", "", "", "", "", "", "", r3(q0), v0, ""], ...rows.map(r => [sheetDate(r.date), r.ref, r.wh, r.inQ, r.inV, r.outQ, r.outV, r.unit, r3(r.qty), r.value, r.doc])] }]), "text-button"));
+  frCards(root, [["اول بازه", `${faDigits(r3(q0))} ${p.unit}`, frMoney(v0)], ["وارده", `${faDigits(r3(sum("inQ")))} ${p.unit}`, frMoney(sum("inV"))], ["صادره", `${faDigits(r3(sum("outQ")))} ${p.unit}`, frMoney(sum("outV"))], ["پایان بازه", `${faDigits(r3(qty))} ${p.unit}`, `${frMoney(value)} ریال${qty < 0 ? " · موجودی منفی" : ""}`]]);
+  root.append(el("p", `کاردکس ${p.name} · ${s.warehouse ? frWh(s.warehouse) : "همهٔ انبارها (حوالهٔ بین انبارها هم ورود و هم خروج دارد)"} · روش ارزش‌گذاری: ${({ average: "میانگین موزون", fifo: "اولین صادره از اولین وارده", lifo: "اولین صادره از آخرین وارده" })[fin.settings.inventoryMethod] || fin.settings.inventoryMethod}`, "muted"));
+  const body = frTable(root, "", head, [{ cells: [s.from ? jalaliText(s.from) : "—", "موجودی اول بازه", "", "", "", "", "", "", faDigits(r3(q0)), frMoney(v0), ""] }, ...rows.map(r => ({ cells: [jalaliText(r.date), r.ref, r.wh, r.inQ ? faDigits(r.inQ) : "", r.inV ? frMoney(r.inV) : "", r.outQ ? faDigits(r.outQ) : "", r.outV ? frMoney(r.outV) : "", frMoney(r.unit), faDigits(r3(r.qty)), frMoney(r.value), r.doc] }))], "گردشی نیست.");
+  rows.forEach((r, i) => { if (r.qty < 0) body.children[i + 1]?.classList.add("late"); });
+}
+function frStockRows(s) {
+  const out = [], wid = s.warehouse || "";
+  for (const p of fin.products) for (const w of wid ? fin.warehouses.filter(x => x.id === wid) : fin.warehouses) {
+    const moves = frMovesOf(p.id, w.id); if (!moves.length) continue;
+    const pre = moves.filter(m => s.from && m.date < s.from), inR = moves.filter(m => inRange(m.date, s)), upTo = moves.filter(m => !s.to || m.date <= s.to);
+    const q = list => list.reduce((n, m) => n + m.qty, 0), r3 = n => Math.round(n * 1000) / 1000, close = r3(q(upTo)), value = upTo.reduce((n, m) => n + frMoveValue(m), 0);
+    const inQ = r3(inR.filter(m => m.qty > 0).reduce((n, m) => n + m.qty, 0)), outQ = r3(-inR.filter(m => m.qty < 0).reduce((n, m) => n + m.qty, 0));
+    out.push({ p, w, open: r3(q(pre)), inQ, outQ, close, value, avg: close > 0 ? Math.round(value / close) : null, min: p.minStock || 0,
+      state: close < 0 ? "منفی (مصرف بی‌خرید)" : close === 0 ? "تمام‌شده" : close < (p.minStock || 0) ? "زیر حداقل" : !inQ && !outQ ? "بی‌گردش در بازه" : "عادی" });
+  }
+  return out.sort((a, b) => a.p.name.localeCompare(b.p.name, "fa") || a.w.name.localeCompare(b.w.name, "fa"));
+}
+function renderFrStock(root, s, bar) {
+  const all = frStockRows(s), states = [...new Set(all.map(r => r.state))], groups = [...new Set(all.map(r => r.p.group).filter(Boolean))].sort();
+  bar.append(selectFilter("انبار", [["", "همهٔ انبارها"], ...fin.warehouses.map(w => [w.id, w.name])], s.warehouse || "", v => { s.warehouse = v; rerenderFin(); }),
+    selectFilter("گروه کالا", [["", "همه"], ...groups.map(g => [g, g])], s.group || "", v => { s.group = v; rerenderFin(); }),
+    selectFilter("وضعیت", [["", `همه (${faDigits(all.length)})`], ...states.map(x => [x, `${x} (${faDigits(all.filter(r => r.state === x).length)})`])], s.stockState || "", v => { s.stockState = v; rerenderFin(); }));
+  const rows = all.filter(r => (!s.group || r.p.group === s.group) && (!s.stockState || r.state === s.stockState));
+  const book = s.warehouse ? null : fin.journal().filter(j => j.moein === "010501" && (!s.to || j.voucher.date <= s.to)).reduce((n, j) => n + j.debit - j.credit, 0), stockValue = all.reduce((n, r) => n + r.value, 0);
+  const head = ["کالا", "گروه", "انبار", "واحد", "اول بازه", "وارده", "صادره", "موجودی پایان", "حداقل", "بهای میانگین", "ارزش موجودی", "وضعیت"];
+  const raw = r => [r.p.name, r.p.group || "", r.w.name, r.p.unit, r.open, r.inQ, r.outQ, r.close, r.min, r.avg, r.value, r.state];
+  bar.append(action("خروجی اکسل", () => finDownload("گزارش-جامع-انبار", [{ name: "موجودی", headers: head, rows: rows.map(raw) }]), "text-button"));
+  frCards(root, [["ارزش موجودی (گردش انبار)", frMoney(stockValue), s.to ? `تا ${jalaliText(s.to)}` : "تا امروز"], ...(book === null ? [] : [["ماندهٔ دفتری حساب موجودی", frMoney(book), book === stockValue ? "با گردش انبار برابر است" : `اختلاف ${frMoney(book - stockValue)} ریال؛ بررسی شود`]]),
+    ["زیر حداقل یا تمام‌شده", faDigits(all.filter(r => ["زیر حداقل", "تمام‌شده"].includes(r.state)).length), "ردیف کالا و انبار"], ["موجودی منفی", faDigits(all.filter(r => r.close < 0).length), "مصرف ثبت‌شده بدون خرید یا حواله"]]);
+  root.append(el("p", "برای دیدن کاردکس هر ردیف روی آن کلیک کنید.", "muted"));
+  const body = frTable(root, "", head, rows.map(r => ({ r, cells: [r.p.name, r.p.group || "—", r.w.name, r.p.unit, faDigits(r.open), faDigits(r.inQ), faDigits(r.outQ), faDigits(r.close), faDigits(r.min), r.avg === null ? "—" : frMoney(r.avg), frMoney(r.value), r.state] })), "کالایی با گردش در این انبار نیست.",
+    x => { s.kind = "kardex"; s.product = x.r.p.id; s.warehouse = x.r.w.id; rerenderFin(); });
+  rows.forEach((r, i) => { if (r.close < 0 || r.state === "زیر حداقل") body.children[i]?.classList.add("late"); });
+}
+FR_KINDS.push(["stock", "گزارش جامع انبار", "ops"], ["kardex", "کاردکس کالا", "ops"]);
+Object.assign(FR_RENDER, { stock: renderFrStock, kardex: renderFrKardex });
 if (!ROOM_FIN_VIEWS.includes("fin-reports")) ROOM_FIN_VIEWS.push("fin-reports");
 
 // هشدار اقساط معوق در زنگ اعلان برای مالی و اتاق قوتی؛ یک اعلان در روز، با شمار بحرانی جدا.

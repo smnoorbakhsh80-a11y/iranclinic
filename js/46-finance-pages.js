@@ -119,10 +119,12 @@ function bankDebitNotice(bank, amount, date = "") {
   return end < 0 ? `هشدار: ماندهٔ پس از پرداخت در ${placeName("bank:" + bank)} برابر ${rial(end)} است.` : "";
 }
 const fail2 = m => { throw new Error(m); };
+// برچسب گزینه‌ای که در فهرست امروز نیست (چک خرج‌شده، ودیعهٔ مصرف‌شده، طرف حساب پنهان) وقتی ثبت قبلی برای اصلاح باز می‌شود.
+const PRESET_LABEL = { chequeId: v => { const c = fin.data.cheques.find(x => x.id === v); return c ? `${faDigits(c.no)} · ${rial(c.amount)}` : ""; }, depositId: () => "ودیعهٔ همین ثبت", partyId: v => partyName(v), bankId: v => { const b = fin.banks.find(x => x.id === v); return b ? bankLabel(b) : ""; }, boxId: v => fin.boxes.find(b => b.id === v)?.name, posId: v => fin.posList.find(x => x.id === v)?.name };
 function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId = () => "", methods = ["cash", "pos", "card", "bank", "online", "cheque", "credit", "party", "deposit"], fixedBox = "", factor = false, manual = false } = {}) {
   const dirOf = typeof dirArg === "function" ? dirArg : () => dirArg;
   const box = el("div", undefined, "pay-rows"), rows = el("div"), total = el("p", undefined, "muted");
-  const add = (m = manual ? "" : methods[0]) => {
+  const add = (m = manual ? "" : methods[0], preset = null) => {
     const r = el("div", undefined, "checklist-add pay-row"), method = finSel(methods.map(k => [k, fin.methods[k]]), m, manual ? "روش را انتخاب کنید" : undefined), amount = finMoney(), slot = el("span", undefined, "pay-fields"); method.setAttribute("aria-label", "روش"); amount.setAttribute("aria-label", "مبلغ (ریال)");
     const inputs = {};
     const draw = () => {
@@ -145,6 +147,10 @@ function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId
     method.addEventListener("change", () => { draw(); sum(); }); amount.addEventListener("input", sum); amount.addEventListener("blur", sum); slot.addEventListener("change", sum); draw();
     r.read = () => ({ method: method.value || (finRead(amount) ? fail2("روش هر ردیف را انتخاب کنید.") : ""), amount: finRead(amount), ...Object.fromEntries(Object.entries(inputs).map(([k, n]) => [k, k === "dueDate" ? readDate(n) : n.value.trim()])) });
     r.append(method, amount, slot, action("حذف", () => { r.remove(); sum(); }, "text-button")); rows.append(r);
+    if (preset) { if (m && ![...method.options].some(o => o.value === m)) method.append(new Option(fin.methods[m] || m, m)); method.value = m; draw();
+      for (const [k, n] of Object.entries(inputs)) { const v = preset[k] ?? ""; if (n.tagName === "SELECT" && v && ![...n.options].some(o => o.value === v)) n.append(new Option(PRESET_LABEL[k]?.(v) || "ثبت قبلی", v)); n.value = k === "dueDate" ? jalaliText(v) : v; }
+      amount.value = formatRial(String(preset.amount || "")); }
+    return r;
   };
   const sum = () => { let t = 0; for (const r of rows.children) { try { t += r.read().amount; } catch { } } total.textContent = `جمع پرداخت: ${rial(t)}`;
     const byBank = new Map();
@@ -155,27 +161,151 @@ function paymentsEditor({ direction: dirArg = "in", dateOf = () => "", patientId
     for (const [id, amount] of byBank) { let date; try { date = dateOf(); } catch {} const warn = bankDebitNotice(id,amount,date); if (warn) total.append(el("span", warn, "warning")); }
     box.dispatchEvent(new Event("change")); };
   box.append(rows, action("+ ردیف پرداخت", () => add(), "text-button"), total); add();
+  box.load = list => { rows.replaceChildren(); for (const p of list || []) add(p.method, p); if (!rows.children.length) add(); sum(); };
   box.refreshNotice = sum; box.read = () => Array.from(rows.children).map(r => r.read()).filter(p => p.amount); box.reset = () => { rows.replaceChildren(); add(); sum(); };
   return box;
 }
 function finPage(root, key, { filters = [], newLabel, form, list }) {
   const s = finState[key];
-  if (s.open === "new") { root.append(action("بازگشت به فهرست", () => { s.open = null; rerenderFin(); }, "text-button cc-back"), form()); return; }
-  const bar = el("div", undefined, "panel list-filters"); bar.append(...filters); if (newLabel) bar.append(action(newLabel, () => { s.open = "new"; rerenderFin(); })); root.append(bar); list(root);
+  if (s.open === "new") { root.append(action("بازگشت به فهرست", () => { s.open = null; s.edit = null; rerenderFin(); }, "text-button cc-back"), form()); return; }
+  const bar = el("div", undefined, "panel list-filters"); bar.append(...filters); if (newLabel) bar.append(action(newLabel, () => { s.open = "new"; s.edit = null; rerenderFin(); })); root.append(bar); list(root);
 }
 const finStatus = key => `${key}-status`;
-const finDone = (key, text) => { finState[key].open = null; rerenderFin(); message(finStatus(key), text); };
+const finDone = (key, text) => { finState[key].open = null; finState[key].edit = null; rerenderFin(); message(finStatus(key), text); };
 const voucherNo = vid => { const v = fin.data.vouchers.find(x => x.id === vid); return v ? `${faDigits(v.fixedNo)}${v.type === "temp" ? " (موقت)" : ""}${v.status === "void" ? " (باطل)" : ""}` : "—"; };
+
+// ── اسناد بر پایهٔ شمارهٔ سند (درخواست مالی ۱۴۰۵/۰۹/۲۴، موارد ۱، ۲، ۵، ۸ و ۱۱) ─────────
+const VTYPES = [["all", "همهٔ اسناد"], ["final", "فقط قطعی"], ["temp", "فقط موقت"]];
+const vtypeOk = (v, s) => !s.vtype || s.vtype === "all" || (v.type === "temp" ? "temp" : "final") === s.vtype;
+const vSum = v => v.lines.reduce((t, l) => [t[0] + (l.debit || 0), t[1] + (l.credit || 0)], [0, 0]);
+const vState = v => v.status === "void" ? "باطل" : v.type === "temp" ? "موقت" : "دائم";
+const vSource = v => (typeof VC_SOURCE === "object" && VC_SOURCE[v.source?.kind]?.[0]) || v.source?.kind || "—";
+// تفصیلی هر ردیف؛ ردیف هزینه و درآمد بی‌تفصیلی، مرکز هزینهٔ سند را به‌عنوان تفصیلی نشان می‌دهد (فقط نمایش؛ سند تغییر نمی‌کند).
+function lineTafsili(v, l) {
+  if (l.tafsili) { try { return fin.tafsiliName(l.tafsili) || l.tafsili; } catch { return l.tafsili; } }
+  const cc = /^0[67]/.test(l.moein) && fin.costCenters.find(c => c.id === v.costCenter); return cc ? `مرکز هزینه: ${cc.name}` : "";
+}
+// سندهای خودکار عمل با تاریخ عمل در دفتر می‌نشینند؛ در فهرست اسناد «روز صدور» روز ثبت سند است و تاریخ عمل جدا می‌آید.
+// شرح این سندها: نوع، عمل، نوبت عمل (تاریخ و بیمارستان)، بیمار و عطف سند.
+const SURGERY_KIND = { "surgery-finance": "هزینه‌ها و واریزی عمل", "surgery-revenue": "درآمد عمل", "surgery-receipt": "دریافت بانکی عمل", "surgery-cheque": "چک دریافتی عمل", "stock-use": "مصرف اقلام عمل" };
+let vLensCache = null;
+function vLens() {
+  const st = demo.state, F = fin.data, key = [F.vouchers.length, F.moves.length, F.cheques.length, st.surgeries.length].join("|");
+  if (vLensCache?.key === key && vLensCache.arr === st.surgeries) return vLensCache;
+  const surg = new Map(st.surgeries.map(s => [s.id, s])), cases = new Map(st.cases.map(c => [c.id, c])), moves = new Map(F.moves.map(m => [m.id, m])), byId = new Map(F.vouchers.map(v => [v.id, v])), cheques = new Map(F.cheques.map(c => [c.id, c])), chq = new Map();
+  for (const s of st.surgeries) for (const ch of s.finance?.cheques || []) chq.set(`${cases.get(s.caseId)?.personId}|${ch.bank}|${ch.number}`, s);
+  const surgeryOf = (v, depth = 0) => { const k = v?.source?.kind, id = v?.source?.id;
+    if (k === "void" && depth < 2) return surgeryOf(byId.get(id), depth + 1);
+    if (["surgery-finance", "surgery-revenue", "surgery-receipt"].includes(k)) return surg.get(id) || null;
+    if (k === "surgery-cheque") { const c = cheques.get(id); return c ? chq.get(`${c.partyId}|${c.bank}|${c.no}`) || null : null; }
+    if (k === "stock-use") { const m = moves.get(id); return m?.source?.kind === "or-use" ? surg.get(m.source.id) || null : null; }
+    return null; };
+  const info = new Map();
+  vLensCache = { key, arr: st.surgeries, get(v) { let x = info.get(v.id); if (x) return x; const s = surgeryOf(v), c = s && cases.get(s.caseId);
+    x = { surgery: s, day: s && v.at ? isoDay(v.at) : v.date, event: s ? s.actualDate || s.date : "",
+      desc: s ? `${v.source.kind === "void" ? v.desc : SURGERY_KIND[v.source.kind] || ""} · عمل ${s.type || ""} · نوبت عمل ${jalaliText(s.date)}${s.location ? ` ${s.location}` : ""} · ${c ? person(c.personId) : ""} · عطف ${faDigits(v.refNo || "—")}` : v.desc || "" };
+    info.set(v.id, x); return x; } };
+  return vLensCache;
+}
+// شرح ردیف در گردش حساب‌ها: سند عمل با شرح کامل عمل، بقیه با شرح ردیف یا سند.
+const lineDesc = j => { const x = vLens().get(j.voucher); return x.surgery ? `${j.desc ? `${j.desc} · ` : ""}${x.desc}` : j.desc || j.voucher.desc || ""; };
+function voucherRows(s) {
+  const L = vLens(), q = normalizeDigits(String(s.q || "")).trim(), num = /^\d+$/.test(q), key = finSearchKey(q);
+  return fin.data.vouchers.filter(v => { const x = L.get(v); return inRange(x.day, s) && vtypeOk(v, s) && (!q || (num ? String(v.fixedNo) === q || String(v.refNo || "") === q : finSearchKey(`${x.desc} ${v.desc}`).includes(key))); })
+    .sort((a, b) => (b.fixedNo || 0) - (a.fixedNo || 0) || String(b.at || "").localeCompare(String(a.at || "")));
+}
+function voucherExport(s) {
+  const L = vLens(), list = voucherRows(s);
+  finDownload("اسناد", [
+    { name: "فهرست اسناد", headers: ["شمارهٔ سند", "عطف", "روز صدور", "تاریخ دفتر", "تاریخ عمل", "منبع", "وضعیت", "شرح", "جمع بدهکار", "جمع بستانکار"], rows: list.map(v => { const x = L.get(v), [dr, cr] = vSum(v); return [v.fixedNo, v.refNo || "", sheetDate(x.day), sheetDate(v.date), x.event ? sheetDate(x.event) : "", vSource(v), vState(v), x.desc, dr, cr]; }) },
+    { name: "ردیف‌های اسناد", headers: ["شمارهٔ سند", "روز صدور", "ردیف", "کد حساب", "حساب", "تفصیلی", "شرح ردیف", "بدهکار", "بستانکار"], rows: list.flatMap(v => v.lines.map((l, i) => [v.fixedNo, sheetDate(L.get(v).day), i + 1, l.moein, fin.accounts.find(a => a.code === l.moein)?.name || "", lineTafsili(v, l), l.desc || "", l.debit || 0, l.credit || 0])) }]);
+}
+// جدول نهایی یک سند: ردیف‌ها با شمارهٔ حساب و تفصیلی، جمع، صادرکننده و ابطال.
+function voucherDetail(v, statusKey) {
+  const box = el("div", undefined, "vc-final"), [dr, cr] = vSum(v), x = vLens().get(v);
+  box.append(el("strong", `سند ${faDigits(v.fixedNo)} · عطف ${faDigits(v.refNo || "—")} · ${vState(v)} · ${x.desc || "بدون شرح"}`));
+  const t = dataTable(["ردیف", "کد حساب", "حساب", "تفصیلی", "شرح ردیف", "بدهکار", "بستانکار"], v.lines.map((l, i) => [faDigits(i + 1), faDigits(l.moein), fin.accounts.find(a => a.code === l.moein)?.name || "—", lineTafsili(v, l) || "—", l.desc || "—", l.debit ? faNumber(l.debit) : "", l.credit ? faNumber(l.credit) : ""]), "");
+  const total = el("tr", undefined, "vc-total"); total.append(el("td", ""), el("td", ""), el("td", `جمع ${faDigits(v.lines.length)} ردیف`), el("td", ""), el("td", dr === cr ? "تراز" : "ناتراز"), el("td", faNumber(dr)), el("td", faNumber(cr))); t.querySelector("tbody").append(total);
+  box.append(t, el("p", `صادرکننده: ${v.createdBy || "نامعلوم"} · زمان صدور: ${v.at ? timestamp(v.at) : "—"} · تاریخ دفتر: ${jalaliText(v.date)}${x.event ? ` · تاریخ عمل: ${jalaliText(x.event)}` : ""} · منبع: ${vSource(v)}`, "muted"));
+  const bar = el("div", undefined, "bt-actions"); bar.append(action("کارت کامل سند", () => openVoucherCard([v]), "text-button"));
+  if (v.status === "void") bar.append(el("span", `باطل شده با سند ${voucherNo(v.voidedBy)}`, "muted"));
+  else if (finCanUse()) bar.append(action("ابطال سند", () => askReason({ title: `سند ${faDigits(v.fixedNo)} باطل شود؟`, body: ["manual", "receipt", "cost", "transfer"].includes(v.source?.kind) || !v.source?.kind ? "سند معکوس صادر می‌شود و چک، ودیعه یا قسط همین ثبت برمی‌گردد. سند حذف نمی‌شود." : `این سند از «${vSource(v)}» آمده؛ ابطال فقط اثر سند را در دفتر برمی‌گرداند و خود ثبت اصلی (فاکتور، انبار، عمل) تغییر نمی‌کند.`, ok: "ابطال سند" }, reason => { finUser(); withVoucherPrompt(() => fin.voidAny(v.id, reason)); rerenderFin(); if (statusKey) message(finStatus(statusKey), `سند ${faDigits(v.fixedNo)} باطل شد.`); }), "text-button"));
+  box.append(bar); return box;
+}
+// فهرست اسناد، مشترک صفحهٔ «اسناد» و برگهٔ «مرور اسناد»: هر سند یک ردیف؛ با کلیک روی شماره جدول نهایی همان‌جا باز می‌شود.
+function voucherList(root, s, statusKey) {
+  const L = vLens(), list = voucherRows(s), head = ["شمارهٔ سند", "عطف", "روز صدور", "تاریخ عمل", "منبع", "شرح", "بدهکار", "بستانکار", "وضعیت"];
+  const wrap = el("div", undefined, "panel list-table voucher-list"), t = el("table", undefined, "bt-table"), th = el("thead"), hr = el("tr"), tb = el("tbody");
+  for (const h of head) hr.append(el("th", h)); th.append(hr); t.append(th, tb); wrap.append(t);
+  for (const v of list.slice(0, 500)) { const x = L.get(v), [dr, cr] = vSum(v), tr = el("tr", undefined, v.status === "void" ? "task-done" : ""), no = el("td");
+    tr.dataset.lq = "1"; // شمارهٔ سند دایرهٔ حرف اول نام نمی‌گیرد
+    no.append(action(faDigits(v.fixedNo), () => { s.vopen = s.vopen === v.id ? null : v.id; rerenderFin(); }, "row-open"));
+    tr.append(no, el("td", faDigits(v.refNo || "—")), el("td", jalaliText(x.day)), el("td", x.event ? jalaliText(x.event) : "—"), el("td", vSource(v)), el("td", x.desc || "—"), el("td", faNumber(dr)), el("td", faNumber(cr)), el("td", dr === cr ? vState(v) : `${vState(v)} · ناتراز`, dr === cr ? "" : "late")); tb.append(tr);
+    if (s.vopen === v.id) { const r2 = el("tr", undefined, "voucher-lines"), td = el("td"); td.colSpan = head.length; td.append(voucherDetail(v, statusKey)); r2.append(td); tb.append(r2); } }
+  if (!list.length) emptyRow(tb, "سندی با این فیلتر نیست.", head.length);
+  if (list.length > 500) wrap.append(el("p", `${faDigits(500)} سند تازه‌تر از ${faDigits(list.length)} سند نمایش داده شد؛ برای بقیه بازه یا جست‌وجو را تنگ‌تر کنید یا خروجی اکسل بگیرید.`, "muted"));
+  root.append(wrap);
+}
+function voucherFilters(s) {
+  const l = el("label", "شماره، عطف یا شرح"), i = el("input"); i.type = "search"; i.value = s.q || ""; i.addEventListener("change", () => { s.q = i.value; s.vopen = null; rerenderFin(); }); l.append(i);
+  return [dateRangeControl(s, rerenderFin, "روز صدور"), selectFilter("نوع سند", VTYPES, s.vtype || "all", v => { s.vtype = v; rerenderFin(); }), l, action("خروجی اکسل اسناد", () => voucherExport(s), "text-button")];
+}
+
+// ── اصلاح و ابطال (تصمیم مدیر ۱۴۰۵/۰۹/۲۴: حذف نداریم؛ هر اصلاح = سند معکوس + سند جایگزین) ──────────
+const FIN_RECORDS = { receipt: () => fin.data.receipts, cost: () => fin.data.costs, transfer: () => fin.data.transfers };
+const finEditing = (key, kind) => { const e = finState[key]?.edit; return e?.kind === kind ? FIN_RECORDS[kind]().find(x => x.id === e.id) || null : null; };
+const finFixable = rec => !!rec.voucherId && rec.status !== "void" && fin.data.vouchers.some(v => v.id === rec.voucherId && v.status === "active");
+const recState = rec => rec.status === "void" ? (rec.replacedBy ? "باطل؛ جایگزین شد" : "باطل") : rec.replaces ? "اصلاحی" : "";
+// کادر علت: ابطال بدون علت ثبت نمی‌شود؛ خطای مدل همان‌جا نشان داده می‌شود.
+function askReason({ title, body, ok }, run) {
+  const d = el("dialog", undefined, "pc-dialog reason-dialog"), h = el("h2", title), reason = textInput("", 200), msg = el("p", "", "data-message warning");
+  h.id = `rs-${Date.now()}`; d.setAttribute("aria-labelledby", h.id); reason.placeholder = "علت را بنویسید"; reason.setAttribute("aria-label", "علت"); msg.setAttribute("role", "alert"); msg.hidden = true;
+  const go = () => { try { if (!reason.value.trim()) throw new Error("علت را بنویسید."); run(reason.value.trim()); d.close(); } catch (e) { msg.textContent = e.message; msg.hidden = false; } };
+  reason.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  const bar = el("div", undefined, "bt-actions"); bar.append(action(ok, go), action("انصراف", () => d.close(), "text-button"));
+  d.append(h, el("p", body, "muted"), reason, msg, bar); d.addEventListener("close", () => d.remove());
+  document.body.append(d); d.showModal(); reason.focus();
+}
+// دکمه‌های «اصلاح» و «ابطال» هر ردیف؛ view صفحه‌ای است که فرم اصلاح در آن باز می‌شود.
+function recordActions(key, kind, rec, view = key, allowed = finCanUse()) {
+  const box = el("span", undefined, "rec-actions"); if (!allowed || !finFixable(rec)) return box;
+  box.append(action("اصلاح", () => { const s = finS(view, {}); s.open = "new"; s.edit = { kind, id: rec.id }; if (location.hash.slice(1) === view) rerenderFin(); else navigateToView(view); }, "text-button"),
+    action("ابطال", () => askReason({ title: `سند ${voucherNo(rec.voucherId)} باطل شود؟`, body: "سند معکوس صادر می‌شود و چک، ودیعه یا قسطِ همین ثبت برمی‌گردد. ثبت حذف نمی‌شود و در فهرست با برچسب «باطل» می‌ماند.", ok: "ابطال سند" }, reason => {
+      finUser(); const r = withVoucherPrompt(() => fin.voidRecord(kind, rec.id, reason)); rerenderFin(); message(finStatus(key), `ابطال شد؛ سند معکوس ${voucherNo(r.reversalId)}`); }), "text-button"));
+  return box;
+}
+// فیلد علت اصلاح در فرم و ذخیره: ثبت تازه یا جایگزین ثبت قبلی.
+function editReason(g, old) { if (!old) return null; const r = field(g, "علت اصلاح", textInput("", 200), true); r.required = true; r.placeholder = `اصلاح سند ${voucherNo(old.voucherId)}`; return r; }
+const saveOrReplace = (kind, old, reason, data, save) => old ? fin.replaceRecord(kind, old.id, reason?.value.trim() || "", data) : save(data);
+
+// ── پیام صدور سند (مورد ۱۶): پس از هر ثبتی که سند می‌سازد، شمارهٔ سند با «رویت سند» و «بستن» ─────────
+function voucherPrompt(list) {
+  document.querySelector(".vc-prompt")?.remove(); if (!list.length) return;
+  const box = el("div", undefined, "vc-prompt panel"); box.setAttribute("role", "status");
+  box.append(el("strong", list.length === 1 ? `سند ${voucherNo(list[0].id)} صادر شد.` : `${faDigits(list.length)} سند صادر شد: ${list.map(v => voucherNo(v.id)).join("، ")}`),
+    action("رویت سند", () => { box.remove(); openVoucherCard(list); }), action("بستن", () => box.remove(), "text-button"));
+  document.body.append(box);
+}
+document.addEventListener("clinic:view", () => document.querySelector(".vc-prompt")?.remove());
+function withVoucherPrompt(fn) {
+  const before = new Set(fin.data.vouchers.map(v => v.id)), out = fn();
+  voucherPrompt(fin.data.vouchers.filter(v => !before.has(v.id))); return out;
+}
+// همهٔ ثبت‌هایی که با guarded انجام می‌شوند (دریافت، هزینه، تنخواه، سند دستی، فاکتور، حواله، چک، ودیعه…) خودکار پیام سند می‌گیرند.
+guarded = (orig => (statusId, fn) => orig(statusId, () => withVoucherPrompt(fn)))(guarded);
 
 // ── دریافت و پرداخت ─────────────────────────────────────────────
 function renderReceipts(root) {
   const s = finS("fin-receipts", { dir: "all" });
   finPage(root, "fin-receipts", {
     filters: [dateRangeControl(s, rerenderFin, "تاریخ"), selectFilter("نوع", [["all", "همه"], ["in", "دریافت"], ["out", "پرداخت"]], s.dir, v => { s.dir = v; rerenderFin(); })], newLabel: "دریافت/پرداخت جدید",
-    list: r => finTable(r, ["تاریخ", "شمارهٔ ثابت", "شمارهٔ عطف", "نوع", "طرف حساب", "روش", "بدهکار", "بستانکار", "توضیحات"], [...fin.data.receipts.filter(x => inRange(x.date, s) && (s.dir === "all" || x.direction === s.dir)).map(x => ({ at: x.date, row: [jalaliText(x.date), voucherNo(x.voucherId), x.ref || "—", x.direction === "in" ? "دریافت" : "پرداخت", partyName(x.partyId), x.payments.map(p => fin.methods[p.method]).join("، "), x.direction === "in" ? rial(x.total) : "—", x.direction === "out" ? rial(x.total) : "—", x.desc] })),
-      ...(s.dir === "all" ? fin.data.transfers.filter(x => inRange(x.date, s)).map(x => ({ at: x.date, row: [jalaliText(x.date), voucherNo(x.voucherId), "—", "انتقال بانک/صندوق", `از ${placeName(x.from)} به ${placeName(x.to)}`, "انتقال", rial(x.amount), rial(x.amount), x.desc] })) : [])].sort((a2, b2) => b2.at.localeCompare(a2.at)).map(x => x.row), "دریافت یا پرداختی در این بازه نیست."),
+    list: r => { const rows = [...fin.data.receipts.filter(x => inRange(x.date, s) && (s.dir === "all" || x.direction === s.dir)).map(x => ({ at: x.date, rec: x, row: [jalaliText(x.date), voucherNo(x.voucherId), x.ref || "—", x.direction === "in" ? "دریافت" : "پرداخت", partyName(x.partyId), x.payments.map(p => fin.methods[p.method]).join("، "), x.direction === "in" ? rial(x.total) : "—", x.direction === "out" ? rial(x.total) : "—", x.desc, recState(x) || "قطعی", recordActions("fin-receipts", "receipt", x)] })),
+      ...(s.dir === "all" ? fin.data.transfers.filter(x => inRange(x.date, s)).map(x => ({ at: x.date, rec: x, row: [jalaliText(x.date), voucherNo(x.voucherId), "—", "انتقال بانک/صندوق", `از ${placeName(x.from)} به ${placeName(x.to)}`, "انتقال", rial(x.amount), rial(x.amount), x.desc, recState(x) || "قطعی", recordActions("fin-receipts", "transfer", x, "fin-transfers")] })) : [])].sort((a2, b2) => b2.at.localeCompare(a2.at));
+      const body = finTable(r, ["تاریخ", "شمارهٔ ثابت", "شمارهٔ عطف", "نوع", "طرف حساب", "روش", "بدهکار", "بستانکار", "توضیحات", "وضعیت", "اقدام"], rows.map(x => x.row), "دریافت یا پرداختی در این بازه نیست.");
+      rows.forEach((x, i) => { if (x.rec.status === "void") body.children[i]?.classList.add("task-done"); }); },
     form: () => {
-      const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "سربرگ");
+      const old = finEditing("fin-receipts", "receipt"), form = el("form", undefined, "panel cc-record bt-form"), g = section(form, old ? `اصلاح سند ${voucherNo(old.voucherId)}` : "سربرگ", old ? "ثبت قبلی با سند معکوس باطل و این فرم با سند تازه جایگزین می‌شود؛ هر دو سند در دفتر می‌ماند." : "");
+      const why = editReason(g, old);
       const dir = field(g, "نوع", finSel([["in", "دریافت"], ["out", "پرداخت"]], "", "انتخاب کنید")), date = field(g, "تاریخ", dateInput(todayISO)), ref = field(g, "شمارهٔ عطف", textInput("", 40)); ref.placeholder = "شمارهٔ فیش، رسید یا نامه";
       // طرف حساب می‌تواند شخص، بانک یا صندوق باشد؛ بانک و صندوق = سند انتقال وجه بین دو حساب خود کلینیک.
       const places = [...fin.boxes.map(b => [`box:${b.id}`, `صندوق · ${b.name}`]), ...fin.banks.map(b => [`bank:${b.id}`, `بانک · ${bankLabel(b)}`])];
@@ -191,17 +321,21 @@ function renderReceipts(root) {
       date.addEventListener("change",pays.refreshNotice);
       pk.addEventListener("change", syncKind); dir.addEventListener("change", syncKind); syncKind();
       dir.addEventListener("change", () => pays.querySelectorAll(".pay-row > select:first-child").forEach(s => s.dispatchEvent(new Event("change"))));
-      actionsBar(form, submitButton("ثبت و صدور سند"));
+      if (old) { dir.value = old.direction; date.value = jalaliText(old.date); ref.value = old.ref || ""; desc.value = old.desc || ""; pk.value = "party"; pk.disabled = true;
+        const pt = fin.parties.find(p => p.id === old.partyId)?.type || "patient"; party.configure(Object.keys(fin.partyTypes), pt, old.partyId); syncKind(); pays.load(old.payments); }
+      actionsBar(form, submitButton(old ? "ابطال قبلی و ثبت سند اصلاحی" : "ثبت و صدور سند"));
       form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("fin-receipts"), () => { finUser(); if (!dir.value) throw new Error("نوع (دریافت یا پرداخت) را انتخاب کنید."); if (!pk.value) throw new Error("نوع طرف حساب را انتخاب کنید.");
         if (pk.value === "place") { const t = fin.saveTransfer({ date: readDate(date), from: dir.value === "in" ? cp.value : ours.value, to: dir.value === "in" ? ours.value : cp.value, amount: Number(normalizeDigits(amt.value).replace(/\D/g, "")), desc: [ref.value.trim() && `عطف ${ref.value.trim()}`, desc.value].filter(Boolean).join(" · ") }); finDone("fin-receipts", `ثبت شد؛ سند ${voucherNo(t.voucherId)} · ${rial(t.amount)}`); return; }
-        if (!party.get()) throw new Error("طرف حساب را انتخاب کنید."); const r = fin.saveReceipt({ direction: dir.value, date: readDate(date), partyId: party.get(), payments: pays.read(), desc: desc.value, ref: ref.value }); finDone("fin-receipts", `ثبت شد؛ سند ${voucherNo(r.voucherId)} · ${rial(r.total)}`); }); });
+        if (!party.get()) throw new Error("طرف حساب را انتخاب کنید."); const r = saveOrReplace("receipt", old, why, { direction: dir.value, date: readDate(date), partyId: party.get(), payments: pays.read(), desc: desc.value, ref: ref.value }, fin.saveReceipt); finDone("fin-receipts", `${old ? "اصلاح شد" : "ثبت شد"}؛ سند ${voucherNo(r.voucherId)} · ${rial(r.total)}`); }); });
       return form;
     },
   });
 }
 // ── هزینه و درآمد ──────────────────────────────────────────────
 function costForm(key, { pettyBox = "" } = {}) {
-  const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "سربرگ", pettyBox ? "هزینهٔ تنخواه تا تأیید حسابدار «موقت» است." : "");
+  const old = finEditing(key, "cost"); if (old?.petty) pettyBox = old.payments[0]?.boxId || pettyBox;
+  const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, old ? `اصلاح سند ${voucherNo(old.voucherId)}` : "سربرگ", old ? "ثبت قبلی با سند معکوس باطل و این فرم با سند تازه جایگزین می‌شود." : pettyBox ? "هزینهٔ تنخواه تا تأیید حسابدار «موقت» است." : "");
+  const why = editReason(g, old);
   const kind = field(g, "نوع", finSel(pettyBox ? [["cost", "هزینه"]] : [["cost", "هزینه"], ["income", "درآمد"]], pettyBox ? "cost" : "", pettyBox ? undefined : "انتخاب کنید")), date = field(g, "تاریخ", dateInput(todayISO)), ref = field(g, "شمارهٔ عطف", textInput("", 40)); ref.placeholder = "شمارهٔ فاکتور یا رسید";
   const cc = field(g, "مرکز هزینه", finSel(fin.costCenters.map(c => [c.id, `${c.name} (سی‌آر‌ام: ${c.crm})`]), pettyBox === "petty-beauty" ? "beauty" : "", "انتخاب کنید"));
   const accSel = field(g, "حساب", el("select")); const fillAcc = () => options(accSel, [{ id: "", name: "انتخاب کنید" }, ...(kind.value === "cost" ? fin.selectableExpenses() : kind.value === "income" ? fin.accounts.filter(a => a.code.startsWith("07")) : []).map(a => ({ id: a.code, name: `${faDigits(a.code)} · ${a.name}` }))], ""); kind.addEventListener("change", fillAcc); fillAcc();
@@ -211,34 +345,39 @@ function costForm(key, { pettyBox = "" } = {}) {
   cc.addEventListener("change", checkCenter); checkCenter(); g.append(warn);
   const pg = section(form, "پرداخت"), pays = paymentsEditor({ direction: () => kind.value === "cost" ? "out" : "in", dateOf:()=>readDate(date), methods: pettyBox ? ["cash"] : ["cash", "pos", "card", "bank", "cheque", "credit"], fixedBox: pettyBox, manual: !pettyBox }); field(pg, "ردیف‌ها", pays, true);
   date.addEventListener("change",pays.refreshNotice); kind.addEventListener("change",pays.refreshNotice);
-  actionsBar(form, submitButton("ثبت"));
-  form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus(key), () => { finUser(); if (!cc.value) throw Error("مرکز هزینه را انتخاب کنید."); const c = fin.saveCost({ kind: kind.value, date: readDate(date), costCenter: cc.value, moein: accSel.value, payments: pays.read(), desc: desc.value, ref: ref.value }); finDone(key, `ثبت شد؛ سند ${voucherNo(c.voucherId)}${c.petty ? " · منتظر تأیید حسابدار" : ""}`); }); });
+  if (old) { kind.value = old.kind; fillAcc(); accSel.value = old.moein; date.value = jalaliText(old.date); ref.value = old.ref || ""; cc.value = old.costCenter; desc.value = old.desc || ""; checkCenter(); pays.load(old.payments); }
+  actionsBar(form, submitButton(old ? "ابطال قبلی و ثبت سند اصلاحی" : "ثبت"));
+  form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus(key), () => { finUser(); if (!cc.value) throw Error("مرکز هزینه را انتخاب کنید."); const c = saveOrReplace("cost", old, why, { kind: kind.value, date: readDate(date), costCenter: cc.value, moein: accSel.value, tafsili: old?.tafsili || "", payments: pays.read(), desc: desc.value, ref: ref.value }, fin.saveCost); finDone(key, `${old ? "اصلاح شد" : "ثبت شد"}؛ سند ${voucherNo(c.voucherId)}${c.petty ? " · منتظر تأیید حسابدار" : ""}`); }); });
   return form;
 }
 function renderCosts(root) {
   const s = finS("fin-costs", { kind: "all", cc: "all" });
   finPage(root, "fin-costs", {
     filters: [dateRangeControl(s, rerenderFin, "تاریخ"), selectFilter("نوع", [["all", "همه"], ["cost", "هزینه"], ["income", "درآمد"]], s.kind, v => { s.kind = v; rerenderFin(); }), selectFilter("مرکز هزینه", [["all", "همه"], ...fin.costCenters.map(c => [c.id, c.name])], s.cc, v => { s.cc = v; rerenderFin(); })], newLabel: "هزینه/درآمد جدید",
-    list: r => finTable(r, ["تاریخ", "شمارهٔ ثابت", "شمارهٔ عطف", "نوع", "مرکز هزینه", "حساب", "بدهکار", "بستانکار", "وضعیت", "توضیحات"], fin.data.costs.filter(x => inRange(x.date, s) && (s.kind === "all" || x.kind === s.kind) && (s.cc === "all" || x.costCenter === s.cc)).slice().reverse().map(x => [jalaliText(x.date), voucherNo(x.voucherId), x.ref || "—", x.kind === "cost" ? "هزینه" : "درآمد", fin.costCenters.find(c => c.id === x.costCenter)?.name, fin.accounts.find(a => a.code === x.moein)?.name, x.kind === "cost" ? rial(x.total) : "—", x.kind === "income" ? rial(x.total) : "—", x.petty ? ({ pending: "منتظر تأیید", approved: "تأییدشده", returned: "برگشتی" })[x.approval.status] : "قطعی", x.desc]), "ثبتی در این بازه نیست."),
+    list: r => { const list = fin.data.costs.filter(x => inRange(x.date, s) && (s.kind === "all" || x.kind === s.kind) && (s.cc === "all" || x.costCenter === s.cc)).slice().reverse();
+      const body = finTable(r, ["تاریخ", "شمارهٔ ثابت", "شمارهٔ عطف", "نوع", "مرکز هزینه", "حساب", "بدهکار", "بستانکار", "وضعیت", "توضیحات", "اقدام"], list.map(x => [jalaliText(x.date), voucherNo(x.voucherId), x.ref || "—", x.kind === "cost" ? "هزینه" : "درآمد", fin.costCenters.find(c => c.id === x.costCenter)?.name, accountText(x.moein), x.kind === "cost" ? rial(x.total) : "—", x.kind === "income" ? rial(x.total) : "—", recState(x) || (x.petty ? ({ pending: "منتظر تأیید", approved: "تأییدشده", returned: "برگشتی" })[x.approval.status] : "قطعی"), x.desc, recordActions("fin-costs", "cost", x, x.petty ? "fin-pettycash" : "fin-costs")]), "ثبتی در این بازه نیست.");
+      list.forEach((x, i) => { if (x.status === "void") body.children[i]?.classList.add("task-done"); }); },
     form: () => costForm("fin-costs"),
   });
 }
 // ── تنخواه: ثبت دارنده + میز تأیید حسابدار ──────────────────────
 function renderPetty(root) {
   const s = finS("fin-pettycash", {}), holderBox = fin.boxes.find(b => b.holder === internal.me)?.id;
-  if (s.open === "new") { root.append(action("بازگشت", () => { s.open = null; rerenderFin(); }, "text-button cc-back"), costForm("fin-pettycash", { pettyBox: holderBox || "petty-clinic" })); return; }
+  if (s.open === "new") { root.append(action("بازگشت", () => { s.open = null; s.edit = null; rerenderFin(); }, "text-button cc-back"), costForm("fin-pettycash", { pettyBox: holderBox || "petty-clinic" })); return; }
   const cards = el("div", undefined, "demo-metrics");
   for (const b of fin.boxes.filter(b => b.kind === "petty")) { const a = el("article", undefined, "panel demo-metric"); a.append(el("span", b.name), el("strong", rial(fin.balance("010102", `box:${b.id}`))), el("small", `دارنده: ${staffName(b.holder)}`, "muted")); cards.append(a); }
   root.append(cards);
-  if (holderBox || finCanUse()) root.append(action("ثبت هزینهٔ تنخواه", () => { s.open = "new"; rerenderFin(); }));
+  if (holderBox || finCanUse()) root.append(action("ثبت هزینهٔ تنخواه", () => { s.open = "new"; s.edit = null; rerenderFin(); }));
   const pending = fin.data.costs.filter(c => c.petty);
   const body = finTable(root, ["تاریخ", "تنخواه", "حساب", "مبلغ", "توضیح", "وضعیت", "اقدام حسابدار"], [], "ثبت تنخواهی نیست.");
   body.replaceChildren();
   for (const c of pending.slice().reverse()) {
     const tr = el("tr"), act = el("td"), note = textInput("", 200); note.placeholder = "توضیح برگشت"; note.setAttribute("aria-label", "توضیح برگشت");
-    if (c.approval.status === "pending" && finCanUse()) act.append(action("تأیید", () => guarded(finStatus("fin-pettycash"), () => { finUser(); fin.reviewPetty(c.id, true); rerenderFin(); message(finStatus("fin-pettycash"), "تأیید شد؛ سند قطعی شد."); })), note, action("برگشت", () => guarded(finStatus("fin-pettycash"), () => { finUser(); fin.reviewPetty(c.id, false, note.value); rerenderFin(); message(finStatus("fin-pettycash"), "برگشت خورد؛ سند ابطال شد."); }), "text-button"));
-    for (const v of [jalaliText(c.date), fin.boxes.find(b => b.id === c.payments[0].boxId)?.name, fin.accounts.find(a => a.code === c.moein)?.name, rial(c.total), c.desc || "—"]) tr.append(el("td", v));
-    const st = el("td"); st.append(el("span", ({ pending: "منتظر تأیید", approved: "تأییدشده", returned: `برگشتی: ${c.approval.note}` })[c.approval.status], `tag ${({ pending: "cc-tag-due", approved: "success", returned: "neutral" })[c.approval.status]}`)); tr.append(st, act); body.append(tr);
+    // دارندهٔ تنخواه ثبت منتظر تأیید خودش را اصلاح یا ابطال می‌کند؛ حسابدار هر ثبت فعال را.
+    act.append(recordActions("fin-pettycash", "cost", c, "fin-pettycash", finCanUse() || (c.approval.status === "pending" && c.by === staffName(internal.me))));
+    if (c.status !== "void" && c.approval.status === "pending" && finCanUse()) act.append(action("تأیید", () => guarded(finStatus("fin-pettycash"), () => { finUser(); fin.reviewPetty(c.id, true); rerenderFin(); message(finStatus("fin-pettycash"), "تأیید شد؛ سند قطعی شد."); })), note, action("برگشت", () => guarded(finStatus("fin-pettycash"), () => { finUser(); fin.reviewPetty(c.id, false, note.value); rerenderFin(); message(finStatus("fin-pettycash"), "برگشت خورد؛ سند ابطال شد."); }), "text-button"));
+    for (const v of [jalaliText(c.date), fin.boxes.find(b => b.id === c.payments[0].boxId)?.name, accountText(c.moein), rial(c.total), c.desc || "—"]) tr.append(el("td", v));
+    const st = el("td"); st.append(el("span", c.status === "void" ? `${recState(c)}: ${c.voidReason}` : ({ pending: "منتظر تأیید", approved: "تأییدشده", returned: `برگشتی: ${c.approval.note}` })[c.approval.status], `tag ${c.status === "void" ? "neutral" : ({ pending: "cc-tag-due", approved: "success", returned: "neutral" })[c.approval.status]}`)); tr.append(st, act); if (c.status === "void") tr.classList.add("task-done"); body.append(tr);
   }
   if (!pending.length) emptyRow(body, "ثبت تنخواهی نیست.", 7);
 }
@@ -247,8 +386,9 @@ function renderTransfers(root) {
   const s = finS("fin-transfers", {}), places = [...fin.boxes.map(b => [`box:${b.id}`, b.name]), ...fin.banks.map(b => [`bank:${b.id}`, bankLabel(b)])];
   finPage(root, "fin-transfers", {
     filters: [dateRangeControl(s, rerenderFin, "تاریخ")], newLabel: "انتقال جدید",
-    list: r => finTable(r, ["شمارهٔ سند", "تاریخ", "از", "به", "مبلغ", "پیگیری"], fin.data.transfers.filter(x => inRange(x.date, s)).slice().reverse().map(x => [voucherNo(x.voucherId), jalaliText(x.date), fin.tafsiliName(x.from), fin.tafsiliName(x.to), rial(x.amount), x.tracking || "—"]), "انتقالی در این بازه نیست."),
-    form: () => { const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "انتقال/واریز وجه"); const date = field(g, "تاریخ", dateInput(todayISO)), from = field(g, "از", finSel(places, "box:box-cash")), to = field(g, "به", finSel(places, "box:petty-clinic")), amount = field(g, "مبلغ (ریال)", finMoney()), tr = field(g, "شمارهٔ پیگیری", textInput("", 40)); actionsBar(form, submitButton("ثبت")); form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("fin-transfers"), () => { finUser(); const t = fin.saveTransfer({ date: readDate(date), from: from.value, to: to.value, amount: finRead(amount), tracking: tr.value }); finDone("fin-transfers", `ثبت شد؛ سند ${voucherNo(t.voucherId)}`); }); }); return form; },
+    list: r => { const list = fin.data.transfers.filter(x => inRange(x.date, s)).slice().reverse(), body = finTable(r, ["شمارهٔ سند", "تاریخ", "از", "به", "مبلغ", "پیگیری", "وضعیت", "اقدام"], list.map(x => [voucherNo(x.voucherId), jalaliText(x.date), placeName(x.from), placeName(x.to), rial(x.amount), x.tracking || "—", recState(x) || "قطعی", recordActions("fin-transfers", "transfer", x)]), "انتقالی در این بازه نیست.");
+      list.forEach((x, i) => { if (x.status === "void") body.children[i]?.classList.add("task-done"); }); },
+    form: () => { const old = finEditing("fin-transfers", "transfer"), form = el("form", undefined, "panel cc-record bt-form"), g = section(form, old ? `اصلاح سند ${voucherNo(old.voucherId)}` : "انتقال/واریز وجه"), why = editReason(g, old); const date = field(g, "تاریخ", dateInput(old?.date || todayISO)), from = field(g, "از", finSel(places, old?.from || "box:box-cash")), to = field(g, "به", finSel(places, old?.to || "box:petty-clinic")), amount = field(g, "مبلغ (ریال)", finMoney(old?.amount ?? "")), tr = field(g, "شمارهٔ پیگیری", textInput(old?.tracking || "", 40)), desc = field(g, "توضیحات", textInput(old?.desc || "", 200), true); actionsBar(form, submitButton(old ? "ابطال قبلی و ثبت سند اصلاحی" : "ثبت")); form.addEventListener("submit", e => { e.preventDefault(); guarded(finStatus("fin-transfers"), () => { finUser(); const t = saveOrReplace("transfer", old, why, { date: readDate(date), from: from.value, to: to.value, amount: finRead(amount), tracking: tr.value, desc: desc.value }, fin.saveTransfer); finDone("fin-transfers", `${old ? "اصلاح شد" : "ثبت شد"}؛ سند ${voucherNo(t.voucherId)}`); }); }); return form; },
   });
 }
 // ── چک‌ها: فهرست، هشدار سررسید، عملیات، دسته‌چک ───────────────────
@@ -267,7 +407,7 @@ function renderCheques(root) {
   for (const c of list) {
     const tr = el("tr"); for (const v of [faDigits(c.no), c.direction === "in" ? "دریافتی" : "پرداختی", c.bank, c.partyId ? partyName(c.partyId) : "—", rial(c.amount), c.dueDate ? jalaliText(c.dueDate) : "—", fin.chequeStatus[c.status]]) tr.append(el("td", v));
     const td = el("td"), next = fin.transitions[c.direction][c.status] || [];
-    if (next.length) { const to = finSel(next.map(k => [k, fin.chequeStatus[k]]), next[0]), bank = finSel(fin.banks.map(b => [b.id, bankLabel(b)]), c.bankId || "bank-a"), pt = finSel(activeParties().map(p => [p.id, p.name]), "", "خرج به"), fee = finMoney(); pt.dataset.searchable = "1"; fee.placeholder = "کارمزد برگشت"; for (const [n, l] of [[to, "تغییر وضعیت به"], [bank, "بانک"], [pt, "خرج به طرف حساب"], [fee, "کارمزد برگشت"]]) n.setAttribute("aria-label", l); td.append(to, bank, withPartyPlus(pt, () => activeParties().map(p => [p.id, p.name]), "خرج به"), fee, action("ثبت", () => guarded(finStatus("fin-cheques"), () => { finUser(); fin.chequeAction(c.id, to.value, { bankId: bank.value, partyId: pt.value, fee: finRead(fee) }); rerenderFin(); message(finStatus("fin-cheques"), `چک ${faDigits(c.no)}: ${fin.chequeStatus[to.value]}`); }), "text-button")); }
+    if (next.length) { const to = finSel(next.map(k => [k, fin.chequeStatus[k]]), next[0]), bank = finSel(fin.banks.map(b => [b.id, bankLabel(b)]), c.bankId || "bank-a"), pt = finSel(activeParties().map(p => [p.id, p.name]), "", "خرج به"), fee = finMoney(), day = dateInput(todayISO); pt.dataset.searchable = "1"; fee.placeholder = "کارمزد برگشت"; for (const [n, l] of [[to, "تغییر وضعیت به"], [bank, "بانک"], [pt, "خرج به طرف حساب"], [fee, "کارمزد برگشت"], [day, "تاریخ"]]) n.setAttribute("aria-label", l); td.append(to, day, bank, withPartyPlus(pt, () => activeParties().map(p => [p.id, p.name]), "خرج به"), fee, action("ثبت", () => guarded(finStatus("fin-cheques"), () => { finUser(); fin.chequeAction(c.id, to.value, { bankId: bank.value, partyId: pt.value, fee: finRead(fee), date: readDate(day) || todayISO }); rerenderFin(); message(finStatus("fin-cheques"), `چک ${faDigits(c.no)}: ${fin.chequeStatus[to.value]}`); }), "text-button")); }
     tr.append(td); body.append(tr);
   }
   if (!list.length) emptyRow(body, "چکی با این فیلتر نیست.", 8);
@@ -279,7 +419,7 @@ function renderInstallments(root) {
   const bar = el("div", undefined, "panel list-filters"); bar.append(selectFilter("وضعیت", [["open", "باز"], ["paid", "تسویه‌شده"], ["all", "همه"]], s.status, v => { s.status = v; rerenderFin(); })); root.append(bar);
   const list = fin.data.installments.filter(i => s.status === "all" || (s.status === "paid" ? i.status === "paid" : i.status !== "paid")).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const body = finTable(root, ["طرف حساب", "سررسید", "مبلغ", "پرداخت‌شده", "مانده", "منبع", "پرداخت قسط"], [], ""); body.replaceChildren();
-  for (const i of list) { const tr = el("tr"); for (const v of [partyName(i.partyId), jalaliText(i.dueDate), rial(i.amount), rial(i.paid), rial(i.amount - i.paid), ({ bill: "صورتحساب پذیرش", factor: "فاکتور", manual: "دستی" })[i.source.kind] || i.source.kind]) tr.append(el("td", v)); const td = el("td"); if (i.status !== "paid") { const box = finSel(fin.boxes.map(b => [b.id, b.name]), "box-cash"); box.setAttribute("aria-label", "صندوق"); td.append(box, action("دریافت نقدی قسط", () => guarded(finStatus("fin-installments"), () => { finUser(); fin.saveReceipt({ direction: "in", date: todayISO, partyId: i.partyId, installmentId: i.id, payments: [{ method: "cash", boxId: box.value, amount: i.amount - i.paid }], desc: "پرداخت قسط" }); rerenderFin(); message(finStatus("fin-installments"), "قسط دریافت شد."); }), "text-button")); } if (i.dueDate < todayISO && i.status !== "paid") tr.classList.add("unread"); tr.append(td); body.append(tr); }
+  for (const i of list) { const tr = el("tr"); for (const v of [partyName(i.partyId), jalaliText(i.dueDate), rial(i.amount), rial(i.paid), rial(i.amount - i.paid), ({ bill: "صورتحساب پذیرش", factor: "فاکتور", manual: "دستی" })[i.source.kind] || i.source.kind]) tr.append(el("td", v)); const td = el("td"); if (i.status !== "paid") { const box = finSel(fin.boxes.map(b => [b.id, b.name]), "box-cash"), day = dateInput(todayISO); box.setAttribute("aria-label", "صندوق"); day.setAttribute("aria-label", "تاریخ دریافت"); td.append(box, day, action("دریافت نقدی قسط", () => guarded(finStatus("fin-installments"), () => { finUser(); fin.saveReceipt({ direction: "in", date: readDate(day) || todayISO, partyId: i.partyId, installmentId: i.id, payments: [{ method: "cash", boxId: box.value, amount: i.amount - i.paid }], desc: "پرداخت قسط" }); rerenderFin(); message(finStatus("fin-installments"), "قسط دریافت شد."); }), "text-button")); } if (i.dueDate < todayISO && i.status !== "paid") tr.classList.add("unread"); tr.append(td); body.append(tr); }
   if (!list.length) emptyRow(body, "قسطی با این فیلتر نیست.", 7);
 }
 // ── ودیعه‌ها (همه) ─────────────────────────────────────────────
@@ -294,7 +434,7 @@ function depositForm(key, patientId = "") {
 function depositRows(list, key) {
   return list.map(dep => { const td = el("div", undefined, "checklist-add"), amt = finMoney(); amt.placeholder = "مبلغ عودت"; amt.setAttribute("aria-label", "مبلغ عودت");
     if (fin.depositFree(dep) > 0) td.append(amt, action("درخواست عودت", () => guarded(finStatus(key), () => { fin.requestRefund(dep.id, finRead(amt)); rerenderFin(); message(finStatus(key), "درخواست عودت ثبت شد."); }), "text-button"));
-    for (const r of dep.refunds.filter(r => r.status === "pending")) if (finCanUse()) td.append(el("span", `عودت ${rial(r.amount)}:`, "muted"), action("تأیید و پرداخت نقدی", () => guarded(finStatus(key), () => { finUser(); fin.decideRefund(dep.id, r.id, true, { method: "cash", boxId: "box-cash" }); rerenderFin(); }), "text-button"), action("رد", () => guarded(finStatus(key), () => { fin.decideRefund(dep.id, r.id, false); rerenderFin(); }), "text-button"));
+    for (const r of dep.refunds.filter(r => r.status === "pending")) if (finCanUse()) { const day = dateInput(todayISO); day.setAttribute("aria-label", "تاریخ عودت"); td.append(el("span", `عودت ${rial(r.amount)}:`, "muted"), day, action("تأیید و پرداخت نقدی", () => guarded(finStatus(key), () => { finUser(); fin.decideRefund(dep.id, r.id, true, { method: "cash", boxId: "box-cash" }, readDate(day) || todayISO); rerenderFin(); }), "text-button"), action("رد", () => guarded(finStatus(key), () => { fin.decideRefund(dep.id, r.id, false); rerenderFin(); }), "text-button")); }
     const refunded = dep.refunds.filter(r => r.status === "paid").reduce((s, r) => s + r.amount, 0), asked = dep.refunds.filter(r => r.status === "pending").reduce((s, r) => s + r.amount, 0);
     return [jalaliText(dep.date), fin.party(dep.patientId).name, rial(dep.amount), rial(fin.depositFree(dep)), rial(dep.used), rial(asked), rial(refunded), td]; });
 }
@@ -307,11 +447,8 @@ function renderDeposits(root) {
 function renderVouchers(root) {
   const s = finS("fin-vouchers", { q: "" });
   finPage(root, "fin-vouchers", {
-    filters: [dateRangeControl(s, rerenderFin, "تاریخ"), (() => { const l = el("label", "شرح یا شماره"), i = el("input"); i.value = s.q; i.addEventListener("change", () => { s.q = i.value; rerenderFin(); }); l.append(i); return l; })()], newLabel: "سند دستی (حسابدار)",
-    list: r => { const rows = fin.journal().filter(j => inRange(j.voucher.date, s) && (!s.q || `${j.voucher.fixedNo} ${j.voucher.refNo} ${j.voucher.desc} ${j.desc}`.includes(normalizeDigits(s.q)) || j.voucher.desc.includes(s.q))).reverse();
-      const body = finTable(r, ["ثابت", "عطف", "تاریخ", "حساب معین", "تفصیلی", "شرح", "بدهکار", "بستانکار", ""], [], "ردیفی نیست."); body.replaceChildren();
-      for (const j of rows) { const tr = el("tr", undefined, j.voucher.status === "void" ? "task-done" : ""); for (const v of [voucherNo(j.voucher.id), faDigits(j.voucher.refNo), jalaliText(j.voucher.date), `${faDigits(j.moein)} ${fin.accounts.find(a => a.code === j.moein).name}`, fin.tafsiliName(j.tafsili) || "—", j.desc || j.voucher.desc, j.debit ? rial(j.debit) : "", j.credit ? rial(j.credit) : ""]) tr.append(el("td", v)); const td = el("td"); if (j.line === 1 && j.voucher.status === "active" && finCanUse()) { const reason = textInput("", 120); reason.placeholder = "علت ابطال"; reason.setAttribute("aria-label", "علت ابطال"); td.append(reason, action("ابطال", () => askThen({ title: "سند باطل شود؟", body: "سند باطل‌شده در دفاتر اثری ندارد و فقط با سند تازه جبران می‌شود.", ok: "ابطال سند" }, () => guarded(finStatus("fin-vouchers"), () => { finUser(); fin.voidVoucher(j.voucher.id, reason.value); rerenderFin(); })), "text-button")); } tr.append(td); body.append(tr); }
-      if (!rows.length) emptyRow(body, "ردیفی در این بازه نیست.", 9);
+    filters: voucherFilters(s), newLabel: "سند دستی (حسابدار)",
+    list: r => { voucherList(r, s, "fin-vouchers");
       const crm = (fin.crmSanads || []).filter(v => inRange(v.date, s) && (!s.q || `${v.fixed} ${v.ref} ${v.desc}`.includes(normalizeDigits(s.q))));
       if (fin.crmSanads?.length) { const box = el("details", undefined, "auto-fields crm-sanads"); box.append(el("summary", `اسناد CRM در این بازه (${faDigits(crm.length)}) · فقط مشاهده و تطبیق؛ دوباره در دفتر ثبت نمی‌شوند`)); r.append(box); box.addEventListener("toggle", () => { if (box.open && !box.dataset.ready) { box.dataset.ready = "1"; box.append(dataTable(["ثابت", "عطف", "تاریخ", "ماهیت", "مرکز هزینه", "بدهکار", "بستانکار", "شرح"], crm.slice(0, 400).map(v => [faDigits(v.fixed || ""), faDigits(v.ref || ""), jalaliText(v.date), v.kind, v.center, rial(v.debit), rial(v.credit), v.desc]), "سندی نیست.")); } }); } },
     form: () => { const form = el("form", undefined, "panel cc-record bt-form"), g = section(form, "سند دستی", "فقط برای حسابدار؛ فرم‌های دیگر سند را خودکار می‌سازند."); const date = field(g, "تاریخ", dateInput(todayISO)), type = field(g, "نوع سند", finSel([["final", "دائم"], ["temp", "موقت"]], "final")), cc = field(g, "مرکز هزینه", finSel(fin.costCenters.map(c => [c.id, c.name]), "", "بدون مرکز")), desc = field(g, "شرح کلی", textInput("", 200), true);

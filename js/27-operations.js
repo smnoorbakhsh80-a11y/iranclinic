@@ -229,7 +229,7 @@ function surgeryFinanceForm(s){
  if (saved.receipts?.length) { const legacy = el('details', undefined, 'bt-section'); legacy.append(el('summary', 'دریافت‌های بانکی قبلی'), dataTable(['تاریخ','بانک','مبلغ','پیگیری'], saved.receipts.map(r => [dayLabel(r.date), r.bank, rial(r.amount), r.reference]), '')); form.append(legacy); }
 
  for(const k of ['recordedBy'])fields[k]?.closest('label')?.classList.add('is-required');
- const totals=el('dl',undefined,'demo-case-info finance-totals');form.append(totals);
+ const totals=el('dl',undefined,'demo-case-info finance-totals');if(form.children[1])form.children[1].after(totals);else form.append(totals); // جمع‌ها بالای فرم: مالی عمل با یک نگاه (مورد ۱۳)
  const footer=el('div',undefined,'bt-grid');footer.append(scalar('recordedBy','ثبت‌کنندهٔ مالی',saved.recordedBy||(typeof whoAmI==='function'?whoAmI():'')),scalar('note','توضیحات مالی',saved.note||''));form.append(footer);
  const submit=el('button','ثبت مالی و ارسال به لیست روز عمل','refresh-button');submit.type='submit';const feedback=el('p',undefined,'data-message');feedback.setAttribute('role','status');form.append(submit,feedback);
  const num=input=>parseRial(input.value);
@@ -249,7 +249,7 @@ function surgeryFinanceForm(s){
     for(const k of ['date','dueDate','checkDate'])if(f(k)?.value.trim())try{parseSheetDate(f(k).value);}catch(e){mark(f(k),`${label} · ${e.message}`);}
    });}
   return out;}
- form.addEventListener('submit',event=>{event.preventDefault();const issues=problems();if(issues.length){feedback.replaceChildren(el('strong',`${faDigits(issues.length)} مورد را کامل کنید:`),...issues.map(t=>el('span',t)));feedback.classList.add('warning','finance-issues');form.querySelector('[aria-invalid]')?.focus();return;}feedback.classList.remove('finance-issues');try{const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==='checkbox'?v.checked:['hospitalDebt','hospitalTax','companyShare'].includes(k)?num(v):v.value]));data.hospitalDebt=saved.hospitalDebt || '0';data.receipts=saved.receipts || [];for(const key of Object.keys(editors))data[key]=collect(key);const record=demo.saveSurgeryFinance(s.id,data);
+ form.addEventListener('submit',event=>{event.preventDefault();const issues=problems();if(issues.length){feedback.replaceChildren(el('strong',`${faDigits(issues.length)} مورد را کامل کنید:`),...issues.map(t=>el('span',t)));feedback.classList.add('warning','finance-issues');form.querySelector('[aria-invalid]')?.focus();return;}feedback.classList.remove('finance-issues');try{const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==='checkbox'?v.checked:['hospitalDebt','hospitalTax','companyShare'].includes(k)?num(v):v.value]));data.hospitalDebt=saved.hospitalDebt || '0';data.receipts=saved.receipts || [];for(const key of Object.keys(editors))data[key]=collect(key);const vBefore=new Set((typeof fin==="object"?fin.data.vouchers:[]).map(v=>v.id));const record=demo.saveSurgeryFinance(s.id,data);
       if (can("fin")) {
         fin.sync();
         const posting=fin.data.synced[`surgery-finance:${s.id}:${record.at}`];
@@ -258,6 +258,8 @@ function surgeryFinanceForm(s){
           feedback.classList.add("warning");
           return;
         }
+        // مورد ۱۶: سند صادرشده با «رویت سند» و «بستن»
+        if(typeof voucherPrompt==="function")voucherPrompt(fin.data.vouchers.filter(v=>!vBefore.has(v.id)));
       }
       patientFinanceState.open=null;renderAll();renderPatientFinance();message('patient-finance-status','مالی ثبت شد؛ پرونده در روز عمل برای پزشک در دسترس است.');}catch(e){feedback.textContent=e.message;feedback.classList.add('warning');}});update();return form;
 }

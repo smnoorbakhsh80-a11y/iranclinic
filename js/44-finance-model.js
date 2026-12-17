@@ -302,11 +302,11 @@ function createFinance(d, today) {
     F.deposits.push(dep); return dep;
   }
   function requestRefund(depId, amount, note = "") { const dep = F.deposits.find(x => x.id === depId) || fail("ودیعه پیدا نشد."); const a = pos(amount, "مبلغ عودت"); if (a > depositFree(dep)) fail("عودت بیشتر از ودیعهٔ آزاد است."); const r = { id: id("rfd"), amount: a, note, status: "pending", requestedAt: now() }; dep.refunds.push(r); return r; }
-  function decideRefund(depId, refundId, approve, payment) {
+  function decideRefund(depId, refundId, approve, payment, date = today()) {
     const dep = F.deposits.find(x => x.id === depId), r = dep?.refunds.find(x => x.id === refundId) || fail("درخواست عودت پیدا نشد."); if (r.status !== "pending") fail("این درخواست تعیین وضعیت شده است.");
     if (!approve) { r.status = "rejected"; return r; }
     const row = paymentLine({ ...payment, amount: r.amount }, "out", { partyId: dep.patientId, cheques: [] });
-    r.voucherId = post({ date: today(), desc: `عودت ودیعهٔ ${party(dep.patientId).name}`, source: { kind: "deposit-refund", id: r.id }, lines: [{ moein: "040102", tafsili: `party:${dep.patientId}`, debit: r.amount }, { moein: row.moein, tafsili: row.tafsili, credit: r.amount }] }).id;
+    r.voucherId = post({ date, desc: `عودت ودیعهٔ ${party(dep.patientId).name}`, source: { kind: "deposit-refund", id: r.id }, lines: [{ moein: "040102", tafsili: `party:${dep.patientId}`, debit: r.amount }, { moein: row.moein, tafsili: row.tafsili, credit: r.amount }] }).id;
     r.status = "paid"; r.paidAt = now(); return r;
   }
   // پیش از هر ثبت بررسی می‌شود تا رکورد نیمه‌کاره نماند.
