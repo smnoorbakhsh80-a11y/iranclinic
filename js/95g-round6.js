@@ -182,3 +182,125 @@ receptionDefaults = (orig => function (...args) {
   return r;
 })(receptionDefaults);
 collectReceptionProfile = (orig => function () { const p = orig(); p.howFound = rf("source").value.trim().slice(0, 60); return p; })(collectReceptionProfile);
+
+// ── ۱۷. پروندهٔ بیماری که فقط آمپول دارد: فقط بخش‌های آمپول (بدون زیبایی، پشتیبانی جراحی و عمل) ──
+const r6AmpouleOnly = c => { const cs = demo.state.cases.filter(x => x.personId === c.personId && x.status !== "cancelled"); return cs.length > 0 && cs.every(x => x.service === "ampoule"); };
+buildPatientOverview = (orig => function (c) {
+  const only = c && r6AmpouleOnly(c);
+  if (only && ["club", "support"].includes(patientOverviewTab)) patientOverviewTab = "roadmap";
+  const root = orig(c); if (!only) return root;
+  root.classList.add("r6-ampoule-file");
+  for (const b of root.querySelectorAll(".bt-tab")) { if (/باشگاه|پشتیبانی/.test(b.textContent)) b.remove(); }
+  for (const s of root.querySelectorAll(".roadmap-block")) { const t = s.querySelector("h3")?.textContent || ""; if (/^۶\.|^۷\.|زیبایی/.test(t) || (/^۴\./.test(t) && !s.querySelector("dd"))) s.remove(); }
+  return root;
+})(buildPatientOverview);
+
+// ── ۱۹. ثبت لید آمپول از همان بخش آمپول ──
+pageCtaFor = (orig => function (view) {
+  if (view === "ampoulefile") return { t: "لید آمپول تازه", ic: "user-plus", ok: () => typeof canView !== "function" || canView("ccampoule"), go: () => { (ccView.ccampoule ||= { preset: "all", from: "", to: "", queue: "all", source: "all", open: null }).mode = "new"; ccView.ccampoule.open = null; navigateToView("ccampoule"); } };
+  return orig(view);
+})(pageCtaFor);
+
+// ── پشتیبانی ۲: موعد ویزیت بعد عمل در بازهٔ دوهفته‌ای («هفتهٔ اول و دوم آذر») ──
+function r6Window(iso) {
+  if (!iso) return "—"; const d = Number(sheetDate(iso).slice(8)), m = jalaliMonthName(iso).replace(/[۰-۹0-9]{4}/, "").trim();
+  return `${d <= 14 ? "هفتهٔ اول و دوم" : "هفتهٔ سوم و چهارم"} ${m}`;
+}
+// ── پشتیبانی ۱ و ۳: ثبت تماس از پرونده بیرون (در «تماس‌های روزانه» بالای ارجاعی‌ها)؛ ستون «نحوهٔ حضور» حذف؛ موعد دوهفته‌ای ──
+if (typeof svRecord === "function") svRecord = (orig => function (c) {
+  const rec = orig(c);
+  try {
+    for (const f of rec.querySelectorAll(":scope > fieldset.bt-section, :scope > details")) { const t = f.querySelector(":scope > legend, :scope > summary")?.textContent || ""; if (/^ثبت تماس/.test(t.trim())) { f.hidden = true; f.classList.add("r6-moved-call"); } }
+    for (const table of rec.querySelectorAll("table")) {
+      const hs = [...table.querySelectorAll("thead th, tr:first-child th")], how = hs.findIndex(h => h.textContent === "نحوهٔ حضور"), due = hs.findIndex(h => h.textContent === "موعد"); if (how < 0 && due < 0) continue;
+      const fus = svFollowups(c.id);
+      [...table.querySelectorAll("tbody tr")].forEach((tr, i) => { const tds = tr.children; if (due >= 0 && tds[due] && fus[i]) tds[due].textContent = r6Window(fus[i].dueDate); if (how >= 0) tds[how]?.remove(); });
+      if (how >= 0) hs[how].remove(); if (due >= 0) hs[due].textContent = "بازهٔ ویزیت";
+    }
+    const go = action("ثبت تماس در «تماس‌های روزانه»", () => { navigateToView("postop"); }, "text-button r6-call-link"); rec.querySelector(".sv-steps")?.after(go);
+  } catch (e) { console.warn(e); }
+  return rec;
+})(svRecord);
+function r6PostopLayout() {
+  const view = byId("view-postop"), form = byId("demo-support-form"); if (!view || !form) return;
+  const ref = [...view.querySelectorAll("h2, h3")].find(h => h.textContent.includes("ارجاعی‌ها به پشتیبانی"))?.closest(".panel, section, article");
+  if (ref && ref.previousElementSibling !== form && !form.contains(ref)) ref.before(form);
+}
+document.addEventListener("clinic:view", e => { if (e.detail === "postop") { setTimeout(r6PostopLayout, 0); setTimeout(r6PostopLayout, 120); } });
+if (byId("view-postop")?.classList.contains("active")) { setTimeout(r6PostopLayout, 0); setTimeout(r6PostopLayout, 300); }
+// ── پشتیبانی ۴: برای بیمار عمل‌شده، نوار مراحل پرونده = عمل و ویزیت‌های بعد عمل ──
+caseSteps = (orig => function (c) {
+  const done = demo.state.surgeries.filter(s => s.caseId === c.id && s.status === "completed").at(-1); if (!done) return orig(c);
+  const fus = demo.state.followups.filter(f => f.caseId === c.id).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+  const now = fus.findIndex(f => f.status !== "done");
+  return [{ t: "عمل", d: String(done.actualDate || done.date).slice(0, 10), state: "done" }, ...fus.map((f, i) => ({ t: f.label.replace(/^ویزیت /, ""), d: String(f.doneAt || f.dueDate || "").slice(0, 10), state: f.status === "done" ? "done" : i === now ? "now" : "" }))];
+})(caseSteps);
+
+// ── ارتباط داخلی ۵: جدول رندرها نسخهٔ اولیهٔ تابع‌ها را نگه داشته بود؛ حالا همیشه آخرین نسخه (گفت‌وگوی دوستونه مثل تلگرام، کارتابل نامه) ──
+if (typeof internalRenderers === "object") for (const k of Object.keys(internalRenderers)) { const name = internalRenderers[k].name; if (name && typeof window[name] === "function") internalRenderers[k] = (...a) => window[name](...a); }
+
+// ── ارتباط داخلی ۶ و ۷: یک دکمهٔ «نامهٔ تازه»؛ فرم نامه فشرده با فهرست کشویی واحد، افراد، رونوشت و برچسب ──
+function r6Dropdown(grid, placeholder) {
+  const d = el("details", undefined, "r6-dd"), s = el("summary"), box = el("div", undefined, "r6-dd-box"), q = el("input");
+  q.type = "search"; q.placeholder = "جست‌وجو…"; q.setAttribute("aria-label", `جست‌وجو در ${placeholder}`);
+  const label = () => { const on = [...grid.querySelectorAll("input:checked")].map(i => i.closest("label")?.textContent.trim()).filter(Boolean); s.textContent = on.length ? on.join("، ") : placeholder; d.classList.toggle("has", on.length > 0); };
+  q.addEventListener("input", () => { for (const l of grid.querySelectorAll("label")) l.hidden = !!q.value.trim() && !l.textContent.includes(q.value.trim()); });
+  grid.addEventListener("change", label); grid.replaceWith(d); box.append(q, grid); d.append(s, box); label();
+  return d;
+}
+document.addEventListener("click", e => { for (const d of document.querySelectorAll(".r6-dd[open]")) if (!d.contains(e.target)) d.open = false; });
+if (typeof letterForm === "function") letterForm = (orig => function (...a) {
+  const form = orig.apply(this, a); form.classList.add("r6-letter");
+  const fieldOf = t => [...form.querySelectorAll(".bt-field")].find(l => l.querySelector("span")?.textContent === t);
+  for (const [t, ph] of [["به واحد", "انتخاب واحد…"], ["یا به فرد", "انتخاب افراد…"], ["برچسب‌ها", "انتخاب برچسب…"]]) { const g = fieldOf(t)?.querySelector(".check-grid"); if (g) { r6Dropdown(g, ph); fieldOf(t).classList.remove("bt-wide"); } }
+  const ccd = form.querySelector(".cc-auto-details"), cg = ccd?.querySelector(".check-grid"), to = fieldOf("یا به فرد");
+  if (cg && to) { const lab = el("div", undefined, "bt-field"); lab.append(el("span", "رونوشت به")); to.after(lab); lab.append(cg); r6Dropdown(cg, "بدون رونوشت"); ccd.remove(); }
+  if (fieldOf("به واحد")) fieldOf("به واحد").querySelector("span").textContent = "به واحد";
+  if (fieldOf("یا به فرد")) fieldOf("یا به فرد").querySelector("span").textContent = "به فرد";
+  return form;
+})(letterForm);
+renderLetters = (orig => function (...a) { const r = orig.apply(this, a); for (const b of document.querySelectorAll("#letters-root .r5-chat-top > .refresh-button")) b.remove(); return r; })(renderLetters);
+
+// ── کال‌سنتر ۸: بیماران عمل‌شدهٔ این ماه به تفکیک کال‌سنترِ لید ──
+function r6OperatedByCC() {
+  const view = byId("view-leads"); if (!view) return;
+  const start = jalaliMonthStart(todayISO), end = addDays(jalaliMonthStart(addDays(start, 32)), -1), cases = new Map(demo.state.cases.map(c => [c.id, c])), leadOf = new Map();
+  for (const l of demo.state.leads) { const cur = leadOf.get(l.personId); if (!cur || (l.service === "surgery" && cur.service !== "surgery")) leadOf.set(l.personId, l); }
+  const by = new Map(); let total = 0, waiting = 0;
+  for (const s of demo.state.surgeries) {
+    const pending = s.status === "planned" && s.date < todayISO; if (s.status !== "completed" && !pending) continue; const d = String(s.actualDate || s.date).slice(0, 10); if (d < start || d > end) continue;
+    const c = cases.get(s.caseId); if (!c) continue; const owner = leadOf.get(c.personId)?.owner || "بدون لید کال‌سنتر";
+    if (!by.has(owner)) by.set(owner, []); by.get(owner).push({ c, d, pending }); total++; if (pending) waiting++;
+  }
+  let box = byId("r6-cc-ops"); if (!box) { box = el("details", undefined, "panel r6-cc-ops"); box.id = "r6-cc-ops"; box.open = true; }
+  const sum = el("summary"); sum.append(el("b", `عمل‌های ${jalaliMonthName(start)} از لیدهای هر کال‌سنتر`), el("em", faDigits(total)));
+  if (waiting) sum.append(el("small", `${faDigits(waiting)} عمل روزش گذشته ولی «تأیید انجام عمل» نخورده؛ تا تأیید نشود پشتیبانی و مراحل پرونده جلو نمی‌رود.`, "r6-warn"));
+  const grid = el("div", undefined, "r6-cc-grid");
+  for (const [owner, list] of [...by].sort((a, b) => b[1].length - a[1].length)) {
+    const card = el("article", undefined, "r6-cc-card"), names = el("div", undefined, "r6-cc-names");
+    for (const { c, d, pending } of list.sort((a, b) => b.d.localeCompare(a.d))) names.append(action(`${person(c.personId)} · ${dayLabel(d).replace(/\s*[۰-۹]{4}$/, "")}${pending ? " · تأیید نشده" : ""}`, () => openCase(c.id), `text-button${pending ? " r6-pending" : ""}`));
+    card.append(el("h4", owner), el("strong", faDigits(list.length)), names); grid.append(card);
+  }
+  if (!total) grid.append(el("p", "این ماه هنوز عملی تأیید نشده است.", "muted"));
+  box.replaceChildren(sum, grid);
+  const head = view.querySelector(":scope > .section-heading"); if (head && box.previousElementSibling !== head) head.after(box);
+}
+renderLeads = (orig => function (...a) { const r = orig.apply(this, a); try { r6OperatedByCC(); } catch (e) { console.warn(e); } return r; })(renderLeads);
+document.addEventListener("clinic:view", e => { if (e.detail === "leads") setTimeout(() => { try { r6OperatedByCC(); } catch {} }, 0); });
+
+// ── ۲۴. «مالی عمل» در منوی جراحی برای چک کردن، مثل صندوق پذیرش: جمع دریافتی، بدهی بیمارستان و شمارهٔ سندها ──
+renderPatientFinance = (orig => function (...a) {
+  const r = orig.apply(this, a);
+  try {
+    if (patientFinanceState.open) return r;
+    const root = byId("patient-finance-root"), table = root?.querySelector("table"); if (!table) return r;
+    const st = patientFinanceState, rows = demo.state.surgeries.filter(s => s.status !== "cancelled" && inRange(s.date, st) && (st.status === "all" || (st.status === "recorded" ? !!s.finance : !s.finance))).sort((x, y) => x.date.localeCompare(y.date));
+    const vouchers = typeof fin === "object" ? fin.data.vouchers.filter(v => v.source && !v.void) : [];
+    const head = table.querySelector("thead tr"); if (!head || head.dataset.r6) return r; head.dataset.r6 = "1";
+    for (const t of ["جمع دریافتی (ریال)", "بدهی بیمارستان", "سند"]) head.append(el("th", t));
+    [...table.querySelectorAll("tbody tr")].forEach((tr, i) => { const s = rows[i]; if (!s || tr.querySelector(".bt-empty")) return; const t = s.finance?.totals || {};
+      const got = (t.equipment || 0) + (t.room || 0) + (t.cheques || 0) + (t.bank || 0), vs = vouchers.filter(v => String(v.source.id || "").includes(s.id)).map(v => v.fixedNo).filter(Boolean);
+      tr.append(el("td", s.finance ? rial(got) : "—"), el("td", s.finance ? rial(s.finance.hospitalDebt || 0) : "—"), el("td", vs.length ? vs.map(n => faDigits(n)).join("، ") : s.finance ? "سند نخورده" : "—")); });
+  } catch (e) { console.warn(e); }
+  return r;
+})(renderPatientFinance);

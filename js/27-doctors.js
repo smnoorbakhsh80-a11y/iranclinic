@@ -3,7 +3,7 @@
 // و اتاق قوتی اطلاعات رزرو و مالی عمل را ستون‌به‌ستون مثل تب Room شیت قوتی ثبت کند.
 
 const doctorTabs = [["surgeon", "جراح"], ["heart", "قلب"], ["nutrition", "تغذیه"], ["room", "اتاق قوتی"]];
-const doctorsState = { preset: "month", from: "", to: "", section: "all", status: "open", open: null, tab: "surgeon", ready: false };
+const doctorsState = { preset: "today", from: "", to: "", section: "all", status: "open", open: null, tab: "surgeon", ready: false };
 const sectionDone = (c, key) => key === "room" ? !!c.room : !!c.doctor?.[key];
 function firstDoctorAdmissions() {
   const appointments = new Map(demo.state.appointments.map(a => [a.id, a])), admissions = new Map();
@@ -32,7 +32,7 @@ const caseBmi = c => bmiText(c.emr?.["وزن"] || c.consultation?.weight, c.emr?
 
 function renderDoctors() {
   const root = byId("doctors-root"); if (!root) return; root.replaceChildren();
-  if (!doctorsState.ready) { Object.assign(doctorsState, rangeFor("month")); doctorsState.ready = true; }
+  if (!doctorsState.ready) { Object.assign(doctorsState, rangeFor("today")); doctorsState.ready = true; }
   const current = doctorsState.open && demo.state.cases.find(c => c.id === doctorsState.open);
   if (current) { root.append(action("بازگشت به فهرست", () => { doctorsState.open = null; renderDoctors(); }, "text-button cc-back"), doctorRecord(current)); return; }
   const bar = el("div", undefined, "panel list-filters");

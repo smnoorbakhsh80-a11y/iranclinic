@@ -32,6 +32,7 @@
       appts.append(li(title || "نوبت کلینیک", date, "pp-appointment"));
     }
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
+    for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
     const svc = $("pp-service"); if (!svc.options.length) for (const [k, v] of Object.entries(me.services || {})) svc.append(new Option(v, k));
     const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
     const docs = $("pp-docs"); docs.replaceChildren();

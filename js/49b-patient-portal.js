@@ -11,6 +11,9 @@ function ppDirectory() {
   const nid = new Map(), appts = new Map(), docs = new Map(), today = todayISO;
   for (const c of demo.state.cases) { const v = c.emr?.identity?.nationalCode; if (v && !nid.has(c.personId)) nid.set(c.personId, v); }
   for (const a of demo.state.appointments) if (a.date >= today && a.status === "booked") (appts.get(a.personId) || appts.set(a.personId, []).get(a.personId)).push(a);
+  // ویزیت‌های بعد عمل: فقط نام مرحله و بازهٔ دوهفته‌ای (بدون دادهٔ پزشکی)
+  const caseOwner = new Map(demo.state.cases.map(c => [c.id, c.personId])), visits = new Map();
+  for (const f of demo.state.followups) { if (f.status === "done" || f.periodUnit === "hours" || !f.dueDate || f.dueDate < addDays(today, -14)) continue; const pid = caseOwner.get(f.caseId); if (pid) (visits.get(pid) || visits.set(pid, []).get(pid)).push(f); }
   for (const x of intake.data.docs) if (x.personId) (docs.get(x.personId) || docs.set(x.personId, []).get(x.personId)).push(x);
   const out = [];
   for (const p of demo.people) {
@@ -21,6 +24,7 @@ function ppDirectory() {
       name: String(p.name || "").trim().split(/\s+/)[0] || "",
       appointments: (appts.get(p.id) || []).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 5)
         .map(a => ({ date: a.date, time: a.time || "", service: demo.services[a.service] || "", department: a.department || "" })),
+      visits: (visits.get(p.id) || []).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4).map(f => ({ label: f.label, window: typeof r6Window === "function" ? r6Window(f.dueDate) : f.dueDate })),
       club: m ? { points: club.balance(p.id), tier: club.tiers.find(t => t.id === m.tier)?.name || "", code: m.code } : null,
       docs: (docs.get(p.id) || []).slice(-10).map(x => ({ type: intake.docTypes.find(t => t.id === x.docType)?.name || "", status: intake.statusNames[x.status] || "", note: x.status === "rejected" ? x.note || "" : "" })),
     };

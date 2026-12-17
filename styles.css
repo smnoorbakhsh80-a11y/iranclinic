@@ -3937,3 +3937,25 @@ html:root body.proto-shell .sidebar .sidebar-tools .internal-me select { inline-
 @media (max-width: 700px) { .r6-daylist .clinic-time-card { grid-template-columns: 1fr; } .r6-daylist .clinic-time-card > .clinic-row { grid-column: 1; grid-row: auto; justify-content: flex-start; } }
 html:root body.proto-shell .main-content .r6-cal .mcal-day { min-block-size: 0; block-size: 42px; }
 html:root body .r6-daylist #demo-clinic-day-list .clinic-group { grid-template-columns: 1fr; gap: 8px; }
+
+/* دور ۶: نامهٔ فشرده با فهرست کشویی؛ گفت‌وگوی تمام‌صفحه */
+.r6-letter .bt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.r6-dd { position: relative; }
+.r6-dd > summary { list-style: none; cursor: pointer; min-block-size: 42px; padding: 9px 12px 9px 30px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted, #6b7280); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r6-dd > summary::-webkit-details-marker { display: none; }
+.r6-dd > summary::after { content: "▾"; position: absolute; inset-inline-end: 12px; top: 10px; color: #6b7280; }
+.r6-dd.has > summary { color: inherit; font-weight: 600; }
+.r6-dd-box { position: absolute; z-index: 30; inset-inline: 0; top: calc(100% + 4px); min-inline-size: 260px; max-block-size: 320px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 12px 30px rgba(15, 23, 42, .16); display: grid; gap: 6px; }
+.r6-dd-box input[type=search] { inline-size: 100%; }
+.r6-dd-box .check-grid { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.r6-dd-box .check-grid label { border: 0; border-radius: 8px; padding: 6px 8px; justify-content: flex-start; }
+.r6-dd-box .check-grid label:hover { background: #eef3fb; }
+html:root body #view-chat .tg { block-size: calc(100vh - 170px); min-block-size: 520px; }
+@media (max-width: 700px) { .r6-letter .bt-grid { grid-template-columns: 1fr; } html:root body #view-chat .tg { block-size: calc(100vh - 120px); } }
+.r6-cc-ops > summary { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.r6-cc-ops > summary em { font-style: normal; background: #f5c442; color: #16233d; border-radius: 999px; padding: 1px 10px; font-weight: 700; }
+.r6-cc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.r6-cc-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
+.r6-cc-card h4 { margin: 0; font-size: 14px; } .r6-cc-card > strong { font-size: 22px; color: #16233d; }
+.r6-cc-names { display: flex; flex-wrap: wrap; gap: 2px 8px; } .r6-cc-names .text-button { font-size: 12px; padding: 2px 0; }
+.r6-cc-ops .r6-warn { color: #a3365a; font-weight: 600; } .r6-cc-names .r6-pending { color: #a3365a; }
