@@ -127,6 +127,10 @@ function storeIndicator() {
   let b = byId("store-status"); if (!b) { b = el("div", "", "store-status"); b.id = "store-status"; b.setAttribute("role", "status"); document.body.append(b); }
   b.classList.toggle("warning", !!storeState.error);
   b.replaceChildren(el("span", storeState.error ? `ذخیره نشد: ${storeState.error}` : storeState.lastSaved ? `ذخیره شد · ${new Date(storeState.lastSaved).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}` : "ثبت‌ها روی سرور ذخیره می‌شود"));
+  if (!storeState.error && !storeState.denied && !storeState.pendingRemote && !storeState.expired) {
+    b.title = b.textContent; b.setAttribute("aria-label", b.title);
+    b.textContent = storeState.busy ? "…" : storeState.lastSaved ? "✓" : "•";
+  } else { b.removeAttribute("aria-label"); b.removeAttribute("title"); }
   if (storeState.denied) b.append(el("span", `${storeState.denied.toLocaleString("fa-IR")} تغییر به‌دلیل سطح دسترسی ثبت نشد`));
   if (storeState.expired) b.append(action("ورود دوباره", () => location.reload(), "text-button"));
   else if (storeState.error && !storeState.ready) b.append(action("بارگذاری دوباره", () => location.reload(), "text-button"));

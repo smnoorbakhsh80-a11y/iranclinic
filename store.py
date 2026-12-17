@@ -78,7 +78,7 @@ class Store:
         ).fetchone()
         return result is not None
 
-    def push_checked(self, user, changes, *, atomic=False):
+    def push_checked(self, user, changes, *, atomic=False, lead_owner=None, baseline_owners=None):
         """ثبت تغییرها. اگر تغییری «bv» (نسخهٔ پایه‌ای که کاربر دیده) داشته باشد و همکار دیگری بعد از آن همین رکورد را عوض کرده باشد،
         آن تغییر ثبت نمی‌شود و در «conflicts» با دادهٔ تازهٔ سرور برمی‌گردد تا مرورگر فیلدبه‌فیلد ادغام کند (هیچ ثبتی بی‌صدا پاک نمی‌شود)."""
         if not isinstance(changes, list) or len(changes) > MAX_BATCH:
@@ -104,6 +104,14 @@ class Store:
                 if data is not None and len(data) > MAX_RECORD:
                     raise StoreError("یک رکورد از حد مجاز بزرگ‌تر است.")
                 row = self.db.execute("SELECT version, data, deleted, user FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
+                if lead_owner is not None and coll == "demo.state.leads":
+                    before = json.loads(row[1]) if row and row[1] else None
+                    previous = before.get("owner") if isinstance(before, dict) else (baseline_owners or {}).get(rid)
+                    after = ch.get("d")
+                    if (rid == "__all__" or (previous and previous != lead_owner)
+                            or (not deleted and (not isinstance(after, dict) or after.get("owner") != lead_owner))):
+                        denied.append({"c": coll, "id": rid, "why": "لید به شما تخصیص ندارد."})
+                        continue
                 if "bv" in ch:
                     try:
                         base = int(ch.get("bv") or 0)
@@ -121,6 +129,11 @@ class Store:
                 applied.append({"c": coll, "id": rid, "v": v})
             self.db.commit()
             return {"version": v, "applied": applied, "conflicts": conflicts, "denied": denied}
+
+    def lead_owners(self):
+        with self.lock:
+            rows = self.db.execute("SELECT id, json_extract(data, '$.owner') FROM records WHERE coll='demo.state.leads'").fetchall()
+        return dict(rows)
 
     def history(self, coll, rid, limit=50):
         """نسخه‌های یک رکورد، تازه‌ترین اول: کاربر، زمان، حذف، و نام فیلدهای عوض‌شده."""

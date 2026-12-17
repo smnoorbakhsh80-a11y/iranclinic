@@ -8,7 +8,7 @@ LUCIDE["x"] ||= '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
 // هر بخش می‌تواند چند گروه داشته باشد (زبانه‌های دوسطحی): بالا گروه، پایین صفحه‌های همان گروه؛ هیچ صفحه‌ای پنهان نمی‌ماند.
 const hubG = groups => ({ g: groups, v: groups.flatMap(([, vs]) => vs) });
 const HUBS = [
-  { id: "today", t: "امروز من", ic: "house", v: ["mydesk", "workdesk", "referrals", "myagenda"] },
+  { id: "today", t: "امروز من", ic: "house", v: ["mydesk"], hidden: ["workdesk", "myagenda"] },
   { id: "leads", t: "فروش", ic: "phone-call", v: ["leads", "instagramleads", "websiteintake", "consults"], hidden: ["ccsalmani", "ccmohseni", "ccampoule", "saleswork", "surgeryleads", "ampoulepool", "callcenter"] },
   { id: "reception", t: "پذیرش", ic: "clipboard-list", ...hubG([["نوبت‌ها", ["appointments", "clinicday", "schedule"]], ["پذیرش و پرونده", ["reception", "admitted", "patientfiles", "intake"]], ["صندوق", ["billing", "patientaccount"]]]) },
   { id: "nutrition", t: "تغذیه", ic: "stethoscope", v: ["nutrition", "groupsessions", "ampoulefile"] },
@@ -55,6 +55,7 @@ const hubViews = h => h.v.filter(viewOk).filter(v => v !== "myreport");
 
 function openHub(h, trigger) {
   if (!hubViews(h).length) return;
+  if (h.id === "today") { closeProtoSheet(); renderProtoNav(); navigateToView("mydesk"); return; }
   const desktop = !!trigger?.closest(".sidebar");
   if (!desktop && !document.body.classList.contains("p-sheet-open")) openProtoSheet();
   const menu = byId(desktop ? "p-nav" : "p-sheet");
@@ -69,6 +70,7 @@ function openHub(h, trigger) {
   const backButton = action("بازگشت", back, "text-button");
   backButton.setAttribute("aria-label", "بازگشت به بخش‌ها");
   header.append(title, backButton);
+  surface.style.setProperty("--menu-tone", getComputedStyle(trigger).getPropertyValue("--hub-accent").trim() || "#4c86ca");
   surface.append(header);
   const navigate = view => {
     if (!desktop) closeProtoSheet();
@@ -131,6 +133,7 @@ function renderProtoNav() {
   for (const h of HUBS) if (hubViews(h).length) nav.append(hubLink(h));
   const tools = document.querySelector(".topbar-actions");
   if (tools && tools.parentElement !== side) { tools.classList.add("sidebar-tools"); tools.prepend(byId("command-open")); side.append(tools); }
+  if (viewOk("referrals")) foot.append(action("ارجاع‌ها", () => navigateToView("referrals"), "p-hub sidebar-referrals"));
   const settings = HUBS_FOOT[0]; if (hubViews(settings).length) foot.append(hubLink(settings));
   const me = el("a", undefined, "p-me"); me.href = "#account"; me.dataset.hub = "me";
   const name = session.user?.name || (typeof myName === "function" && myName()) || "کاربر", role = session.user?.roleLabel || session.user?.unit || (typeof units === "object" && units[myUnit?.()]) || "";
@@ -197,7 +200,7 @@ function deskTasks() {
   if (wantCalls) for (const l of st.leads) {
     if (!mine(l) || l.importedHistorical) continue; const s = ccState(l);
     if (ccMatches(s, "today", r)) { out.push({ k: "call", l, p: l.personId, sub: `پیگیری ${faDigits(s.open?.attempt || 1)} · ${demo.services[l.service] || ""}`, when: tehranDay(s.open.dueAt) < t ? "عقب‌افتاده" : "سررسید امروز", hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
-    else if (!s.result && (l.receivedDate || "") <= t && (l.receivedDate || "") >= addDaysIso(t, -3)) { out.push({ k: "call", l, p: l.personId, sub: `لید تازه از ${l.source || "منبع نامشخص"}`, when: l.receivedDate === t ? "امروز" : dayLabel(l.receivedDate), hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
+    else if (s.q.new && (l.receivedDate || "") <= t && (l.receivedDate || "") >= addDaysIso(t, -3)) { out.push({ k: "call", l, p: l.personId, sub: `لید تازه از ${l.source || "منبع نامشخص"}`, when: l.receivedDate === t ? "امروز" : dayLabel(l.receivedDate), hot: hot(l), act: "تماس", run: () => openLeadDrawer(l) }); }
     else if (touchedToday(l)) out.push({ k: "call", l, p: l.personId, sub: "تماس امروز ثبت شد", when: "انجام شد", done: true, act: "پرونده", run: () => openLeadDrawer(l) });
   }
   if (wantVisits) for (const a of st.appointments) {
@@ -274,6 +277,15 @@ renderDesk = (orig => function () {
   const main = root.querySelector(".desk-main"); if (!main) return;
   const queues = [...main.children].filter(n => !n.matches("h3.desk-h"));
   main.replaceChildren(deskTaskCard(tasks));
+  if (viewOk("myagenda")) {
+    const calendar = action("", openDeskAgenda, "p-btn desk-calendar");
+    calendar.setAttribute("aria-label", "تقویم من"); calendar.append(icon("calendar-days"), el("span", "تقویم من"));
+    hello?.append(calendar);
+  }
+  if (viewOk("letters")) {
+    const inbox = myInbox().filter(letterUnread);
+    if (inbox.length) main.append(action("نامه‌های خوانده‌نشده من · " + faDigits(inbox.length), () => navigateToView("letters"), "p-btn"));
+  }
   if (queues.length) { const det = el("details", undefined, "p-card p-queues"); det.append(el("summary", "صف‌های بخش (همهٔ کارهای باز بخش شما)")); queues.forEach(n => det.append(n)); main.append(det); }
 })(renderDesk);
 
@@ -469,6 +481,8 @@ function leadWaitHours(l) { const t = Date.parse(l.history?.[0]?.at || "") || Da
 const waitText = h => h == null ? "" : h < 1 ? "کمتر از یک ساعت منتظر" : h < 48 ? `${faDigits(h)} ساعت منتظر` : `${faDigits(Math.floor(h / 24))} روز منتظر`;
 if (typeof leadNextShort === "function") leadNextShort = (orig => function (l, s) {
   if (!s.done && !s.planned && !s.q.noshow && !(s.q.booked && s.a)) {
+    if (s.q.docs) return "بررسی مدارک ناقص";
+    if (s.q.ghouti || s.q.onlineDoctor) return s.result;
     if (s.open) { const d = tehranDay(s.open.dueAt); return `${d <= todayISO ? "امروز" : dayLabel(d)} · ${leadFuOf(l, s)}`; }
     if (!s.result) return `اولین تماس · ${waitText(leadWaitHours(l))}`;
   }
@@ -476,6 +490,8 @@ if (typeof leadNextShort === "function") leadNextShort = (orig => function (l, s
 })(leadNextShort);
 if (typeof ccNextStep === "function") ccNextStep = (orig => function (l, s) {
   if (!s.done && !s.planned && !s.q.noshow && !(s.q.booked && s.a)) {
+    if (s.q.docs) return "بررسی مدارک ناقص";
+    if (s.q.ghouti || s.q.onlineDoctor) return s.result;
     if (s.open) return new Date(s.open.dueAt) <= new Date(demo.now()) ? `${leadFuOf(l, s)} سررسیده؛ همین حالا تماس بگیرید` : `${leadFuOf(l, s)} در ${timestamp(s.open.dueAt)}`;
     if (!s.result) return `تماس اول و ثبت نتیجه (${waitText(leadWaitHours(l))})`;
   }

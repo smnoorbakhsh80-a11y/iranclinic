@@ -49,7 +49,7 @@ function beginBooking(lead, category) {
   if (existing) { edit(existing); message("demo-appointment-status", "نوبت باز همین بیمار برای تکمیل یا تغییر زمان باز شد."); return; }
   byId("view-appointments").dataset.mode="booking";
   bookingContext("callcenter",lead.owner);byId("booking-origin").disabled=true;byId("booking-registrar").readOnly=true;
-  byId("demo-department").value=deptOption(lead.service);
+  byId("demo-department").value=deptOption(category === "nutrition" ? "nutrition" : lead.service);
   bookingLeadId = lead.id;byId("booking-person-mode").disabled=true; bookingState.category = category || (lead.service === "ampoule" ? "ampoule" : "obesity");
   byId("demo-provider").value=lead.service==="beauty"?"پزشک زیبایی":"دکتر ایرانمنش";
   for (const [key, value] of Object.entries({ person: lead.personId, source: lead.source, owner: lead.owner, service: lead.service })) { byId(`demo-${key}`).value = value; byId(`demo-${key}`).disabled = true; }
@@ -107,7 +107,7 @@ function renderIntakes() {
 }
 const salesWorkRange={preset:'today',...rangeFor('today')};
 function renderSalesWork() {
- const root=byId('demo-sales-work'),actor=byId('demo-sales-queue-owner').value,queue=byId('demo-sales-queue').value;
+ const root=byId('demo-sales-work'),actor=typeof leadsMyOwner === 'function' && leadsMyOwner() !== 'all' ? leadsMyOwner() : byId('demo-sales-queue-owner').value,queue=byId('demo-sales-queue').value;
  root.replaceChildren();let dates=byId('sales-work-date-filter');if(!dates){dates=el('div',undefined,'panel list-filters');dates.id='sales-work-date-filter';byId('view-saleswork').querySelector('.section-heading').after(dates);}const controls=byId('view-saleswork').querySelector('.demo-filters');dates.replaceChildren(dateRangeControl(salesWorkRange,renderSalesWork,'تاریخ پیگیری'),controls);
  byId('demo-sales-clock').textContent='';
  const table=el('table',undefined,'bt-table'),head=el('thead'),tr=el('tr'),body=el('tbody'),wrap=el('div',undefined,'panel list-table');
@@ -115,7 +115,7 @@ function renderSalesWork() {
  const matches=day=>(!salesWorkRange.to||day<=salesWorkRange.to)&&(salesWorkRange.preset==='today'||!salesWorkRange.from||day>=salesWorkRange.from);
  if(queue==='unanswered'||queue==='noresult'){
   // «بی‌پاسخ»: آخرین نتیجهٔ تماس بی‌پاسخ؛ «بدون نتیجه»: هنوز هیچ نتیجه‌ای برای لید ثبت نشده.
-  const leads=demo.state.leads.filter(l=>(actor==='all'||l.owner===actor)&&matches(l.receivedDate||String(l.history?.[0]?.at||'').slice(0,10))&&(queue==='unanswered'?/بی ?پاسخ|بی‌پاسخ/.test(l.sheetResult||l.result||''):!(l.sheetResult||'').trim()&&l.result==='نیاز به پیگیری'&&!demo.state.salesFollowups.some(f=>f.leadId===l.id&&f.status!=='open')));
+  const leads=demo.state.leads.filter(l=>(actor==='all'||l.owner===actor)&&matches(l.receivedDate||String(l.history?.[0]?.at||'').slice(0,10))&&(queue==='unanswered'?/بی ?پاسخ|بی‌پاسخ/.test(l.sheetResult||l.result||''):ccState(l).q.new));
   for(const l of leads){const row=el('tr'),name=el('td'),cell=el('td');name.append(action(person(l.personId),()=>openOperatorLead(l,'saleswork'),'row-open'));cell.append(action('ثبت نتیجه',()=>openOperatorLead(l,'saleswork'),'text-button'));row.dataset.leadId=l.id;row.append(name,el('td',l.owner),el('td',l.receivedDate?dayLabel(l.receivedDate):'—'),el('td',queue==='unanswered'?'بی‌پاسخ':'بدون نتیجه'),cell);body.append(row);}
  }else if(queue==='no_show'){
   for(const a of demo.state.appointments.filter(a=>a.status==='no_show'&&(actor==='all'||a.owner===actor)&&matches(a.date))){const row=el('tr'),cell=el('td');cell.append(action('تنظیم نوبت مجدد',()=>edit(a),'text-button'));row.append(el('td',person(a.personId)),el('td',a.owner),el('td',dayLabel(a.date)),el('td','عدم حضور'),cell);body.append(row);}
@@ -126,8 +126,13 @@ function renderSalesWork() {
    { const cs=demo.state.cases.filter(c=>c.personId===lead.personId); if(demo.state.appointments.some(x=>x.personId===lead.personId&&x.status==='arrived')||demo.state.surgeries.some(x=>cs.some(c=>c.id===x.caseId)&&['completed','planned'].includes(x.status)))continue; }
    const ready=new Date(f.dueAt)<=new Date(demo.now()),row=el('tr'),name=el('td'),cell=el('td'),form=el('form',undefined,'followup-inline'),pick=el('select'),note=el('input'),save=el('button','ثبت پیگیری','refresh-button');
    // نتیجهٔ پیگیری مثل «نتیجه اولیه» از فهرست کشویی؛ توضیح اختیاری. نوبت مطب ← مستقیم نوبت‌دهی.
-   options(pick,[{id:'',name:'نتیجهٔ تماس'},...(callCenterOptions['نتیجه اولیه']||[]).map(v=>({id:v,name:v}))]);pick.required=true;pick.setAttribute('aria-label','نتیجهٔ پیگیری');note.maxLength=250;note.placeholder='توضیح (اختیاری)';note.setAttribute('aria-label','توضیح پیگیری');save.type='submit';save.disabled=!ready;form.append(pick,note,save);
-   form.addEventListener('submit',event=>{event.preventDefault();try{const text=`${pick.value}${note.value.trim()?` · ${note.value.trim()}`:''}`;demo.recordSalesFollowup(f.id,text);lead.sheetResult=pick.value;renderAll();message('demo-sales-queue-status','پیگیری ثبت شد؛ موعد بعدی ۴۸ ساعت بعد است.');if(/نوبت مطب|نوبت کلینیک/.test(pick.value))beginBooking(lead,/[اآ]مپول/.test(pick.value)?'ampoule':/درمانی/.test(pick.value)?'therapeutic':'obesity');}catch(e){message('demo-sales-queue-status',e.message,true);}});
+   options(pick,[{id:'',name:'نتیجهٔ تماس'},...(callCenterOptions['نتیجه اولیه']||[]).map(v=>({id:v,name:v}))]);pick.required=true;pick.setAttribute('aria-label','نتیجهٔ پیگیری');note.maxLength=250;note.placeholder='توضیح (اختیاری)';note.setAttribute('aria-label','توضیح پیگیری');save.type='submit';save.disabled=!ready;
+   const values = {}, financial = financeConsultFields(values); financial.hidden = true;
+   pick.addEventListener("change", () => { financial.hidden = pick.value !== "مشاوره مالی"; });
+   form.append(pick, note, financial, save);
+   form.addEventListener('submit',event=>{event.preventDefault();try{const text=`${pick.value}${note.value.trim()?` · ${note.value.trim()}`:''}`;const consultNote = callConsultNote(pick.value, values, note.value.trim());
+   demo.recordSalesFollowup(f.id,text);consultFromCallResult(lead,pick.value,consultNote);
+   lead.sheetResult=pick.value;Object.assign(lead.sheetData ||= {},values);renderAll();message('demo-sales-queue-status','پیگیری ثبت شد؛ موعد بعدی ۴۸ ساعت بعد است.');if(/نوبت مطب|نوبت کلینیک/.test(pick.value))beginBooking(lead,/[اآ]مپول/.test(pick.value)?'ampoule':/درمانی/.test(pick.value)?'therapeutic':/زیبایی/.test(pick.value)?'beauty':lead.service==='ampoule'?'ampoule':'obesity');}catch(e){message('demo-sales-queue-status',e.message,true);}});
    row.dataset.leadId=lead.id;name.append(action(person(lead.personId),()=>openOperatorLead(lead,'saleswork'),'row-open'));cell.append(form);row.append(name,el('td',lead.owner),el('td',timestamp(f.dueAt)),el('td',`پیگیری ${faDigits(f.attempt)} · ${ready?'سررسیدشده':'آینده'}`),cell);body.append(row);
   }
  }

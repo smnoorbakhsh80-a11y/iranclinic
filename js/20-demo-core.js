@@ -122,7 +122,7 @@ function dateRangeControl(state, onChange, label = "بازهٔ تاریخ") {
   const box = el("div", undefined, "range-control");
   const pl = el("label", label), preset = el("select"); options(preset, rangePresets.map(([id, name]) => ({ id, name })), state.preset); pl.append(preset);
   const field = (text, key) => {
-    const l = el("label", text), input = el("input"); input.inputMode = "numeric"; input.placeholder = state.preset === "all" ? "بدون محدودیت" : "۱۴۰۵/۰۸/۰۱"; input.value = jalaliText(state[key]);
+    const l = el("label", text), input = el("input"); input.inputMode = "numeric"; input.dataset.date = "1"; input.placeholder = state.preset === "all" ? "بدون محدودیت" : "۱۴۰۵/۰۸/۰۱"; input.value = jalaliText(state[key]);
     input.addEventListener("change", () => {
       try { state[key] = input.value.trim() ? parseSheetDate(input.value) : ""; state.preset = "custom"; input.classList.remove("invalid"); onChange(); }
       catch (e) { input.classList.add("invalid"); input.title = e.message; }
@@ -136,7 +136,7 @@ function dateRangeControl(state, onChange, label = "بازهٔ تاریخ") {
 // A single Persian day with previous/next/today.
 function dayControl(label, iso, onChange) {
   const box = el("div", undefined, "range-control day-control"), l = el("label", label), input = el("input");
-  input.inputMode = "numeric"; input.value = jalaliText(iso); input.placeholder = "۱۴۰۵/۰۸/۲۵";
+  input.dataset.date = "1"; input.inputMode = "numeric"; input.value = jalaliText(iso); input.placeholder = "۱۴۰۵/۰۸/۲۵";
   input.addEventListener("change", () => { try { onChange(parseSheetDate(input.value) || todayISO); } catch (e) { input.classList.add("invalid"); input.title = e.message; } });
   l.append(input);
   box.append(action("روز قبل", () => onChange(addDays(iso, -1)), "text-button"), l, action("روز بعد", () => onChange(addDays(iso, 1)), "text-button"), action("امروز", () => onChange(todayISO), "text-button"));

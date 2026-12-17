@@ -73,3 +73,23 @@ def write_denied(perms, change, exists):
             return False  # ثبت مالی عمل (اتاق قوتی)
         return bool(change.get("del")) or (coll in ("fin.vouchers", "fin.banks") and exists)
     return False
+
+
+def sales_owner(user):
+    staff = user.get("staffId")
+    if user.get("role") not in {"callcenter", "sales_lead"} and staff != "abdollahi":
+        return None
+    return {"mohseni": "محسنی‌پور", "salmani": "سلمانی", "abdollahi": "مسئول آمپول"}.get(staff, user.get("name") or staff)
+
+
+def sales_snapshot(base, owner, overrides):
+    state = base["state"].copy()
+    owners = {r["id"]: r.get("owner") for r in state["leads"]}
+    owners.update(overrides)
+    mine = {key for key, value in owners.items() if value == owner}
+    state["leads"] = [r for r in state["leads"] if r["id"] in mine]
+    state["intakes"] = [r for r in state["intakes"] if r.get("leadId") in mine]
+    state["salesFollowups"] = [r for r in state["salesFollowups"] if r.get("leadId") in mine]
+    refs = {ref for r in state["leads"] + state["intakes"] for ref in r.get("sourceRefs", [])}
+    state["sourceRecords"] = [r for r in state["sourceRecords"] if r.get("stage") not in {"sales", "lead", "ampoule"} or r["id"] in refs]
+    return {**{k: v for k, v in base.items() if k != "digest"}, "state": state, "salesScoped": True}

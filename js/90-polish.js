@@ -42,7 +42,7 @@ async function loadAbanReview(){
  status.textContent='در حال دریافت اطلاعات محلی آبان…';
  try{
   if(!abanSnapshot){const response=await fetch('/api/aban-review',{cache:'no-store'});if(!response.ok)throw Error('برای بازبینی داده‌های واقعی، محیط محلی آبان را باز کنید: http://localhost:8002/#abanreview');abanSnapshot=await response.json();}
-  root.replaceChildren();const {records,summary}=abanSnapshot;
+  root.replaceChildren();const records=abanSnapshot.records || abanSnapshot.state?.sourceRecords || [], summary=abanSnapshot.summary;
   const audit=el('details',undefined,'panel');
   audit.append(el('summary','وضعیت منابع و موارد نیازمند بررسی'),el('p',`${faDigits(summary.linkStatus.phone_conflict_review||0)} ردیف با تعارض نام/شماره و ${faDigits(summary.linkStatus.manual_review_no_key||0)} ردیف بدون کلید تماس معتبر؛ این موارد ادغام نشده‌اند.`));
   audit.append(dataTable(['فایل / تب','ردیف آبان','وضعیت'],summary.sources.map(x=>[`${x.file} / ${x.tab||''}`,faDigits(x.counts?.month_rows||0),x.status==='read_blocked'?'خواندن فایل ناموفق':x.status==='tab_missing_in_export'?'تب در خروجی موجود نیست':x.schemaDrift?'تغییر سرستون؛ تطبیق لازم است':'خوانده شد']),'منبعی نیست'));
@@ -122,14 +122,25 @@ function loadAbanWorkflow(){
  if(!abanWorkflowLoading)abanWorkflowLoading=readAbanWorkflow().then(result=>{if(!result)abanWorkflowLoading=null;return result;});
  return abanWorkflowLoading;
 }
+function loadSalesBaseline(payload) {
+  demo.people.splice(0, demo.people.length, ...payload.people);
+  for (const [k,v] of Object.entries(payload.state)) {
+    if (Array.isArray(demo.state[k]) && Array.isArray(v)) demo.state[k].splice(0, demo.state[k].length, ...v);
+    else demo.state[k] = v;
+  }
+  for (const key of ["sources", "supportOwners", "surgeryTypes"]) demo[key].splice(0, demo[key].length, ...payload[key]);
+  demo.roomChoices["نوع بیمه"] = payload.insurance;
+  demo.services.unknown = "خدمت در CRM مشخص نشده"; demo.stages.unknown = ["برای بررسی"]; demo.appointmentCategories.unknown = "خدمت نامشخص";
+  return {leads:demo.state.leads.length, people:demo.people.length};
+}
 async function readAbanWorkflow(){
  const notice=document.querySelector('.notice p');if(notice)notice.textContent='در حال اتصال اطلاعات آبان به گردش کار پنل…';
  try{
   // دادهٔ پایه بزرگ است؛ اگر اتصال وسط کار قطع شد، تا سه بار دوباره گرفته می‌شود.
   let payload=null;for(let attempt=1;attempt<=3&&!payload;attempt++){try{const response=await fetch('/api/aban-review',{cache:'no-store'});if(response.status===401)throw Error('برای دیدن اطلاعات بیماران وارد شوید.');if(!response.ok)throw Error('دادهٔ آبان دریافت نشد.');payload=await response.json();}catch(e){if(attempt===3||/وارد شوید/.test(e.message))throw e;if(notice)notice.textContent=`اتصال کند است؛ تلاش دوباره (${attempt+1} از ۳)…`;await new Promise(r=>setTimeout(r,2000*attempt));}}
   if(payload.externalImport&&typeof clearDemoSamples==='function')clearDemoSamples();
-  const imported=importAbanWorkflow(demo,payload);demo.remapSupportOwners?.();demo.dedupeImported?.();demo.state.sourceOverview=payload.summary.overview;
-  if(payload.externalImport){
+  const imported=payload.salesScoped ? loadSalesBaseline(payload) : importAbanWorkflow(demo,payload);demo.remapSupportOwners?.();demo.dedupeImported?.();demo.state.sourceOverview=payload.summary.overview;
+  if(payload.externalImport || payload.salesScoped){
    hydrateAbanCsvFinance(demo,fin);
    for(const [kind,records] of Object.entries(demo.state.sheetBeauty)) beauty.data[kind].splice(0,beauty.data[kind].length,...records);
    beautyState.view='all';
@@ -149,7 +160,7 @@ async function readAbanWorkflow(){
   Object.assign(doctorsState,{preset:'all',from:'',to:'',status:'all',ready:true,open:null});
   dailySupportDay='2026-11-16';supportLogsAllMonth=true;byId('demo-support-date').value=todayISO;byId('daily-contact-mode').value='free';byId('demo-support-filter').value='all';byId('demo-support-case-filter').value='all';
   resetForm();
-  if(payload.externalImport){
+  if(payload.externalImport || payload.salesScoped){
    const days=demo.state.appointments.filter(a=>a.crmSource&&a.date>='2026-10-23'&&a.date<='2026-11-21').map(a=>a.date).sort(),last=days.at(-1)||'2026-11-21';
    bookingState.month=jalaliMonthStart('2026-11-01');bookingState.day=last;surgeryCalendarMonth=bookingState.month;roomCalendarMonth=bookingState.month;
    byId('demo-clinic-day').value=last;byId('demo-doctor-day').value=todayISO;admittedState.day=last;byId('view-appointments').dataset.mode='calendar';

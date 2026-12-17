@@ -33,14 +33,20 @@ function drawPicker() {
   for (const d of days) { const b = action(faDigits(Number(sheetDate(d).slice(8))), () => { pickerFor.value = sheetDate(d); pickerFor.dispatchEvent(new Event("input", { bubbles: true })); pickerFor.dispatchEvent(new Event("change", { bubbles: true })); closePicker(); }, `jp-day${d === todayISO ? " today" : ""}${d === cur ? " selected" : ""}`); grid.append(b); }
   pickerBox.append(grid, action("امروز", () => { pickerFor.value = sheetDate(todayISO); pickerFor.dispatchEvent(new Event("change", { bubbles: true })); closePicker(); }, "text-button jp-today"));
 }
-document.addEventListener("focusin", e => {
+function showDatePicker(e) {
   const t = e.target; if (!isDateField(t)) { if (pickerBox && !pickerBox.contains(t)) closePicker(); return; }
-  if (pickerFor === t) return; closePicker(); pickerFor = t;
+  if (pickerFor === t || !t.isConnected) return; closePicker(); pickerFor = t;
   let base = todayISO; try { base = parseSheetDate(t.value) || todayISO; } catch {} pickerMonth = jalaliMonthStart(base);
   pickerBox = el("div", undefined, "jalali-picker"); pickerBox.setAttribute("role", "dialog"); pickerBox.setAttribute("aria-label", "انتخاب تاریخ");
-  document.body.append(pickerBox); const r = t.getBoundingClientRect(); pickerBox.style.top = `${scrollY + r.bottom + 4}px`; pickerBox.style.left = `${Math.max(8, Math.min(innerWidth - 268, scrollX + r.right - 260))}px`;
+  (t.closest("dialog[open]") || document.body).append(pickerBox); const r = t.getBoundingClientRect(); pickerBox.style.top = `${scrollY + r.bottom + 4}px`; pickerBox.style.left = `${Math.max(8, Math.min(innerWidth - 268, scrollX + r.right - 260))}px`;
   drawPicker();
-});
+  const height = pickerBox.getBoundingClientRect().height;
+  pickerBox.style.position = "fixed";
+  pickerBox.style.top = Math.max(4, Math.min(innerHeight - height - 4, r.bottom + 4)) + "px";
+  pickerBox.style.left = Math.max(4, Math.min(innerWidth - 268, r.right - 260)) + "px";
+}
+document.addEventListener("focusin", showDatePicker);
+document.addEventListener("click", e => { if (isDateField(e.target)) showDatePicker(e); });
 document.addEventListener("mousedown", e => { if (pickerBox && !pickerBox.contains(e.target) && e.target !== pickerFor) closePicker(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closePicker(); });
 // فیلدهای تاریخ میلادی مرورگر (type=date) ← کادر شمسی با تقویم؛ مقدار ISO در همان فیلد پنهان می‌ماند تا کد قبلی بدون تغییر کار کند.

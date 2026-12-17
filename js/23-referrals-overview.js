@@ -49,13 +49,15 @@ const leadQueueFilters={owner:"all",show:"new",q:""};
 function renderLeadQueues(){
   function queue(root,leads,amp){
     root.replaceChildren();
+    const mine = typeof leadsMyOwner === "function" ? leadsMyOwner() : "all";
+    if (mine !== "all") leads = leads.filter(l => l.owner === mine || (amp && !l.owner));
     const controls=el("div",undefined,"panel list-filters"),show=el("select"),sl=el("label","نمایش"),search=el("input"),ql=el("label","جست‌وجو");search.value=leadQueueFilters.q;search.maxLength=40;
-    options(show,[{id:"all",name:`همهٔ لیدها (${faDigits(leads.length)})`},{id:"new",name:`بدون نتیجه (${faDigits(leads.filter(l=>!demo.hasLeadResult(l.id)).length)})`},{id:"done",name:`دارای نتیجه (${faDigits(leads.filter(l=>demo.hasLeadResult(l.id)).length)})`}],leadQueueFilters.show);sl.append(show);
+    options(show,[{id:"all",name:`همهٔ لیدها (${faDigits(leads.length)})`},{id:"new",name:`بدون نتیجه (${faDigits(leads.filter(l=>ccState(l).q.new).length)})`},{id:"done",name:`دارای نتیجه (${faDigits(leads.filter(l=>!ccState(l).q.new).length)})`}],leadQueueFilters.show);sl.append(show);
     show.addEventListener("change",()=>{leadQueueFilters.show=show.value;renderLeadQueues();});search.placeholder="نام یا شماره";search.setAttribute("aria-label","جست‌وجوی لید");search.addEventListener("change",()=>{leadQueueFilters.q=search.value;renderLeadQueues();});ql.append(search);controls.append(sl);
-    if(!amp){const label=el("label","کال‌سنتر"),select=el("select");select.id="lead-queue-owner";options(select,[{id:"all",name:"همهٔ کارشناسان"},...demo.owners],leadQueueFilters.owner);select.addEventListener("change",()=>{leadQueueFilters.owner=select.value;renderLeadQueues();});label.append(select);controls.append(label);leads=leads.filter(l=>leadQueueFilters.owner==="all"||l.owner===leadQueueFilters.owner);}
+    if(!amp && mine === "all"){const label=el("label","کال‌سنتر"),select=el("select");select.id="lead-queue-owner";options(select,[{id:"all",name:"همهٔ کارشناسان"},...demo.owners],leadQueueFilters.owner);select.addEventListener("change",()=>{leadQueueFilters.owner=select.value;renderLeadQueues();});label.append(select);controls.append(label);leads=leads.filter(l=>leadQueueFilters.owner==="all"||l.owner===leadQueueFilters.owner);}
     controls.append(ql);root.append(controls);
     const t=normalizeDigits(leadQueueFilters.q).trim();
-    leads=leads.filter(l=>(leadQueueFilters.show==="all"||(leadQueueFilters.show==="new")===!demo.hasLeadResult(l.id))&&(!t||String(demo.people.find(p=>p.id===l.personId)?.name||"").includes(t)||normalizeDigits(String(demo.people.find(p=>p.id===l.personId)?.phone||"")).includes(t)));
+    leads=leads.filter(l=>(leadQueueFilters.show==="all"||(leadQueueFilters.show==="new")===ccState(l).q.new)&&(!t||String(demo.people.find(p=>p.id===l.personId)?.name||"").includes(t)||normalizeDigits(String(demo.people.find(p=>p.id===l.personId)?.phone||"")).includes(t)));
     const wrap=el("div",undefined,"panel list-table"),table=el("table",undefined,"bt-table"),thead=el("thead"),tr=el("tr"),body=el("tbody");
     for(const title of ["تاریخ لید","نام","شماره تماس","منبع","خدمت درخواستی","توضیحات ستایش / فاطمه","BMI",amp?"مسئول":"کال‌سنتر مسئول","وضعیت","عملیات"]){const th=el("th",title);th.scope="col";tr.append(th);}thead.append(tr);table.append(thead,body);wrap.append(table);root.append(wrap);
     const open=l=>{try{openOperatorLead(l,amp?"ampoulepool":"surgeryleads");}catch(e){message(amp?"cc-pool-status":"cc-surgery-status",e.message,true);}};

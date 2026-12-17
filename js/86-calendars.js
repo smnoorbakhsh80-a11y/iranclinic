@@ -161,12 +161,22 @@ function agendaItems(me) {
   if (["room", "management"].includes(unit)) for (const s of demo.state.surgeries) if (s.status === "planned") out.push({ kind: "surgery", date: s.date, text: `${person(demo.state.cases.find(c => c.id === s.caseId)?.personId)} · ${s.type}`, go: () => openUnifiedRoom(s.caseId) });
   return out.filter(x => x.date).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
 }
+function openDeskAgenda() {
+  const dialog = el("dialog", undefined, "desk-agenda-panel");
+  dialog.setAttribute("aria-label", "تقویم من");
+  const panel = el("div"); panel.id = "desk-agenda-root";
+  dialog.append(action("بستن تقویم", () => dialog.close(), "p-btn"), panel);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), {once:true});
+  document.addEventListener("clinic:view", () => { if (dialog.open) dialog.close(); }, {once:true});
+  dialog.showModal(); renderMyAgenda();
+}
 function renderMyAgenda() {
-  const root = byId("myagenda-root"); if (!root) return; root.replaceChildren(); agState.month ||= jalaliMonthStart(todayISO);
+  const root = byId("desk-agenda-root") || byId("myagenda-root"); if (!root) return; root.replaceChildren(); agState.month ||= jalaliMonthStart(todayISO);
   const me = internal.me, items = agendaItems(me), mine = ((demo.state.myAgenda ||= {})[me] ||= []);
   const box = el("section", undefined, "panel sched-month agenda"); box.append(el("p", `کارهای تاریخ‌دار ${staffName(me)} از همهٔ بخش‌های پنل. روی هر روز بزنید تا کارهای همان روز را ببینید یا کار تازه اضافه کنید.`, "muted"), monthNav(agState, renderMyAgenda));
   const legend = el("div", undefined, "dept-chips"); for (const [k, [n, c]] of Object.entries(AG_KINDS)) if (items.some(x => x.kind === k)) { const s = el("span", `${n} (${faDigits(items.filter(x => x.kind === k && !x.done).length)})`, "dept-chip on"); s.style.setProperty("--hue", c); legend.append(s); } box.append(legend);
-  box.append(monthGrid(agState.month, d => { const list = items.filter(x => x.date === d), late = d < todayISO && list.some(x => !x.done && x.kind !== "reminder"), c = action("", () => { agState.pick = agState.pick === d ? null : d; renderMyAgenda(); setTimeout(() => byId("myagenda-root")?.querySelector(".agenda-day")?.scrollIntoView({ block: "nearest" }), 30); }, `mcal-day${d === todayISO ? " today" : ""}${d < todayISO ? " past" : ""}${agState.pick === d ? " picked" : ""}${late ? " late" : ""}`);
+  box.append(monthGrid(agState.month, d => { const list = items.filter(x => x.date === d), late = d < todayISO && list.some(x => !x.done && x.kind !== "reminder"), c = action("", () => { agState.pick = agState.pick === d ? null : d; renderMyAgenda(); setTimeout(() => root.querySelector(".agenda-day")?.scrollIntoView({ block: "nearest" }), 30); }, `mcal-day${d === todayISO ? " today" : ""}${d < todayISO ? " past" : ""}${agState.pick === d ? " picked" : ""}${late ? " late" : ""}`);
     c.dataset.day = d; c.append(el("b", faDigits(Number(sheetDate(d).slice(8))), "mcal-num"));
     for (const x of list.slice(0, 4)) { const it = el("span", `${x.time ? `${faDigits(x.time)} ` : ""}${x.text}`, `mcal-item${x.done ? " done" : ""}`); it.style.setProperty("--hue", AG_KINDS[x.kind][1]); c.append(it); }
     if (list.length > 4) c.append(el("span", `و ${faDigits(list.length - 4)} مورد دیگر`, "mcal-more")); return c; }));

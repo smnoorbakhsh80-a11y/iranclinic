@@ -4,6 +4,7 @@
 import argparse
 import base64
 import datetime
+from functools import lru_cache
 import getpass
 import gzip
 import hashlib
@@ -321,6 +322,20 @@ def _nb_origin():
 
 
 # نسخهٔ بدون واریزی‌های عمل از دادهٔ آبان، برای نقش‌های غیرمالی؛ با تغییر فایل دوباره ساخته می‌شود.
+@lru_cache(maxsize=1)
+def _load_sales_base(snapshot, cache, source_time, cache_time):
+    base = json.loads(cache.read_bytes())
+    if base["digest"] != hashlib.sha256(snapshot.read_bytes()).hexdigest():
+        raise ValueError("اطلاعات پایهٔ فروش به‌روز نیست.")
+    return base, {r["id"]: r.get("owner") for r in base["state"]["leads"]}
+
+
+def _sales_base():
+    snapshot = PROJECT_ROOT / ".local/aban-review.json"
+    cache = snapshot.with_name("sales-baseline.json")
+    return _load_sales_base(snapshot, cache, snapshot.stat().st_mtime_ns, cache.stat().st_mtime_ns)
+
+
 _ABAN_PUBLIC_CACHE = {}
 _GZ_CACHE = {}
 
@@ -1688,6 +1703,16 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             # هر نقش فقط دادهٔ مجاز خودش را می‌گیرد (access.py).
             perms = ["*"] if self._is_manager() else auth.perms_of(auth.user_role(u))
+            owner = access.sales_owner(u)
+            if owner:
+                try:
+                    base, _ = _sales_base()
+                    data = access.sales_snapshot(base, owner, self.store.lead_owners())
+                except (OSError, ValueError):
+                    self._send(503, '{"error":"Sales baseline unavailable"}', "application/json")
+                    return
+                self._send(200, json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
+                return
             kind = access.profile(perms)
             gz_key = ("aban", snapshot.stat().st_mtime_ns, kind)
             if kind == "all":
@@ -1771,6 +1796,22 @@ class PortalHandler(BaseHTTPRequestHandler):
             q = dict(parse_qsl(urlsplit(self.path).query))
             since = int(q["since"]) if q.get("since", "").isdigit() else 0
             body = self.store.pull(since, self._store_allowed)
+            owner = access.sales_owner(u)
+            if owner:
+                try:
+                    _, baseline = _sales_base()
+                except (OSError, ValueError):
+                    self._send(503, '{"error":"Sales baseline unavailable"}', "application/json")
+                    return
+                owners = dict(baseline, **self.store.lead_owners())
+                for ch in body["changes"]:
+                    coll, value = ch["c"], ch.get("d") or {}
+                    if coll not in {"demo.state.leads", "demo.state.intakes", "demo.state.salesFollowups"} or ch.get("del"):
+                        continue
+                    key = ch["id"] if coll == "demo.state.leads" else value.get("leadId") if isinstance(value, dict) else None
+                    if owners.get(key) != owner:
+                        ch.pop("d", None)
+                        ch["del"] = True
             self._send(200, json.dumps(body, ensure_ascii=False), "application/json; charset=utf-8")
             return
         if path == "/api/ads-sheet":
@@ -2039,7 +2080,9 @@ class PortalHandler(BaseHTTPRequestHandler):
                 self._send(400, json.dumps({"error": "بستهٔ اصلاح مالی پذیرش معتبر نیست."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
             try:
-                res = self.store.push_checked(u["username"], ok, atomic=correction) if ok else {"version": self.store.version(), "applied": [], "conflicts": []}
+                owner = access.sales_owner(u)
+                base_owners = _sales_base()[1] if owner and any(ch["c"] == "demo.state.leads" for ch in ok) else None
+                res = self.store.push_checked(u["username"], ok, atomic=correction, lead_owner=owner, baseline_owners=base_owners) if ok else {"version": self.store.version(), "applied": [], "conflicts": []}
             except portal_store.StoreError as exc:
                 self._send(400, json.dumps({"error": str(exc)}, ensure_ascii=False), "application/json; charset=utf-8")
                 return

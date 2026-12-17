@@ -72,15 +72,17 @@ if (typeof renderAdmitted === "function") renderAdmitted = (orig => function (..
 
 // ── ۵. پیش‌نمایش لید متناسب با مرحله + خلاصهٔ فشردهٔ پرونده (نه جعبه‌های بزرگ جدا) ──
 function leadStageOf(l, s) {
+  if (s.q.docs && !s.planned && !s.done && !s.q.booked) return "docs";
   const q = typeof leadsState === "object" ? leadsState.queue : "";
   if (["docs", "noshow", "booked", "waiting", "operated", "noanswer"].includes(q) && s.q?.[q]) return q;
   if (s.a?.status === "no_show") return "noshow";
   if (s.planned) return "waiting";
   if (s.done) return "operated";
   if (s.a && ["booked", "arrived"].includes(s.a.status)) return "booked";
-  const res = String(l.result || "") + " " + String((typeof sheetValues === "function" ? Object.values(sheetValues(l) || {}).join(" ") : ""));
+  const res = s.result;
   if (/تکمیل مدارک/.test(res)) return "docs";
-  if (/بی ?‌?پاسخ/.test(l.result || "")) return "noanswer";
+  if (s.q.ghouti || s.q.onlineDoctor) return "referral";
+  if (/بی ?‌?پاسخ/.test(res || "")) return "noanswer";
   return "";
 }
 function lqLeadSummary(l, s) {
@@ -112,7 +114,7 @@ function leadStageBox(l, s, stage) {
     const have = new Set(intake.data.docs.filter(d => d.personId === l.personId && d.status !== "rejected").map(d => d.docType));
     const need = intake.docTypes.filter(t => t.id !== "other"), got = need.filter(t => have.has(t.id)).length;
     box.append(el("h3", `مدارک لازم · ${faDigits(got)} از ${faDigits(need.length)}`));
-    const ul = el("ul", undefined, "lq-docs"); for (const t of need) ul.append(el("li", t.name, have.has(t.id) ? "done" : "open")); box.append(ul);
+    const ul = el("ul", undefined, "lq-docs"); for (const t of need) ul.append(el("li", t.name + (have.has(t.id) ? " · دریافت شده" : " · ناقص"), have.has(t.id) ? "done" : "open")); box.append(ul);
     box.append(el("p", got < need.length ? "موارد ناقص را از بیمار بخواهید؛ بارگذاری از «پروندهٔ کامل»." : "همهٔ مدارک رسیده است؛ نوبت مطب بدهید.", "muted"));
     return box;
   }
@@ -135,6 +137,14 @@ function leadStageBox(l, s, stage) {
     if (items.length) { const ul = el("ul", undefined, "lq-docs"); for (const i of items) ul.append(el("li", i.label, i.done ? "done" : "open")); box.append(ul); }
     return box;
   }
+  if (stage === "referral") {
+    const type = s.q.ghouti ? "remote" : "surgeon";
+    const consult = demo.state.consults.filter(c => c.leadId === l.id && c.type === type).at(-1);
+    box.append(el("h3", s.result));
+    if (consult) box.append(el("p", [consult.owner, consultStatus[consult.status], consult.note].filter(Boolean).join(" · ")));
+    return box;
+  }
+  if (stage === "operated") { box.append(el("h3", "عمل انجام شده"), el("p", [dayLabel(s.done.actualDate || s.done.date), s.done.type, s.done.supportOwner].filter(Boolean).join(" · "))); return box; }
   if (stage === "noanswer") { let n = ""; try { n = typeof leadFuOf === "function" ? leadFuOf(l, s) : ""; } catch {} box.append(el("h3", "بی‌پاسخ"), el("p", n ? `${n}؛ فردا دوباره تماس بگیرید.` : "فردا دوباره تماس بگیرید.", "muted")); return box; }
   return null;
 }

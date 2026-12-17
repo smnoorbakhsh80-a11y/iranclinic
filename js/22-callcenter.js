@@ -18,6 +18,7 @@ function parseSheetDate(text){
   throw new Error("این روز در تقویم شمسی وجود ندارد.");
 }
 function openOperatorLead(lead,returnView=null){
+  if (typeof leadsMyOwner === "function" && leadsMyOwner() !== "all" && leadsMyOwner() !== lead.owner) throw new Error("این لید به شما تخصیص ندارد.");
   if(!lead.owner)throw new Error("ابتدا لید آمپول را بردارید.");
   lead.sheetAccepted=true;const view=ownerView(lead.owner);(ccView[view] ||= {preset:"all",from:"",to:"",queue:"all",source:"all",open:null}).open=lead.id;ccView[view].returnView=returnView;ccView[view].mode=null;navigateToView(view);if(!demo.state.importedAban)renderOperatorSheets();
   const record=byId(`${view}-table`).querySelector(`.cc-record[data-lead-id="${lead.id}"]`);record?.scrollIntoView({block:"start"});record?.querySelector('[data-field="شرح مکالمه"], [data-field="توضیحات"]')?.focus({preventScroll:true});
@@ -37,6 +38,30 @@ function sheetValues(l){
 const EXIT_GENERIC=/^(عدم تمایل|سایر|کنسل)$/;
 const EXIT_FROM_RESULT=[[/هزینه/,"قیمت"],[/رفت و آمد|شهرستانی/,"مسافت"],[/جای دیگر/,"رقیب"],[/ترس/,"ترس"],[/مخالفت|موارد پزشکی|کیس عمل نیست/,"سایر"]];
 const NEEDS_REASON=/نیازمند پیگیری|نیاز به پیگیری|عدم تمایل|کنسلی بخاطر هزینه|تماس مجدد/;
+function financeConsultFields(values) {
+  const box = el("fieldset", undefined, "consult-finance");
+  box.append(el("legend", "مشاوره مالی"));
+  for (const key of ["مبلغ اولیه", "توضیحات مالی"]) {
+    const label = el("label", key === "مبلغ اولیه" ? "مبلغ اولیه (تومان)" : key);
+    const input = el(key === "مبلغ اولیه" ? "input" : "textarea");
+    if (key === "مبلغ اولیه") input.inputMode = "numeric";
+    input.value = values[key] || "";
+    input.addEventListener("input", () => { values[key] = input.value; });
+    label.append(input); box.append(label);
+  }
+  return box;
+}
+function callConsultNote(raw, values, note) {
+  if (raw === "مشاوره مالی") {
+    const amount = normalizeDigits(String(values["مبلغ اولیه"] || "")).replace(/[,٬]/g, "").trim();
+    const explanation = String(values["توضیحات مالی"] || "").trim();
+    if (!/^\d+$/.test(amount) || !Number.isSafeInteger(Number(amount)) || Number(amount) <= 0 || !explanation)
+      throw new Error("مبلغ اولیه به تومان و توضیحات مالی را وارد کنید.");
+    values["مبلغ اولیه"] = amount;
+    return [amount + " تومان", explanation, note].filter(Boolean).join(" · ");
+  }
+  return note;
+}
 function saveOperatorRow(lead,values,view,goBooking=false){
   const isAmp=lead.owner==="مسئول آمپول",firstRaw=values[isAmp?"نتیجه فعلی":"نتیجه اولیه"] || "";
   // نتیجهٔ آخرین پیگیری (نهایی، بعد اولیه) اگر نوبت مطب باشد، همان مسیر نوبت‌دهی را می‌رود؛ نه فقط نتیجهٔ تماس اول.
@@ -56,11 +81,13 @@ function saveOperatorRow(lead,values,view,goBooking=false){
   let due="";if(follow && dated){due=parseSheetDate(dated);if(due<new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(demo.now())))throw new Error("تاریخ پیگیری نباید در گذشته باشد.");if(demo.state.salesFollowups.some(f=>f.leadId===lead.id && f.status==="done") && !demo.state.salesFollowups.some(f=>f.leadId===lead.id && f.status==="open"))throw new Error("سه پیگیری انجام شده؛ نیازمند تصمیم مسئول است.");}
   for(const [field,value] of Object.entries(values))if(field.startsWith("تاریخ") && value && !["تاریخ دریافت لید","تاریخ ورود (شمسی)","تاریخ ثبت در دایرکت (از لید ستایش)","تاریخ نوبت"].includes(field))parseSheetDate(value);
   if(booking && ((/جراحی/.test(raw)&&lead.service!=="surgery") || (/[اآ]مپول/.test(raw)&&lead.service!=="ampoule")))throw new Error("نوع نوبت با خدمت این لید هم‌خوان نیست؛ خدمت درست را انتخاب کنید.");
-  if(booking && /تغذیه/.test(raw))throw new Error("مسیر نوبت تغذیه هنوز ساخته نشده است.");
+
+  if(booking && /زیبایی/.test(raw) && lead.service !== "beauty")throw new Error("نوبت زیبایی را برای لید با خدمت زیبایی ثبت کنید.");
   if(booking && /درمانی/.test(raw) && lead.service!=="surgery")throw new Error("نوبت درمانی برای لید جراحی است.");
+  const consultNote = callConsultNote(raw, values, note);
   const referTo=/ارجاع به پشتیبانی/.test(raw)?"support":/ارجاع زیبایی/.test(raw)?"beauty":"";
   if(referTo)demo.refer(lead.personId,referTo,`کال‌سنتر · ${isAmp?"عبداللهی":lead.owner}`,note,lead.service);
-  if(typeof consultFromCallResult==="function")consultFromCallResult(lead,raw,note); // مشاوره‌ها و پیگیری بیمار (42-patient-work.js)
+  if(typeof consultFromCallResult==="function")consultFromCallResult(lead,raw,consultNote); // مشاوره‌ها و پیگیری بیمار (42-patient-work.js)
   if(raw){const result=booking?"نوبت کلینیک":follow?"نیاز به پیگیری":raw==="عدم تمایل"?raw:"سایر";
     demo.consult(lead.id,result,{height:faToEn(values["قد"] || lead.consultation.height || ""),weight:faToEn(values["وزن"] || lead.consultation.weight || ""),insurance:["دارد","ندارد"].includes(values["بیمه پایه"])?values["بیمه پایه"]:"ثبت نشده",supplementary:["دارد","ندارد"].includes(values["بیمه تکمیلی"])?values["بیمه تکمیلی"]:"ثبت نشده",note});
     if(due)demo.setFollowupDate(lead.id,due);
@@ -71,7 +98,7 @@ function saveOperatorRow(lead,values,view,goBooking=false){
   if(EXIT_GENERIC.test(raw)||exitAuto)lead.exitReason=exitGiven||exitAuto;else delete lead.exitReason;
   lead.sheetData={...values};lead.sheetResult=raw;if(values["توضیح نتیجه"])lead.resultNote=String(values["توضیح نتیجه"]).trim();sheetDrafts.set(lead.id,{...values});
   renderAll();message(`${view}-status`,follow?(due?"تماس و تاریخ پیگیری ثبت شد.":"تماس ثبت شد؛ پیگیری با فاصلهٔ ۴۸ ساعت در صف قرار گرفت."):"اطلاعات این ردیف ثبت شد.");
-  if(booking && goBooking)beginBooking(lead,/درمانی/.test(raw)?"therapeutic":/[اآ]مپول/.test(raw)?"ampoule":"obesity");
+  if(booking && goBooking)beginBooking(lead,/درمانی/.test(raw)?"therapeutic":/[اآ]مپول/.test(raw)?"ampoule":/زیبایی/.test(raw)?"beauty":/تغذیه/.test(raw)?"nutrition":lead.service==="ampoule"?"ampoule":"obesity");
 }
 // Call-center workspace. First a filtered list (date + queue + source); a click opens one full patient record.
 const ccView = {};
@@ -125,6 +152,9 @@ const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00Z`) - new Date(`${b
 // A result counts as recorded whether it came from this page (sheetResult) or from a consult saved elsewhere.
 function ccResult(l) {
   if (l.sheetResult) return l.sheetResult;
+  const saved = l.sheetData?.["نتیجه فعلی"] || l.sheetData?.["نتیجه اولیه"];
+  if (saved) return saved;
+  if (l.result === "نوبت کلینیک") return "نوبت مطب";
   if (!l.history.some(h => h.text.startsWith("نتیجهٔ تماس"))) return "";
   return ({ "نوبت کلینیک": "نوبت مطب", "بی‌پاسخ": "بی پاسخ", "نیاز به پیگیری": "نیازمند پیگیری مجدد" })[l.result] || l.result;
 }
@@ -138,7 +168,7 @@ function ccState(l) {
   const done = surgeries.find(s => s.status === "completed"), planned = surgeries.find(s => s.status === "planned");
   const missed = a && (a.status === "no_show" || (a.status === "booked" && a.date < todayISO)) && dayDiff(todayISO, a.date) <= 7;
   const received = l.receivedDate || tehranDay(l.history[0].at);
-  const q = { all:true,today: !!open && tehranDay(open.dueAt) <= todayISO && !(a?.status === "arrived" || done || planned), new: !result, noanswer: /بی پاسخ|بی‌پاسخ/.test(result), booked: !!a && ["booked", "arrived"].includes(a.status) && !missed, docs: /تکمیل مدارک/.test(result), noshow: !!missed, operated: !!done, waiting: !!planned };
+  const q = { all:true,today: !!open && tehranDay(open.dueAt) <= todayISO && !(a?.status === "arrived" || done || planned), new: !result && !a && !done && !planned && !open, ghouti: result === "ارجاع به قوتی", onlineDoctor: ["ارجاع ویزیت آنلاین دکتر", "مشاوره انلاین جراحی"].includes(result), noanswer: /بی پاسخ|بی‌پاسخ/.test(result), booked: !!a && ["booked", "arrived"].includes(a.status) && !missed, docs: /تکمیل مدارک/.test(result), noshow: !!missed, operated: !!done, waiting: !!planned };
   return { result, open, a, done, planned, received, q };
 }
 // Each queue is filtered on its own relevant date within the chosen range.
@@ -150,7 +180,7 @@ function ccMatches(s, queue, r) {
   if (queue === "fu48" && s.open?.scheduleType === "dated") return false;
   if (queue === "fudated" && s.open?.scheduleType !== "dated") return false;
   if (["today", "fu48", "fudated"].includes(queue)) return !!s.open && (!r.to || tehranDay(s.open.dueAt) <= r.to) && (r.preset === "today" || !r.from || tehranDay(s.open.dueAt) >= r.from);
-  if (["new", "noanswer", "docs"].includes(queue)) return inRange(s.received, r);
+  if (["new", "noanswer", "docs", "ghouti", "onlineDoctor"].includes(queue)) return inRange(s.received, r);
   if (queue === "booked") return inRange(s.a?.date, r);
   if (queue === "noshow") return (!r.from || s.a.date >= r.from) && (!r.to || s.a.date <= r.to);
   if (queue === "waiting") return inRange(s.planned?.date, r);
@@ -162,6 +192,7 @@ function ccStatusTag(s) {
   if (s.done) return el("span", "عمل شده", "tag cc-tag-booked");
   if (s.planned) return el("span", `در انتظار عمل · ${dayLabel(s.planned.date)}`, "tag cc-tag-follow");
   if (s.q.booked) return el("span", "نوبت گرفته", "tag cc-tag-booked");
+  if (s.q.docs) return el("span", "تکمیل مدارک", "tag cc-tag-follow");
   if (s.q.today) return el("span", `پیگیری ${s.open?.scheduleType === "dated" ? "تاریخ‌دار" : "۴۸ ساعته"} · نوبت ${faDigits(s.open?.attempt || 1)}`, "tag cc-tag-due");
   if (!s.result) return el("span", "بدون نتیجه", "tag cc-tag-new");
   return el("span", s.result, "tag neutral");
@@ -182,7 +213,7 @@ function ccControl(l, f, values, view, amp, readonly, record) {
     input.value = values[f] || "";
     if (input.tagName === "TEXTAREA") input.maxLength = 300;
     else if (["قد", "وزن", "تعداد تزریق انجام‌شده"].includes(f)) { input.type = "number"; input.min = 0; input.step = f.includes("تعداد") ? 1 : "any"; }
-    else if (f.startsWith("تاریخ")) { input.placeholder = f.includes("پیگیری") ? "خالی = ۴۸ ساعت" : "۱۴۰۵/۰۸/۲۴"; input.inputMode = "numeric"; }
+    else if (f.startsWith("تاریخ")) { input.dataset.date = "1"; input.placeholder = f.includes("پیگیری") ? "خالی = ۴۸ ساعت" : "۱۴۰۵/۰۸/۲۴"; input.inputMode = "numeric"; }
   }
   const capture = () => { values[f] = input.value; sheetDrafts.set(l.id, { ...values });
     // BMI بلافاصله از قد و وزن (اعداد فارسی هم)
@@ -192,6 +223,8 @@ function ccControl(l, f, values, view, amp, readonly, record) {
     capture();
     if (f !== "نتیجه اولیه" && f !== "نتیجه فعلی") return;
     // باکس دوم: توضیح اجباری برای نتیجه‌های نیازمند علت
+    const financial = record.querySelector(".consult-finance");
+    if (financial) financial.hidden = input.value !== "مشاوره مالی";
     let reason = record.querySelector(".result-reason");
     if (NEEDS_REASON.test(input.value)) {
       if (!reason) { reason = el("label", undefined, "bt-field bt-wide result-reason"); const box = el("textarea"); box.maxLength = 300; box.required = true; box.value = values["توضیح نتیجه"] || ""; box.addEventListener("input", () => { values["توضیح نتیجه"] = box.value; sheetDrafts.set(l.id, { ...values }); }); reason.append(el("span", "توضیح نتیجه (اجباری)"), box); input.closest("label, .bt-field, div")?.after(reason); }
@@ -234,6 +267,7 @@ function ccRecord(l, view, owner, amp, adapt, readonly, fields) {
     }
     set.append(grid); record.append(set);
   }
+  const financeFields = financeConsultFields(values); financeFields.hidden = s.result !== "مشاوره مالی"; record.append(financeFields);
   const rest = fields.filter(f => !placed.has(f));
   if (rest.length) {
     // ستون‌های خودکار شیت جمع‌شده زیر پرونده؛ با یک کلیک باز می‌شود (دکمهٔ جدای بالای صفحه حذف شد).
@@ -273,6 +307,7 @@ function renderOperatorSheets() {
   for (const [view, owner] of Object.entries(operatorViews)) {
     if(demo.state.importedAban&&document.querySelector(".view.active")?.id!==`view-${view}`)continue;
     const root = byId(`${view}-table`), showAuto = root.classList.contains("show-automatic"); root.replaceChildren();
+    if (typeof leadsMyOwner === "function" && leadsMyOwner() !== "all" && leadsMyOwner() !== owner) continue;
     const state = ccView[view] ||= { preset: "all", from: "", to: "", queue: "today", source: "all", open: null }; // پیش‌فرض: پیگیری‌های سررسید تا امروز (قاعدهٔ طراحی)
     const amp = owner === "مسئول آمپول", adapt = f => owner === "محسنی‌پور" ? ({ "تاریخ پیگیری اولیه": "تاریخ پیگیری", "نتیجه پیگیری اولیه": "نتیجه پیگیری" }[f] || f) : f;
     const fields = amp ? ampouleSheetFields : callCenterFields.map(adapt);
@@ -379,7 +414,7 @@ function ccNewLead(view, owner) {
     dupBox.hidden = !p; if (!p) return;
     dupBox.replaceChildren(el("span", `این شماره قبلاً ثبت شده: ${p.name}${lead ? ` · مسئول ${lead.owner || "—"}` : ""}. `),
       action("انتخاب همین مراجع", () => { personSelect.value = p.id; updateIdentity(); dupBox.hidden = true; }, "text-button"));
-    if (lead && typeof openOperatorLead === "function") dupBox.append(action("باز کردن پروندهٔ قبلی", () => openOperatorLead(lead, view), "text-button"));
+    if (lead && (leadsMyOwner() === "all" || lead.owner === leadsMyOwner()) && typeof openOperatorLead === "function") dupBox.append(action("باز کردن پروندهٔ قبلی", () => openOperatorLead(lead, view), "text-button"));
   });
   updateIdentity();
   const date = field(amp ? "تاریخ ورود (شمسی)" : "تاریخ دریافت لید", el("input")); date.value = sheetDate(todayISO); date.inputMode = "numeric";
@@ -403,12 +438,16 @@ function ccNewLead(view, owner) {
       const pid = personSelect.value || demo.registerPerson({name:nameInput.value, phone:normalizeDigits(phoneInput.value)}).id;
       const h = Number(faToEn(hgt.value)), w = Number(faToEn(wgt.value)), bmi = h >= 80 && w >= 20 ? (w / ((h / 100) ** 2)).toFixed(1) : "";
       const svc = amp || /آمپول/.test(req.value) ? "ampoule" : /زیبایی/.test(req.value) ? "beauty" : "surgery";
-      const r = demo.ingest(pid, source.value, demo.owners.includes(owner) ? owner : demo.owners[0], svc === "beauty" ? "surgery" : svc, pid, { note: note.value, receivedDate: received, keepReceiver: !amp, bmi });
+      const r = demo.ingest(pid, source.value, demo.owners.includes(owner) ? owner : demo.owners[0], svc, pid, { note: note.value, receivedDate: received, keepReceiver: !amp, bmi });
       if (!r.duplicate) { r.lead.intake = { ...(r.lead.intake || {}), "درخواست": req.value, "پیج": page.value, "کانال ورود": chan.value, "فوریت": urg.value, "BMI": bmi }; if (h && w) Object.assign(r.lead.consultation ||= {}, { height: String(h), weight: String(w) }); }
       if (r.duplicate) { message(`${view}-status`, "این مراجع قبلاً ثبت شده؛ مسئول قبلی حفظ شد و لید تکراری ساخته نشد.", true); return; }
       if (!r.lead.owner) demo.claimAmpoule(r.lead.id, "عبداللهی");
       if (kind) r.lead.sheetData = { ...(r.lead.sheetData || {}), "نوع لید": kind.value };
-      r.lead.sheetAccepted = true; state.mode = null; renderAll(); openOperatorLead(r.lead);
+      r.lead.sheetAccepted = true; state.mode = null; renderAll();
+      if (leadsMyOwner() !== "all" && r.lead.owner !== leadsMyOwner()) {
+        navigateToView("leads"); message("leads-status", "لید برای " + r.lead.owner + " ثبت شد."); return;
+      }
+      openOperatorLead(r.lead);
       message(`${view}-status`, "لید ثبت شد؛ پرونده برای ثبت تماس باز است.");
     } catch (e) { message(`${view}-status`, e.message, true); }
   });

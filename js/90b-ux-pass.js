@@ -335,10 +335,10 @@ renderDesk = (orig => function () {
 titles.leads = "لیدها"; VIEW_ICON.leads = "users";
 if (typeof patientViewPerms === "object") patientViewPerms.leads = ["sales", "ampoule"];
 const leadsState = { preset: "today", ...rangeFor("today"), queue: "today", owner: null, source: "all", service: "all" };
-const LEADS_QUEUES = [["today", "پیگیری امروز", "phone-call"], ["new", "بدون نتیجه", "sparkles"], ["noanswer", "بی‌پاسخ", "bell"], ["docs", "تکمیل مدارک", "file-text"], ["booked", "نوبت گرفته", "calendar-days"], ["noshow", "عدم حضور", "user"], ["waiting", "در انتظار عمل", "stethoscope"], ["all", "همه", "list-checks"]];
+const LEADS_QUEUES = [["today", "پیگیری امروز", "phone-call"], ["new", "بدون نتیجه", "sparkles"], ["noanswer", "بی‌پاسخ", "bell"], ["docs", "تکمیل مدارک", "file-text"], ["booked", "نوبت گرفته", "calendar-days"], ["noshow", "عدم حضور", "user"], ["waiting", "در انتظار عمل", "stethoscope"], ["ghouti", "ارجاع به قوتی", "user"], ["onlineDoctor", "ویزیت آنلاین دکتر", "stethoscope"], ["all", "همه", "list-checks"]];
 function leadsMyOwner() {
-  if (internal.me === "abdollahi") return "مسئول آمپول";
-  const me = myName(); return demo.state.leads.some(l => l.owner === me) ? me : "all";
+  if ((!session.demo && session.user?.role === "manager" && session.user.staffId === internal.me) || (session.demo && internal.me === "manager")) return "all";
+  return ({ abdollahi: "مسئول آمپول", mohseni: "محسنی‌پور", salmani: "سلمانی" })[internal.me] || myName();
 }
 // لیدها، عین نمونهٔ دمو: صف‌های کپسولی، کارت جدول با فیلترهای تراشه‌ای و شمار، ستون گرمی و قدم بعد، پیش‌نمایش کناری.
 const AV_TONES = 5;
@@ -358,7 +358,7 @@ function chipSelect(prefix, key, list, onChange, state = leadsState) {
 }
 function renderLeads() {
   const root = byId("leads-root"); if (!root) return; root.replaceChildren();
-  if (leadsState.owner === null) leadsState.owner = leadsMyOwner();
+  if (leadsMyOwner() !== "all" || leadsState.owner === null) leadsState.owner = leadsMyOwner();
   leadsState.warm ||= "all";
   const st = demo.state, owners = [...new Set(st.leads.map(l => l.owner).filter(Boolean))], sources = [...new Set(st.leads.map(l => l.source).filter(Boolean))];
   const pool = st.leads.filter(l => (leadsState.owner === "all" || l.owner === leadsState.owner) && (leadsState.source === "all" || l.source === leadsState.source) && (leadsState.service === "all" || l.service === leadsState.service));
@@ -367,6 +367,11 @@ function renderLeads() {
   const head = el("div", undefined, "lq-head");
   const links = el("div", undefined, "lq-links");
   for (const [v, t] of [["surgeryleads", "تقسیم لید جراحی"], ["ampoulepool", "لیدهای آمپول بدون مسئول"]]) if (typeof canView !== "function" || canView(v)) links.append(action(t, () => navigateToView(v), "text-button"));
+  const newViews = Object.entries(operatorViews).filter(([v, owner]) => canView(v) && (leadsMyOwner() === "all" || leadsMyOwner() === owner));
+  for (const [view, owner] of newViews) links.prepend(action(newViews.length === 1 ? "ثبت لید جدید" : "ثبت لید · " + owner, () => {
+    Object.assign(ccView[view] ||= {preset:"all", source:"all", queue:"all"}, { mode:"new", open:null, returnView:"leads" });
+    navigateToView(view);
+  }, "p-btn primary"));
   head.append(links);
   // صف‌ها
   const qs = el("div", undefined, "lq-row"); qs.setAttribute("role", "tablist"); qs.setAttribute("aria-label", "صف لیدها");
@@ -385,6 +390,7 @@ function renderLeads() {
     chipSelect("مسئول", "owner", [...(mine !== "all" ? [{ id: mine, name: "لیدهای من" }] : []), { id: "all", name: "همه" }, ...owners.filter(o => o !== mine).map(o => ({ id: o, name: o }))], renderLeads),
     chipSelect("گرمی", "warm", [{ id: "all", name: "همه" }, { id: "hot", name: "داغ" }, { id: "warm", name: "گرم" }, { id: "cold", name: "سرد" }], renderLeads),
     chipSelect("خدمت", "service", [{ id: "all", name: "همه" }, ...Object.entries(demo.services).map(([id, name]) => ({ id, name }))], renderLeads));
+  if (mine !== "all") filters.querySelector('[aria-label="مسئول"]')?.remove();
   const range = dateRangeControl(leadsState, renderLeads, "بازه"); range.classList.add("lq-range"); range.classList.toggle("is-custom", leadsState.preset === "custom"); filters.append(range);
   filters.append(el("span", `${faDigits(list.length)} لید${list.length > 300 ? " · ۳۰۰ مورد اول" : ""}`, "lq-total"));
   const xl = action("خروجی اکسل", () => byId("view-leads").querySelector(".data-tools button.refresh-button")?.click(), "text-button lq-xl"); filters.append(xl);
@@ -411,6 +417,7 @@ function renderLeads() {
 }
 // پیش‌نمایش کناری لید: تماس، نتیجه، پیگیری بعدی، یادداشت؛ «پروندهٔ کامل» همان فرم کامل کارشناس است.
 function openLeadDrawer(l) {
+  if (leadsMyOwner() !== "all" && l.owner !== leadsMyOwner()) return;
   if (!l.owner) { message("leads-status", "این لید هنوز مسئول ندارد؛ از «لیدهای آمپول بدون مسئول» آن را بردارید.", true); return; }
   closeLeadDrawer(true);
   const amp = l.owner === "مسئول آمپول", resF = amp ? "نتیجه فعلی" : "نتیجه اولیه", noteF = amp ? "توضیحات" : "شرح مکالمه";
@@ -434,10 +441,11 @@ function openLeadDrawer(l) {
   let chosen = cur[resF] || "";
   const more = el("select", undefined, "lq-more"); more.setAttribute("aria-label", "نتیجهٔ دیگر"); options(more, [{ id: "", name: "نتیجهٔ دیگر…" }, ...all.filter(v => !top.includes(v)).map(v => ({ id: v, name: v }))], top.includes(chosen) ? "" : chosen);
   const day = { iso: "" };
-  const paint = () => { for (const b of opts.querySelectorAll("button")) { const on = b.dataset.v === chosen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } };
-  for (const v of top) { const b = el("button", v, "opt"); b.type = "button"; b.dataset.v = v; b.addEventListener("click", () => { chosen = v; more.value = ""; paint(); if (/بی ?پاسخ/.test(v) && !day.iso) setDay(addDaysIso(todayISO, 1)); }); opts.append(b); }
-  more.addEventListener("change", () => { if (more.value) { chosen = more.value; paint(); } });
-  fs.append(opts, more); body.append(fs); paint();
+  const financial = financeConsultFields(cur);
+  const paint = () => { financial.hidden = chosen !== "مشاوره مالی"; for (const b of opts.querySelectorAll("button")) { const on = b.dataset.v === chosen; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } };
+  for (const v of top) { const b = el("button", v, "opt"); b.type = "button"; b.dataset.v = v; b.addEventListener("click", () => { chosen = v; more.value = ""; paint(); if (/نوبت مطب|نوبت کلینیک/.test(v)) { save.click(); return; } if (/بی ?پاسخ/.test(v) && !day.iso) setDay(addDaysIso(todayISO, 1)); }); opts.append(b); }
+  more.addEventListener("change", () => { if (more.value) { chosen = more.value; paint(); if (/نوبت مطب|نوبت کلینیک/.test(chosen)) save.click(); } });
+  fs.append(opts, more); body.append(fs, financial); paint();
   const dayWrap = el("div", undefined, "lq-day");
   const setDay = iso => { day.iso = iso; dayWrap.replaceChildren(dayControl("پیگیری بعدی", iso, v => { day.iso = v; })); };
   let iso0 = ""; try { iso0 = cur[dateF] ? parseSheetDate(cur[dateF]) : ""; } catch {} setDay(iso0); body.append(dayWrap);
@@ -448,10 +456,10 @@ function openLeadDrawer(l) {
     if (!chosen) { err.hidden = false; err.textContent = "نتیجهٔ تماس را انتخاب کنید."; return; }
     const values = { ...cur, [resF]: chosen }; if (day.iso) values[dateF] = sheetDate(day.iso);
     if (note.value.trim()) values[noteF] = [cur[noteF], note.value.trim()].filter(Boolean).join(" | ");
-    try { saveOperatorRow(l, values, ownerView(l.owner)); closeLeadDrawer(); renderLeads(); v5Toast(`نتیجهٔ تماس ${name} ثبت شد.`); }
+    try { saveOperatorRow(l, values, ownerView(l.owner), true); closeLeadDrawer(); renderLeads(); v5Toast(`نتیجهٔ تماس ${name} ثبت شد.`); }
     catch (e) { err.hidden = false; err.textContent = `${e.message} برای جزئیات «پروندهٔ کامل» را باز کنید.`; }
   }, "refresh-button");
-  const full = action("پروندهٔ کامل", () => { closeLeadDrawer(); try { openOperatorLead(l, "leads"); } catch (e) { message("leads-status", e.message, true); } }, "text-button");
+  const full = action("پروندهٔ کامل", () => { closeLeadDrawer(); try { const file = demo.state.cases.find(c => c.personId === l.personId && c.service === l.service); if (file && canView("patientfiles")) openCase(file.id); else openOperatorLead(l, "leads"); } catch (e) { message("leads-status", e.message, true); } }, "text-button");
   btns.append(save, full); body.append(btns);
   d.append(hd, body); scrim.addEventListener("click", () => closeLeadDrawer());
   d.addEventListener("keydown", e => { if (e.key === "Escape") closeLeadDrawer(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save.click(); });
@@ -669,6 +677,7 @@ ccRecord = (orig => function (l, view, owner, amp) {
   const quick = el("fieldset", undefined, "bt-section cc-quick"), grid = el("div", undefined, "bt-grid");
   const lg = el("legend", "ثبت سریع تماس"); lg.append(el("small", " · Ctrl+Enter برای ثبت")); quick.append(lg);
   fields.forEach(f => grid.append(f)); quick.append(grid);
+  const finance = record.querySelector(".consult-finance"); if (finance) quick.append(finance);
   const draftNote = el("small", "", "cc-draft-note"); draftNote.setAttribute("aria-live", "polite"); quick.append(draftNote);
   if (ccDraftsLive() && sheetDrafts.has(l.id)) draftNote.textContent = "پیش‌نویس قبلی شما برگردانده شد.";
   record.addEventListener("input", () => { if (ccDraftsLive()) draftNote.textContent = "پیش‌نویس ذخیره شد."; });

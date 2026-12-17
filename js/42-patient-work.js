@@ -27,7 +27,7 @@ function createPatientAutomation(d, today) {
   const products = ["پودر پروتئین", "پودر وی", "مولتی‌ویتامین", "کلسیم و ویتامین D", "سایر مکمل"];
   const sessionStages = [[14, "۲ هفته"], [45, "۱.۵ ماه"], [90, "۳ ماه"], [180, "۶ ماه"], [270, "۹ ماه"]];
   const sessionChecklist = ["اطلاع‌رسانی جلسه", "بارگذاری آزمایشات", "ثبت عوارض", "نسخهٔ قرص و مکمل", "ارسال مکمل"];
-  const callResultMap = { "مشاوره انلاین جراحی": "surgeon", "مشاوره مالی": "finance", "مشاوره انلاین تغذیه": "nutrition" };
+  const callResultMap = { "ارجاع به قوتی": "remote", "ارجاع ویزیت آنلاین دکتر": "surgeon", "مشاوره انلاین جراحی": "surgeon", "مشاوره مالی": "finance", "مشاوره انلاین تغذیه": "nutrition" };
 
   // گروه تغذیهٔ هر بیمار از وضعیت واقعی خودش: برنامهٔ عمل باز ← قبل عمل؛ عمل‌شده ← بعد عمل؛ آمپول ← آمپول؛ بقیه آنلاین.
   function nutritionGroupFor(personId) {

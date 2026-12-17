@@ -148,7 +148,7 @@ async function startSession() {
   if (btn && /ورود مدیر/.test(btn.textContent)) { btn.textContent = session.demo ? "حساب من" : session.user.name; btn.onclick = ev => { ev.preventDefault(); ev.stopImmediatePropagation(); navigateToView("account"); }; }
   session.authorized = true;
   // برچسب محیط (درخواست مالی ۱۴۰۵/۰۹/۲۱): «آزمایشی» فقط در دمو؛ در پنل اصلی روشن است که ثبت‌ها واقعی و دائمی‌اند.
-  { const live = !session.demo, brand = document.querySelector(".brand small, header small"), foot = document.querySelector(".sidebar-bottom span:last-child");
+  { const live = !session.demo, brand = document.querySelector(".brand small"), foot = document.querySelector(".sidebar-bottom span:last-child");
     if (brand) brand.textContent = live ? "محیط عملیاتی" : "دمو · دادهٔ ساختگی";
     if (foot) foot.textContent = live ? "ثبت‌ها واقعی‌اند و روی سرور ذخیره می‌شوند" : "دمو: دادهٔ ساختگی؛ چیزی ذخیره نمی‌شود";
     document.body.classList.toggle("env-live", live); }
@@ -167,6 +167,7 @@ async function startSession() {
   document.body.classList.toggle("overview-allowed", session.demo || session.user?.role === "manager");
   const active = location.hash.slice(1).split("/")[0] || "mydesk";
   applyPermNav(); if (!location.hash || !canView(active)) navigateToView("mydesk");
+  else if (active === "mydesk") renderDesk();
   else if (active === "beautyfile" && typeof renderBeautyFile === "function") renderBeautyFile();
 }
 
