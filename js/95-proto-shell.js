@@ -564,3 +564,77 @@ function pageCta(view) {
 }
 document.addEventListener("clinic:view", e => setTimeout(() => pageCta(e.detail), 0));
 setTimeout(() => pageCta(document.querySelector(".view.active")?.id?.slice(5)), 300);
+
+// ── منوی دوستونه (درخواست مدیر ۱۴۰۵/۰۹/۲۶، مثل نمونهٔ ارسالی): ستون باریک آیکن بخش‌ها + ستون صفحه‌های همان بخش با شمارنده ──
+// در صفحهٔ پهن هر دو ستون همیشه دیده می‌شوند؛ در صفحهٔ متوسط ستون صفحه‌ها با زدن آیکن باز و با انتخاب صفحه بسته می‌شود؛ موبایل همان نوار پایین است.
+const SUB_ICON = { mydesk: "list-checks", leads: "phone-call", instagramleads: "message-square-text", websiteintake: "inbox", consults: "clipboard-list", appointments: "calendar-days", clinicday: "activity", schedule: "wrench", reception: "clipboard-list", admitted: "users", patientfiles: "folder-open", intake: "file-text", billing: "wallet", patientaccount: "briefcase", nutrition: "salad", groupsessions: "users", ampoulefile: "syringe", hospital: "user", doctors: "stethoscope", preopcheck: "flask-conical", doctor: "heart-pulse", patientfinance: "wallet", surgerycontrol: "list-checks", supportvisits: "stethoscope", postop: "phone-call", chat: "message-square-text", letters: "mail", minutes: "file-text", planner: "calendar-days", admin: "briefcase", overview: "layout-dashboard", targets: "activity", mgmtreport: "chart-column", reportsmgmt: "chart-column", myreport: "chart-column", unitreports: "file-text" };
+// شمارنده‌های کار باز هر صفحه؛ هر کدام جدا محافظت می‌شود تا خطای یکی منو را نشکند.
+const SUB_COUNT = {
+  leads: () => { const own = typeof leadsMyOwner === "function" ? leadsMyOwner() : "all", r = { preset: "today", ...rangeFor("today") }; return demo.state.leads.filter(l => own === "all" || l.owner === own).filter(l => ccMatches(ccState(l), "today", r)).length; },
+  appointments: () => demo.state.appointments.filter(a => a.date === todayISO && a.status === "booked").length,
+  admitted: () => demo.state.receptions.filter(r => String(r.at || "").slice(0, 10) === todayISO).length,
+  patientfinance: () => demo.state.surgeries.filter(s => s.status === "planned" && !s.finance).length,
+  doctor: () => demo.operationQueue(todayISO, "due").length,
+  postop: () => demo.state.followups.filter(f => f.status !== "done" && String(f.dueDate || f.due || "").slice(0, 10) <= todayISO).length,
+  referrals: () => (demo.state.deptReferrals || []).filter(r => r.status === "open" && (r.assignee ? r.assignee === internal.me : r.to === myUnit())).length,
+};
+const subCount = v => { try { const n = SUB_COUNT[v]?.(); return Number.isFinite(n) ? n : 0; } catch { return 0; } };
+let subHub = null;
+function renderSubPanel(h) {
+  let panel = byId("p-sub");
+  if (!panel) { panel = el("aside", undefined, "p-sub"); panel.id = "p-sub"; panel.setAttribute("aria-label", "صفحه‌های بخش"); document.body.append(panel); }
+  const active = document.querySelector(".view.active")?.id?.slice(5);
+  h ||= (active && hubOf(active)) || HUBS[0]; subHub = h;
+  const head = el("header", undefined, "p-sub-head"), ic = el("span", undefined, "p-sub-ic"); ic.append(icon(h.ic)); head.append(ic, el("h2", h.t));
+  const body = el("div", undefined, "p-sub-body");
+  for (const [label, pages] of h.g || [["", h.v]]) {
+    const choices = pages.filter(v => v !== "myreport" && viewOk(v)); if (!choices.length) continue;
+    const group = el("section", undefined, "p-sub-group"); if (label) group.append(el("h3", label));
+    for (const view of choices) {
+      const a = el("a", undefined, "p-sub-link"); a.href = `#${view}`; a.dataset.view = view;
+      a.append(icon(SUB_ICON[view] || h.ic), el("span", TAB_LABEL[view] || titles[view] || view));
+      const n = subCount(view); if (n) a.append(el("b", faDigits(n), "p-sub-n"));
+      if (view === active) a.setAttribute("aria-current", "page");
+      a.addEventListener("click", e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); document.body.classList.remove("p-sub-open"); navigateToView(view); });
+      group.append(a);
+    }
+    body.append(group);
+  }
+  const pair = DEPARTMENT_REPORTS[h.id];
+  if (pair && viewOk("myreport") && (can("reports") || can(pair[1]))) {
+    const a = action("", () => { document.body.classList.remove("p-sub-open"); departmentReport = { hub: h, tab: pair[0] }; navigateToView("myreport"); }, "p-sub-link p-sub-report");
+    a.append(icon("chart-column"), el("span", "گزارش این بخش")); if (active === "myreport" && departmentReport?.hub === h) a.setAttribute("aria-current", "page"); body.append(a);
+  }
+  const tools = document.querySelector(".sidebar-tools"); if (tools && tools.parentElement !== panel) panel.append(tools);
+  panel.replaceChildren(head, body, ...(tools ? [tools] : []));
+}
+// زدن آیکن بخش در ستون باریک: صفحه‌های همان بخش در ستون کناری؛ در صفحهٔ پهن اولین صفحهٔ بخش هم باز می‌شود.
+openHub = (orig => function (h, trigger) {
+  if (!trigger?.closest?.(".sidebar") || !document.body.classList.contains("p-rail")) return orig(h, trigger);
+  if (!hubViews(h).length) return;
+  renderSubPanel(h); protoRailMark(h);
+  const wide = matchMedia("(min-width: 1101px)").matches, active = document.querySelector(".view.active")?.id?.slice(5);
+  if (h.id === "today") { document.body.classList.remove("p-sub-open"); navigateToView("mydesk"); return; }
+  if (wide) { if (!(active && hubOf(active) === h)) navigateToView(hubViews(h)[0]); }
+  else document.body.classList.add("p-sub-open");
+})(openHub);
+function protoRailMark(h) { for (const b of document.querySelectorAll(".sidebar [data-hub]")) b.classList.toggle("on", b.dataset.hub === h?.id); }
+// عنوان صفحه بالای هر صفحه (نام بخش · نام صفحه)
+function protoPageTitle() {
+  const view = document.querySelector(".view.active"); if (!view) return;
+  const v = view.id.slice(5), h = hubOf(v); let t = byId("p-page-title");
+  if (!t) { t = el("div", undefined, "p-page-title"); t.id = "p-page-title"; }
+  if (v === "mydesk") { t.remove(); return; }
+  t.replaceChildren(el("small", h?.t || ""), el("h1", TAB_LABEL[v] || titles[v] || ""));
+  view.prepend(t);
+}
+function protoRail() {
+  if (!document.body.classList.contains("proto-shell")) return;
+  document.body.classList.add("p-rail");
+  for (const b of document.querySelectorAll(".sidebar .p-hub")) { const t = b.querySelector("span")?.textContent || b.textContent; b.title = t; b.setAttribute("aria-label", t); }
+  const ref = document.querySelector(".sidebar .sidebar-referrals"); if (ref && !ref.querySelector("svg")) { ref.replaceChildren(icon("arrow-left-right"), el("span", "ارجاع‌ها")); ref.title = "ارجاع‌ها"; ref.setAttribute("aria-label", "ارجاع‌ها"); const n = subCount("referrals"); if (n) ref.append(el("b", faDigits(n), "p-rail-n")); }
+  renderSubPanel(); protoPageTitle();
+}
+renderProtoNav = (orig => function (...a) { const out = orig.apply(this, a); protoRail(); return out; })(renderProtoNav);
+document.addEventListener("clinic:view", () => { if (!document.body.classList.contains("p-rail")) return; renderSubPanel(); protoPageTitle(); });
+if (document.readyState !== "loading") protoRail();

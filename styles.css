@@ -3854,3 +3854,53 @@ html:root body.proto-shell .sidebar { overflow-y: auto; overscroll-behavior: con
 html:root body.proto-shell .sidebar > * { flex-shrink: 0; }
 html:root body.proto-shell .sidebar .sidebar-tools .internal-me { flex: 1 1 100%; min-inline-size: 0; display: grid; gap: 4px; color: #b8cbe5; font-size: 12px; }
 html:root body.proto-shell .sidebar .sidebar-tools .internal-me select { inline-size: 100%; min-inline-size: 0; }
+
+/* ── منوی دوستونه (۱۴۰۵/۰۹/۲۶): ستون آیکن ۷۶ پیکسل + ستون صفحه‌ها ۲۳۲ پیکسل؛ سرمه‌ای تیره با تأکید روشن ── */
+.p-sub { display: none; }
+@media (min-width: 701px) {
+  html:root body.p-rail .sidebar { inline-size: 76px; padding: 14px 8px; gap: 6px; align-items: center; background: #0e1830; }
+  html:root body.p-rail .sidebar .brand { padding: 0 0 8px; justify-content: center; }
+  html:root body.p-rail .sidebar .brand .clinic-brand-logo { width: 48px; height: 48px; }
+  html:root body.p-rail .sidebar .p-nav, html:root body.p-rail .sidebar .p-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; inline-size: 100%; padding: 0; border: 0; }
+  html:root body.p-rail .sidebar .p-foot { margin-block-start: auto; padding-block-start: 10px; border-block-start: 1px solid rgba(255,255,255,.08); }
+  html:root body.p-rail .sidebar .p-hub { position: relative; inline-size: 52px; min-block-size: 48px; justify-content: center; padding: 0; border-radius: 14px; background: transparent; }
+  html:root body.p-rail .sidebar .p-hub > span:not(.ico), html:root body.p-rail .sidebar .p-hub > span:last-child:not(:first-child) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html:root body.p-rail .sidebar .p-hub svg { inline-size: 22px; block-size: 22px; }
+  html:root body.p-rail .sidebar .p-hub:hover { background: rgba(255,255,255,.07); }
+  html:root body.p-rail .sidebar .p-hub.on { background: rgba(245, 196, 66, .14); box-shadow: inset -3px 0 0 #f5c442; }
+  html:root body.p-rail .sidebar .p-hub.on svg { color: #f5c442; }
+  html:root body.p-rail .sidebar .p-me { justify-content: center; padding: 4px; }
+  html:root body.p-rail .sidebar .p-me > span:last-child { display: none; }
+  html:root body.p-rail .main-content { margin-right: 76px; }
+  body.p-rail .p-sub { position: fixed; inset-block: 0; inset-inline-start: 76px; z-index: 4; display: flex; flex-direction: column; inline-size: 232px; padding: 18px 12px; overflow-y: auto; overscroll-behavior: contain; background: #16233d; color: #e8eef9; border-inline-start: 1px solid rgba(255,255,255,.06); }
+  .p-sub-head { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; margin-block-end: 8px; border-block-end: 1px solid rgba(255,255,255,.08); }
+  .p-sub-head h2 { margin: 0; font-size: 16px; color: #fff; }
+  .p-sub-ic { display: grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 11px; background: rgba(245,196,66,.14); color: #f5c442; }
+  .p-sub-group { display: grid; gap: 2px; margin-block-end: 12px; }
+  .p-sub-group h3 { margin: 6px 10px 4px; color: #8fa3c4; font-size: 12px; font-weight: 600; }
+  .p-sub-link { display: flex; align-items: center; gap: 10px; min-block-size: 42px; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: #d7e1f2; font: inherit; font-size: 14px; text-decoration: none; text-align: start; cursor: pointer; transition: background .15s, color .15s; }
+  .p-sub-link svg { flex: none; inline-size: 18px; block-size: 18px; color: #8fa3c4; }
+  .p-sub-link span { flex: 1; }
+  .p-sub-link:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .p-sub-link[aria-current="page"] { background: rgba(245,196,66,.12); color: #f5c442; font-weight: 700; }
+  .p-sub-link[aria-current="page"] svg { color: #f5c442; }
+  .p-sub-n { min-inline-size: 24px; padding: 2px 7px; border-radius: 8px; background: rgba(255,255,255,.1); color: #fff; font-size: 12px; text-align: center; }
+  .p-sub-link[aria-current="page"] .p-sub-n { background: #f5c442; color: #16233d; }
+  .p-sub-report { margin-block-start: 4px; border: 1px dashed rgba(255,255,255,.14); }
+  .p-sub .sidebar-tools { margin-block-start: auto; padding-block-start: 12px; border-block-start: 1px solid rgba(255,255,255,.08); }
+  .p-page-title { margin: 0 0 18px; }
+  .p-page-title small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .p-page-title h1 { margin: 2px 0 0; color: var(--green); font-size: 22px; font-weight: 800; }
+}
+@media (min-width: 1101px) { html:root body.p-rail .main-content { margin-right: 308px; } }
+@media (min-width: 701px) and (max-width: 1100px) {
+  body.p-rail .p-sub { visibility: hidden; opacity: 0; transform: translateX(-12px); transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s; box-shadow: -12px 0 30px rgba(10, 20, 40, .25); }
+  body.p-rail.p-sub-open .p-sub { visibility: visible; opacity: 1; transform: none; transition: opacity .18s ease, transform .18s ease; }
+}
+@media (prefers-reduced-motion: reduce) { body.p-rail .p-sub, .p-sub-link { transition: none; } }
+@media (min-width: 701px) {
+  html:root body.p-rail .sidebar .sidebar-referrals { color: #d7e1f2; }
+  html:root body.p-rail .sidebar .p-rail-n { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-inline-size: 18px; padding: 0 4px; border-radius: 9px; background: #f5c442; color: #16233d; font-size: 11px; line-height: 18px; text-align: center; }
+  html:root body.p-rail .sidebar .p-me { inline-size: 52px; min-block-size: 48px; }
+  html:root body.p-rail .sidebar .p-me .av { inline-size: 36px; block-size: 36px; flex: none; }
+}

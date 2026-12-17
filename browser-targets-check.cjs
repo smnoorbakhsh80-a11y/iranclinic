@@ -9,8 +9,8 @@ try {
   await run(`navigateToView('targets')`); await wait(80);
   assert.equal(await run(`document.querySelector('.view.active').id`), 'view-targets');
   await run(`document.querySelector('#p-nav [data-hub="reports"]').click()`);
-  assert.ok(await run(`!!document.querySelector('#p-nav [href="#targets"][aria-current="page"]')`));
-  await run(`document.querySelector('#p-nav button[aria-label="بازگشت به بخش‌ها"]').click()`);
+  // منوی دوستونه: صفحه‌های بخش در ستون کناری، صفحهٔ فعلی علامت‌دار.
+  assert.ok(await run(`!!document.querySelector('#p-sub [href="#targets"][aria-current="page"]')`));
   const row = name => `[...document.querySelectorAll('.tg-table tbody tr')].find(r=>r.children[1]?.textContent===${JSON.stringify(name)})`;
   assert.equal(await run(`${row('جمع عمل')}.querySelector('.tag').textContent`), 'ثبت نشده');
   // ثبت با عدد نامعتبر رد می‌شود و خطا کنار فرم می‌آید
