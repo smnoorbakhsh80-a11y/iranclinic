@@ -278,6 +278,9 @@ renderDesk = (orig => function (...a) {
     mine.append(ul); if (items.length > 20) mine.append(action(`همه (${faDigits(items.length)})`, () => navigateToView("myagenda"), "text-button")); }
   main.replaceChildren(mine); main.style.gridColumn = "1 / -1"; main.classList.add("r5-boss-main");
   const prog = root.querySelector(".p-progress b"); if (prog) prog.textContent = `${faDigits(items.length)} کار باز به نام شما`;
+  // شمارنده‌های بالای صفحه از همین فهرست شمرده می‌شوند تا عدد و فهرست با هم بخوانند.
+  const cnt = [items.filter(x => x.date === todayISO).length, items.filter(x => x.date < todayISO).length, items.filter(x => x.date > todayISO).length];
+  root.querySelectorAll(".desk-stats .desk-stat").forEach((c, i) => { const b = c.querySelector(".v5-count"); if (b && i < 3) b.textContent = faDigits(cnt[i]); if (i === 2) { const t = c.querySelector("span:not(.desk-stat-ico)"); if (t) t.textContent = "کارهای فردا"; } });
   root.querySelector(".p-bar-line")?.remove();
   const sub = [...root.querySelectorAll(".desk-hello-text p")].at(-1); if (sub) sub.textContent = `مدیریت · ${items.length ? `${faDigits(items.length)} کار باز دارید` : "کار بازی ندارید"}`;
   return out;

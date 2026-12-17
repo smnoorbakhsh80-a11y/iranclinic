@@ -1076,7 +1076,8 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
 // BEGIN ABAN NATIVE IMPORT
 // Source records populate the same entities and commands as the normal portal.
 function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
- const norm=v=>String(v??'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/\s+/g,' ').trim();
+ // عنوان ستون‌ها هزاران بار تکرار می‌شوند؛ نتیجهٔ یکسان‌سازی یک بار حساب و نگه داشته می‌شود.
+ const normMemo=new Map(),norm=v=>{const k=String(v??'');let out=normMemo.get(k);if(out===undefined){out=k.replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/\s+/g,' ').trim();if(normMemo.size<50000)normMemo.set(k,out);}return out;};
  const digits=v=>String(v??'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
  const val=(r,...names)=>{for(const name of names){const f=r.fields.find(f=>norm(f.header)===norm(name));if(f&&f.value!=='')return String(f.value);}return '';};
  const num=v=>{const n=Number(digits(v));return Number.isFinite(n)&&String(v).trim()!==''?n:null;};
@@ -1284,7 +1285,8 @@ function importAbanCsvWorkflow(d, payload) {
  const service=(f)=>/زیبایی/.test(f)?'beauty':/تزریق|آمپول|امپول|اسپارتینا|مونجارو|لانیسا/.test(f)?'ampoule':'surgery';
  const category=f=>service(f)==='ampoule'?'ampoule':service(f)==='beauty'?'beauty':/ماه|هفته|بعد عمل/.test(f)?'supportvisit':/درمانی|صفرا|فتق/.test(f)?'therapeutic':'obesity';
  const refs=(a,key)=>{a.sourceRefs||=[];if(!a.sourceRefs.includes(key))a.sourceRefs.push(key);};
- const raw=(r,tab,stage='crm')=>{if(!s.sourceRecords.some(a=>a.id===r.id))s.sourceRecords.push({id:r.id,file:'CRM آبان ۱۴۰۵',tab,stage,sourceRow:r.sourceRow,name:r.name||'',phone:r.phone||'',caseKey:r.identityKey||r.id,linkStatus:r.identityConflict?'phone_conflict_review':r.phone?'phone_key':'manual_review_no_key',fields:Object.entries(r.fields).map(([header,value],i)=>({column:String(i),header,value,classification:'F'})),matchedDates:{}});};
+ const rawIds=new Set(s.sourceRecords.map(a=>a.id)); // جست‌وجوی یک‌باره به جای پیمایش کل فهرست برای هر ردیف
+ const raw=(r,tab,stage='crm')=>{if(!rawIds.has(r.id)&&rawIds.add(r.id))s.sourceRecords.push({id:r.id,file:'CRM آبان ۱۴۰۵',tab,stage,sourceRow:r.sourceRow,name:r.name||'',phone:r.phone||'',caseKey:r.identityKey||r.id,linkStatus:r.identityConflict?'phone_conflict_review':r.phone?'phone_key':'manual_review_no_key',fields:Object.entries(r.fields).map(([header,value],i)=>({column:String(i),header,value,classification:'F'})),matchedDates:{}});};
  const identity=new Map(),cases=new Map(s.cases.map(c=>[c.personId+':'+c.service,c]));
  const phonePeople=new Map();for(const p of d.people){if(p.linkStatus!=='phone_key')continue;const key=mobile(p.phone);if(key){const list=phonePeople.get(key)||[];list.push(p);phonePeople.set(key,list);}}
  for(const a of ['consults','nutritionVisits','productPurchases'])s[a]||=[];

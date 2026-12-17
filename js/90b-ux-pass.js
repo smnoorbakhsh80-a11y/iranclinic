@@ -348,6 +348,8 @@ function avatar(name, size = "") { const a = el("span", initialsOf(name), `av ${
 function leadNextShort(l, s) {
   if (s.done) return "پیگیری بعد عمل"; if (s.planned) return `عمل · ${dayLabel(s.planned.date)}`;
   if (s.q.noshow) return "تنظیم نوبت مجدد"; if (s.q.booked && s.a) return `ویزیت · ${dayLabel(s.a.date)}`;
+  // در مرحلهٔ تکمیل مدارک، قدم بعد خود مدارک است نه «پیگیری».
+  if (s.q.docs) { const d = s.open ? tehranDay(s.open.dueAt) : ""; return `تکمیل مدارک${d ? ` · ${d <= todayISO ? "امروز" : dayLabel(d)}` : ""}`; }
   if (s.open) { const d = tehranDay(s.open.dueAt); return `${d <= todayISO ? "امروز" : dayLabel(d)} · پیگیری ${faDigits(s.open.attempt || 1)}`; }
   return s.result ? "تماس دوباره" : "اولین تماس";
 }

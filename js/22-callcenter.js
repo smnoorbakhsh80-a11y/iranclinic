@@ -137,7 +137,7 @@ const tehranDay = iso => TEHRAN_DAY_FMT.format(new Date(iso));
 // نمایهٔ ساختاری برای وضعیت لید (نوبت، پرونده، عمل، پیگیری)؛ وضعیت‌ها هنگام خواندن روی فهرست کوچک هر لید سنجیده می‌شوند.
 let ccIdx = { key: "", v: null };
 function ccIndex() {
-  const st = demo.state, key = `${st.appointments.length}:${st.cases.length}:${st.surgeries.length}:${st.salesFollowups.length}`;
+  const st = demo.state, key = `${st.appointments.length}:${st.cases.length}:${st.surgeries.length}:${st.salesFollowups.length}:${demo.people.length}`;
   if (ccIdx.key === key) return ccIdx.v;
   const push = (m, k, x) => { const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); };
   const apLead = new Map(), apPerson = new Map(), caseBy = new Map(), surg = new Map(), fus = new Map(), pos = new Map();
@@ -146,7 +146,12 @@ function ccIndex() {
   for (const c of st.cases) { const k = `${c.personId}|${c.service}`; if (!caseBy.has(k)) caseBy.set(k, c); }
   for (const s of st.surgeries) push(surg, s.caseId, s);
   for (const f of st.salesFollowups) push(fus, f.leadId, f);
-  return (ccIdx = { key, v: { apLead, apPerson, caseBy, surg, fus, pos } }).v;
+  // پروندهٔ هم‌نامِ نوبت‌دار: ورودی‌های بی‌شماره گاهی پروندهٔ جدا می‌سازند؛ خودکار ادغام نمی‌شوند ولی در فهرست علامت می‌خورند.
+  const nm = s => String(s || "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s\u200c]+/g, " ").trim(), booked = new Set();
+  const nameOf = new Map(demo.people.map(p => [p.id, nm(p.name)]));
+  for (const a of st.appointments) if (["booked", "arrived"].includes(a.status)) booked.add(nameOf.get(a.personId) + "|" + a.service);
+  const twin = l => { const n = nameOf.get(l.personId); return !!n && n.length > 4 && booked.has(n + "|" + l.service); };
+  return (ccIdx = { key, v: { apLead, apPerson, caseBy, surg, fus, pos, twin } }).v;
 }
 const dayDiff = (a, b) => Math.round((new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / 86400000);
 // A result counts as recorded whether it came from this page (sheetResult) or from a consult saved elsewhere.
@@ -169,7 +174,7 @@ function ccState(l) {
   const missed = a && (a.status === "no_show" || (a.status === "booked" && a.date < todayISO)) && dayDiff(todayISO, a.date) <= 7;
   const received = l.receivedDate || tehranDay(l.history[0].at);
   const q = { all:true,today: !!open && tehranDay(open.dueAt) <= todayISO && !(a?.status === "arrived" || done || planned), new: !result && !a && !done && !planned && !open, ghouti: result === "ارجاع به قوتی", onlineDoctor: ["ارجاع ویزیت آنلاین دکتر", "مشاوره انلاین جراحی"].includes(result), noanswer: /بی پاسخ|بی‌پاسخ/.test(result), booked: !!a && ["booked", "arrived"].includes(a.status) && !missed, docs: /تکمیل مدارک/.test(result), noshow: !!missed, operated: !!done, waiting: !!planned };
-  return { result, open, a, done, planned, received, q };
+  return { result, open, a, done, planned, received, q, twin: q.new && ix.twin(l) };
 }
 // Each queue is filtered on its own relevant date within the chosen range.
 function ccMatches(s, queue, r) {
@@ -194,6 +199,7 @@ function ccStatusTag(s) {
   if (s.q.booked) return el("span", "نوبت گرفته", "tag cc-tag-booked");
   if (s.q.docs) return el("span", "تکمیل مدارک", "tag cc-tag-follow");
   if (s.q.today) return el("span", `پیگیری ${s.open?.scheduleType === "dated" ? "تاریخ‌دار" : "۴۸ ساعته"} · نوبت ${faDigits(s.open?.attempt || 1)}`, "tag cc-tag-due");
+  if (!s.result && s.twin) return el("span", "هم‌نامِ نوبت‌دار؛ تکرار را بررسی کنید", "tag cc-tag-follow");
   if (!s.result) return el("span", "بدون نتیجه", "tag cc-tag-new");
   return el("span", s.result, "tag neutral");
 }

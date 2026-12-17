@@ -3848,3 +3848,9 @@ html:root body .surgery-finance-form .finance-totals { display: flex; flex-wrap:
 html:root body .surgery-finance-form .finance-totals dt { font-size: 12px; color: var(--muted); }
 html:root body .surgery-finance-form .finance-totals dd { margin: 0 0 0 10px; font-weight: 700; }
 html:root body .surgery-finance-form { gap: 10px; }
+
+/* منوی کناری: لوگو کامل دیده شود، کادر «کاربر» از منو بیرون نزند و اگر جا کم بود خود منو اسکرول بخورد. */
+html:root body.proto-shell .sidebar { overflow-y: auto; overscroll-behavior: contain; }
+html:root body.proto-shell .sidebar > * { flex-shrink: 0; }
+html:root body.proto-shell .sidebar .sidebar-tools .internal-me { flex: 1 1 100%; min-inline-size: 0; display: grid; gap: 4px; color: #b8cbe5; font-size: 12px; }
+html:root body.proto-shell .sidebar .sidebar-tools .internal-me select { inline-size: 100%; min-inline-size: 0; }
