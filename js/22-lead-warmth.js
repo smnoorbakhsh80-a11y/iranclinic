@@ -51,7 +51,7 @@ function lwModel() {
 // امتیاز داخلی ۰ تا ۱۰۰ و دلیل‌ها (برای بازبینی مدیر)؛ رابط فقط دسته را نشان می‌دهد.
 function leadWarmth(l, s = ccState(l)) {
   if (s.done) return { level: "done", score: 100, reasons: ["عمل شده"] };
-  const f = lwFacts(l), m = lwModel(), why = [], add = (n, t) => { if (n) { score += n; why.push(t); } };
+  const f = lwFacts(l), m = lwModel(), why = [], parts = [], add = (n, t) => { if (n) { score += n; why.push(t); parts.push([n, t]); } };
   let score = 40;
   const results = [s.result, ...Object.entries(l.sheetData || {}).filter(([k]) => /^نتیجه/.test(k)).map(([, x]) => x)].filter(Boolean);
   if (results.some(r => LW_NEGATIVE.test(r))) add(-35, "نتیجهٔ منفی");
@@ -75,7 +75,7 @@ function leadWarmth(l, s = ccState(l)) {
   const fit = ["gender", "city", "band", "source"].map(k => m.persona[k].of(f[k])).filter(x => x !== null);
   if (fit.length) add(Math.round(fit.reduce((a, b) => a + b, 0) / fit.length * 20) - 4, "نزدیکی به پرسونا");
   score = Math.max(0, Math.min(100, score));
-  return { level: score >= 62 ? "hot" : score >= 40 ? "warm" : "cold", score, reasons: why };
+  return { level: score >= 62 ? "hot" : score >= 40 ? "warm" : "cold", score, reasons: why, parts };
 }
 function leadWarmthTag(w) {
   if (w.level === "done") return el("span", "عمل شده", "tag success");

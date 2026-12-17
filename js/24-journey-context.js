@@ -66,9 +66,14 @@ function openTimeline(id) {
   if (path.caseId) { openCase(path.caseId); return; }
   continueJourney(id);
 }
+// نمایهٔ پرونده و مسیر (به‌جای جست‌وجوی خطی برای هر ردیف فهرست)؛ با تغییر تعدادها یا هر ذخیره از نو ساخته می‌شود.
+const jfcIx = { key: "", cases: null, j: null };
 function journeyForCase(id) {
-  const c = demo.state.cases.find(c=>c.id===id);
-  return c && demo.state.journeys.find(j=>j.personId===c.personId && j.service===c.service);
+  const st = demo.state, key = `${st.cases.length}:${st.journeys.length}`;
+  if (jfcIx.key !== key) { jfcIx.key = key; jfcIx.cases = new Map(st.cases.map(c => [c.id, c])); jfcIx.j = new Map(); for (const j of st.journeys) { const k = `${j.personId}|${j.service}`; if (!jfcIx.j.has(k)) jfcIx.j.set(k, j); } }
+  const c = jfcIx.cases.get(id), j = c && jfcIx.j.get(`${c.personId}|${c.service}`);
+  if (c && j && j.personId === c.personId) return j;
+  return c && st.journeys.find(j => j.personId === c.personId && j.service === c.service);
 }
 function stageForCase(id) {
   const j = journeyForCase(id); if (!j) return "در انتظار مسیر";

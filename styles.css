@@ -3960,3 +3960,76 @@ html:root body #view-chat .tg { block-size: calc(100vh - 170px); min-block-size:
 .r6-cc-names { display: flex; flex-wrap: wrap; gap: 2px 8px; } .r6-cc-names .text-button { font-size: 12px; padding: 2px 0; }
 .r6-cc-ops .r6-warn { color: #a3365a; font-weight: 600; } .r6-cc-names .r6-pending { color: #a3365a; }
 .r6-unconfirmed { border-inline-start: 4px solid #a3365a; } .r6-unconfirmed > summary { display: flex; flex-wrap: wrap; gap: 6px 12px; cursor: pointer; } .r6-unconfirmed > summary b { color: #a3365a; } .r6-late-days { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+
+/* دور هفتم: منوی مرحله‌ای (صفحهٔ پهن) — یک ستون؛ اول منوی اصلی، بعد صفحه‌های بخش با «منوی اصلی» در بالا */
+@media (min-width: 1101px) {
+  html:root body.p-rail.r7-drill .sidebar { display: none; }
+  html:root body.p-rail.r7-drill .p-sub { inset-inline-start: 0; inline-size: 264px; }
+  html:root body.p-rail.r7-drill .main-content { margin-right: 264px; }
+  html:root body.r7-drill .r7-main-head { gap: 12px; }
+  html:root body.r7-drill .r7-logo { inline-size: 40px; block-size: 40px; border-radius: 10px; background: #fff; object-fit: contain; }
+  html:root body.r7-drill .r7-hub { font-size: 15px; min-block-size: 46px; }
+  html:root body.r7-drill .r7-back { margin-block-end: 8px; border: 1px solid rgba(255,255,255,.12); color: #f5c442; }
+  html:root body.r7-drill .r7-back svg { color: #f5c442; }
+}
+/* روز جراحی: جای تأیید انجام عمل در هر کارت */
+html:root body .r7-confirm { display: grid; gap: 6px; margin-block-start: 10px; padding: 10px 12px; border: 1px dashed #c9d3e3; border-radius: 12px; background: #f7f9fc; }
+html:root body .r7-confirm p { margin: 0; }
+html:root body.proto-shell .p-sub .sidebar-tools .internal-me { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-inline-size: 0; color: #8fa3c4; }
+html:root body.proto-shell .p-sub .sidebar-tools .internal-me select { flex: 1; min-inline-size: 0; inline-size: auto; }
+html:root body.proto-shell .main-content #view-doctor .calendar-day { min-block-size: 64px; block-size: auto; }
+/* دور هفتم: پذیرش — دو ستون پهن، عنوان بالای کادر تا متن کامل خوانده شود */
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-identity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: start; }
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-field > span { font-size: 13px; color: #4a5a75; }
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-field :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { inline-size: 100%; min-inline-size: 0; text-overflow: clip; }
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity :is(.bt-wide, .bt-area, .r6-svcs-field) { grid-column: 1 / -1; }
+html:root body .main-content #demo-reception-form.r7-reception .r7-birth { display: grid; grid-template-columns: 1.1fr 1.3fr .9fr; gap: 6px; }
+@media (max-width: 700px) { html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-identity-grid { grid-template-columns: minmax(0, 1fr); } }
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-field:has(> input[type=checkbox]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-field:has(> input[type=checkbox]) > textarea { flex: 1 0 100%; }
+html:root body.proto-shell .p-sub .sidebar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html:root body.proto-shell .p-sub .sidebar-tools .command-open { flex: 1 1 160px; }
+/* دور هفتم: مرحلهٔ «علت مراجعه» — یک عنوان برای هر ردیف، کادر پهن، خدمات به شکل دکمه‌های تیک‌دار کوچک */
+html:root body .main-content #demo-reception-form.r7-reception .bt-section[data-step="1"] .bt-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; border-block-end: 1px solid #eef1f6; }
+html:root body .main-content #demo-reception-form.r7-reception .bt-section[data-step="1"] .bt-row:last-of-type { border-block-end: 0; }
+html:root body .main-content #demo-reception-form.r7-reception .bt-section[data-step="1"] .bt-row-title { font-size: 14px; font-weight: 700; color: #1e2b45; }
+html:root body .main-content #demo-reception-form.r7-reception .bt-section[data-step="1"] .bt-row .bt-field > span { display: none; }
+html:root body .main-content #demo-reception-form.r7-reception .bt-section[data-step="1"] .bt-row .bt-field { display: block; inline-size: 100%; }
+html:root body .main-content #demo-reception-form.r7-reception .bt-section[data-step="1"] .bt-row .bt-field select { inline-size: 100%; max-inline-size: 520px; }
+html:root body .main-content #demo-reception-form.r7-reception .r6-svcs { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root body .main-content #demo-reception-form.r7-reception .r6-svcs > label { display: inline-flex; align-items: center; gap: 8px; min-block-size: 40px; padding: 0 14px; border: 1px solid #d4dbe7; border-radius: 10px; background: #fff; font-size: 14px; cursor: pointer; }
+html:root body .main-content #demo-reception-form.r7-reception .r6-svcs > label:has(input:checked) { border-color: #5b47b8; background: #f1eefc; color: #3a2b8a; font-weight: 600; }
+html:root body .main-content #demo-reception-form.r7-reception .r6-svcs input[type=checkbox] { inline-size: 18px; block-size: 18px; margin: 0; flex: none; }
+/* دور هفتم: عمل‌های هر کال‌سنتر — هر بیمار یک کادر */
+html:root body .main-content .r6-cc-ops .r6-cc-names { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root body .main-content .r6-cc-ops .r7-op { display: grid; gap: 2px; min-inline-size: 140px; padding: 8px 12px; border: 1px solid #cfe3d6; border-radius: 10px; background: #f2faf5; color: #1d5b38; font: inherit; text-align: start; cursor: pointer; }
+html:root body .main-content .r6-cc-ops .r7-op b { font-size: 14px; }
+html:root body .main-content .r6-cc-ops .r7-op small { font-size: 12px; opacity: .85; }
+html:root body .main-content .r6-cc-ops .r7-op.r6-pending { border-color: #f0d9a8; background: #fff8e8; color: #7a5410; }
+html:root body .main-content .r6-cc-ops .r7-op:hover { box-shadow: 0 2px 8px rgba(20,40,80,.08); }
+/* دور هفتم: نمرهٔ گرمی لید */
+.r7-lw { display: inline-flex; align-items: center; gap: 6px; position: relative; }
+.r7-lw-d { position: relative; display: inline-block; }
+.r7-lw-d > summary { list-style: none; cursor: pointer; padding: 2px 8px; border: 1px solid #d4dbe7; border-radius: 8px; background: #fff; color: #2c3a55; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.r7-lw-d > summary::-webkit-details-marker { display: none; }
+.r7-lw-d[open] > summary { border-color: #5b47b8; color: #3a2b8a; }
+.r7-lw-pop { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; z-index: 30; inline-size: 260px; padding: 12px; border: 1px solid #dbe2ee; border-radius: 12px; background: #fff; box-shadow: 0 10px 28px rgba(20, 40, 80, .16); text-align: start; white-space: normal; }
+.r7-lw-pop strong { display: block; margin-block-end: 4px; font-size: 13px; }
+.r7-lw-pop p, .r7-lw-pop small { margin: 4px 0; font-size: 12px; }
+.r7-lw-pop ul { display: grid; gap: 4px; margin: 6px 0; padding: 0; list-style: none; }
+.r7-lw-pop li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.r7-lw-pop li b.up { color: #1d7a45; } .r7-lw-pop li b.down { color: #a3365a; }
+html:root body .main-content #r6-cc-ops { margin-block-end: 28px; }
+/* دور هفتم: درخواست نوبت از پنل بیمار */
+html:root body .main-content .r7-portal-req { margin-block-end: 16px; }
+html:root body .main-content .r7-portal-req > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+html:root body .main-content .r7-portal-req > summary em { font-style: normal; min-inline-size: 26px; padding: 2px 8px; border-radius: 9px; background: #f5c442; color: #16233d; text-align: center; font-weight: 700; }
+html:root body .main-content .r7-pp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-block-start: 12px; }
+html:root body .main-content .r7-pp-card { display: grid; gap: 6px; padding: 12px; border: 1px solid #dbe2ee; border-radius: 12px; background: #fbfcfe; }
+html:root body .main-content .r7-pp-card .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html:root body .main-content .r7-pp-card .row-actions input { flex: 1 1 140px; min-inline-size: 0; }
+@media (max-width: 700px) {
+  html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-identity-grid > * { grid-column: 1 / -1; }
+  html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-identity-grid { grid-template-columns: minmax(0, 1fr); }
+}

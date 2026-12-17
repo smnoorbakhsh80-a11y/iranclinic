@@ -15,7 +15,8 @@ function lifeMarkHub(view) {
 let lifeEnterTimer = 0;
 function lifeEnter(view) {
   const root = byId(`view-${view}`); if (!root || LIFE_CALM) return;
-  root.classList.remove("life-enter"); void root.offsetWidth; root.classList.add("life-enter");
+  // بدون خواندن اندازه (که کل صفحه را دوباره می‌چیند): کلاس در قاب بعدی دوباره گذاشته می‌شود.
+  root.classList.remove("life-enter"); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("life-enter")));
   clearTimeout(lifeEnterTimer); lifeEnterTimer = setTimeout(() => root.classList.remove("life-enter"), 900);
   setTimeout(() => lifeCount(root), 30);
 }

@@ -27,11 +27,21 @@ function createAds(store, today) {
     for (const a of A.list) { const n = days(a.start, a.end) + 1, perDay = a.costRial / n; for (let k = 0; k < n; k++) { const m = add(a.start, k).slice(0, 7); (out[m] ||= {})[a.source] = Math.round(((out[m] ||= {})[a.source] || 0) + perDay); } }
     return out;
   }
+  // نمایهٔ یک‌باره (بیماران نوبت‌دار، حاضرشده و عمل‌شده) به‌جای جست‌وجوی تو در تو برای هر بیمار هر کمپین.
+  let perfIx = { key: "", v: null };
+  function perfIndex(st) {
+    const key = `${st.appointments.length}:${st.surgeries.length}:${st.cases.length}:${st.appointments.filter(a => a.status === "arrived").length}`;
+    if (perfIx.key === key) return perfIx.v;
+    const booked = new Set(), came = new Set(), surg = new Set(), owner = new Map(st.cases.map(c => [c.id, c.personId]));
+    for (const a of st.appointments) { booked.add(a.personId); if (a.status === "arrived") came.add(a.personId); }
+    for (const s of st.surgeries) if (s.status !== "cancelled" && owner.has(s.caseId)) surg.add(owner.get(s.caseId));
+    return (perfIx = { key, v: { booked, came, surg } }).v;
+  }
   // عملکرد هر کمپین: لیدهای همان منبع در بازهٔ کمپین تا ۱۴ روز بعد
   function performance(a, st) {
     const to = add(a.end, 14), leads = st.leads.filter(l => l.source === a.source && (l.receivedDate || "") >= a.start && (l.receivedDate || "") <= to), pids = new Set(leads.map(l => l.personId));
-    const booked = [...pids].filter(p => st.appointments.some(x => x.personId === p)).length, came = [...pids].filter(p => st.appointments.some(x => x.personId === p && x.status === "arrived")).length;
-    const surg = [...pids].filter(p => st.surgeries.some(s => s.status !== "cancelled" && st.cases.some(c => c.id === s.caseId && c.personId === p))).length;
+    const ix = perfIndex(st), booked = [...pids].filter(p => ix.booked.has(p)).length, came = [...pids].filter(p => ix.came.has(p)).length;
+    const surg = [...pids].filter(p => ix.surg.has(p)).length;
     return { leads: leads.length, booked, came, surgery: surg, cpl: leads.length ? Math.round(a.costRial / leads.length) : 0, cac: surg ? Math.round(a.costRial / surg) : 0 };
   }
   return { methods, goals, data: A, save, monthlyCosts, performance, remove: id => { A.list = A.list.filter(x => x.id !== id); } };

@@ -3,7 +3,8 @@
 // فقط نمایش عوض می‌شود؛ مقدار ذخیره‌شده و تطبیق با شیت‌ها همان نام است. فقط متن «دقیقاً برابر» نام جایگزین می‌شود تا نام بیماران دست نخورد.
 const opLabels = { "محسنی‌پور": "کال‌سنتر ۱", "محسنی پور": "کال‌سنتر ۱", "سلمانی": "کال‌سنتر ۲", "مسئول آمپول": "کال‌سنتر آمپول", "عبداللهی": "کال‌سنتر آمپول" };
 const opLabel = name => opLabels[String(name || "").trim()] || name;
-function relabelOperators(root = document.querySelector("main")) {
+// فقط صفحهٔ باز بررسی می‌شود (نه همهٔ صفحه‌های پنهان)؛ با هر بار باز شدن صفحه هم یک بار اجرا می‌شود.
+function relabelOperators(root = document.querySelector(".view.active") || document.querySelector("main")) {
   if (!root) return;
   for (const n of root.querySelectorAll("td, th, option, .tag, .bar-label, dd, strong")) {
     if (n.children.length) continue; const t = n.textContent.trim(); if (!opLabels[t]) continue;
@@ -23,6 +24,7 @@ function relabelOperators(root = document.querySelector("main")) {
   let pending = false; const run = () => { pending = false; relabelOperators(); };
   new MutationObserver(() => { if (!pending) { pending = true; requestAnimationFrame(run); } }).observe(document.querySelector("main"), { childList: true, subtree: true });
   run();
+  document.addEventListener("clinic:view", () => requestAnimationFrame(() => relabelOperators()));
 }
 // نام بخش‌ها بدون نام مسئول (درخواست مدیر ۱۴۰۵/۰۹/۰۸): منو، عنوان صفحه، تب، سربرگ و مسیر صفحه. داده و نام بیماران دست نمی‌خورد.
 const sectionRenames = [["ثبت لید خانم آمپول — عبداللهی", "ثبت لید آمپول"], ["تماس و پیگیری (قاسمی، درسا)", "تماس و پیگیری"], ["لیدهای اینستاگرام (ستایش)", "لیدهای اینستاگرام"], ["لیدهای ستایش", "لیدهای اینستاگرام"],

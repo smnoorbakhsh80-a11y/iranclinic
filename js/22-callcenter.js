@@ -174,6 +174,14 @@ function ccState(l) {
   const missed = a && (a.status === "no_show" || (a.status === "booked" && a.date < todayISO)) && dayDiff(todayISO, a.date) <= 7;
   const received = l.receivedDate || tehranDay(l.history[0].at);
   const q = { all:true,today: !!open && tehranDay(open.dueAt) <= todayISO && !(a?.status === "arrived" || done || planned), new: !result && !a && !done && !planned && !open, ghouti: result === "ارجاع به قوتی", onlineDoctor: ["ارجاع ویزیت آنلاین دکتر", "مشاوره انلاین جراحی"].includes(result), noanswer: /بی پاسخ|بی‌پاسخ/.test(result), booked: !!a && ["booked", "arrived"].includes(a.status) && !missed, docs: /تکمیل مدارک/.test(result), noshow: !!missed, operated: !!done, waiting: !!planned };
+  // یک بیمار فقط در صف وضعیت فعلی‌اش: نتیجهٔ آخرین پیگیری جای نتیجهٔ اولیه را می‌گیرد، و نوبت، برنامهٔ عمل یا عمل
+  // (هر جای پنل ثبت شده باشد) لید را از صف‌های «بدون نتیجه»، «بی‌پاسخ»، «تکمیل مدارک» و ارجاع‌ها بیرون می‌برد.
+  const sd = l.sheetData || {}, latest = sd["نتیجه پیگیری نهایی"] || sd["نتیجه پیگیری اولیه"] || sd["نتیجه پیگیری"] || result;
+  if (latest !== result) { q.noanswer = /بی پاسخ|بی‌پاسخ/.test(latest); q.docs = /تکمیل مدارک/.test(latest); q.ghouti = latest === "ارجاع به قوتی"; q.onlineDoctor = ["ارجاع ویزیت آنلاین دکتر", "مشاوره انلاین جراحی"].includes(latest); }
+  if (q.noshow || done || planned || q.booked) q.new = q.noanswer = q.docs = q.ghouti = q.onlineDoctor = false;
+  if (done) q.waiting = false;
+  if (done || planned) q.booked = q.noshow = false;
+  if (q.docs || q.ghouti || q.onlineDoctor) q.noanswer = false;
   return { result, open, a, done, planned, received, q, twin: q.new && ix.twin(l) };
 }
 // Each queue is filtered on its own relevant date within the chosen range.

@@ -310,7 +310,7 @@ function patientHead(c) {
   const head = el("section", undefined, "p-card p-head"), who = el("div", undefined, "p-who"), tx = el("div");
   tx.append(el("h1", name), el("p", [demo.services[c.service], c.source || L?.source, c.responsible ? `مسئول: ${c.responsible}` : ""].filter(Boolean).join(" · "), "muted"));
   const tags = el("div", undefined, "tags"); try { tags.append(el("span", stageForCase(c.id), "tag cc-tag-follow")); } catch {}
-  if (L) { try { const w = leadWarmth(L); if (LW_LABEL[w.level]) tags.append(el("span", LW_LABEL[w.level], `tag lw-${w.level}`)); } catch {} }
+  if (L) { try { const w = leadWarmth(L); if (LW_LABEL[w.level]) tags.append(leadWarmthTag(w)); } catch {} }
   const emr = c.emr || {}, bmi = emr.BMI || emr["BMI"] || c.medical?.BMI; if (bmi) tags.append(el("span", `BMI ${faDigits(bmi)}`, "tag neutral"));
   tx.append(tags); who.append(avatar(name, "lg"), tx);
   const acts = el("div", undefined, "p-actions");

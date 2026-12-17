@@ -278,7 +278,8 @@ function r6OperatedByCC() {
   const grid = el("div", undefined, "r6-cc-grid");
   for (const [owner, list] of [...by].sort((a, b) => b[1].length - a[1].length)) {
     const card = el("article", undefined, "r6-cc-card"), names = el("div", undefined, "r6-cc-names");
-    for (const { c, d, pending } of list.sort((a, b) => b.d.localeCompare(a.d))) names.append(action(`${person(c.personId)} · ${dayLabel(d).replace(/\s*[۰-۹]{4}$/, "")}${pending ? " · تأیید نشده" : ""}`, () => openCase(c.id), `text-button${pending ? " r6-pending" : ""}`));
+    // هر بیمار یک کادر جدا، مثل کادرهای نتیجهٔ تماس: نام، روز عمل و وضعیت تأیید
+    for (const { c, d, pending } of list.sort((a, b) => b.d.localeCompare(a.d))) { const b = action("", () => openCase(c.id), `opt r7-op${pending ? " r6-pending" : ""}`); b.append(el("b", person(c.personId)), el("small", `${dayLabel(d).replace(/\s*[۰-۹]{4}$/, "")} · ${pending ? "تأیید نشده" : "انجام شد"}`)); names.append(b); }
     card.append(el("h4", owner), el("strong", faDigits(list.length)), names); grid.append(card);
   }
   if (!total) grid.append(el("p", "این ماه هنوز عملی تأیید نشده است.", "muted"));

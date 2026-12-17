@@ -222,6 +222,7 @@ setTimeout(maybeSendBrief, 60e3); setInterval(maybeSendBrief, 15 * 60e3);
 const v5Calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // نشانگر لغزان منو: یک قرص زیر گزینهٔ فعال که با تغییر صفحه سُر می‌خورد
 function v5NavIndicator() {
+  if (document.body.classList.contains("proto-shell")) return; // منوی تازه نشانگر کشویی ندارد؛ اندازه‌گیری بی‌فایده حذف شد
   const side = document.querySelector(".sidebar"); if (!side) return;
   const list = [...side.querySelectorAll(".nav-list")].find(n => !n.hidden); if (!list) return;
   let ind = list.querySelector(":scope > .nav-ind");
@@ -405,7 +406,7 @@ function renderLeads() {
     const who = el("td", undefined, "lq-who"), cell = el("div", undefined, "cell"), nm = el("div");
     const nameBtn = action(name, () => openLeadDrawer(l), "row-open"); nm.append(nameBtn, el("span", p?.phone || "شماره ثبت نشده", "sub"));
     cell.append(avatar(name), nm); who.append(cell);
-    const warm = el("td"); if (w.level && LW_LABEL[w.level]) { const d = el("span", LW_LABEL[w.level], `dot ${w.level}`); d.title = (w.reasons || []).slice(0, 4).join("، "); warm.append(d); } else warm.textContent = "—";
+    const warm = el("td"); if (w.level && LW_LABEL[w.level]) warm.append(leadWarmthTag(w)); else warm.textContent = "—";
     const stt = el("td"); stt.append(ccStatusTag(s));
     const own = el("td", undefined, "lq-owner"), oc = el("div", undefined, "cell"); oc.append(avatar(l.owner || "؟", "xs"), el("span", l.owner || "بدون مسئول")); own.append(oc);
     tr.append(who, el("td", demo.services[l.service] || "—"), el("td", l.source || "—"), warm, stt, el("td", leadNextShort(l, s)), own);
@@ -432,7 +433,7 @@ function openLeadDrawer(l) {
   const x = el("button", undefined, "icon-btn"); x.type = "button"; x.setAttribute("aria-label", "بستن"); x.append(icon("x")); x.addEventListener("click", () => closeLeadDrawer());
   hd.append(who, x);
   const body = el("div", undefined, "d-body");
-  const tags = el("div", undefined, "tags"); tags.append(ccStatusTag(s)); try { const w = leadWarmth(l, s); if (LW_LABEL[w.level]) tags.append(el("span", LW_LABEL[w.level], `tag lw-${w.level}`)); } catch {}
+  const tags = el("div", undefined, "tags"); tags.append(ccStatusTag(s)); try { const w = leadWarmth(l, s); if (LW_LABEL[w.level]) tags.append(leadWarmthTag(w)); } catch {}
   tags.append(el("span", `قدم بعد: ${leadNextShort(l, s)}`, "tag neutral"));
   body.append(tags);
   if (/[0-9۰-۹]{6,}/.test(p?.phone || "")) { const call = el("a", undefined, "refresh-button lq-call"); call.href = `tel:${p.phone}`; call.append(icon("phone-call"), el("span", "تماس با بیمار")); body.append(call); }
