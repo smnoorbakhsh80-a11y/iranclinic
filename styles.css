@@ -3959,3 +3959,4 @@ html:root body #view-chat .tg { block-size: calc(100vh - 170px); min-block-size:
 .r6-cc-card h4 { margin: 0; font-size: 14px; } .r6-cc-card > strong { font-size: 22px; color: #16233d; }
 .r6-cc-names { display: flex; flex-wrap: wrap; gap: 2px 8px; } .r6-cc-names .text-button { font-size: 12px; padding: 2px 0; }
 .r6-cc-ops .r6-warn { color: #a3365a; font-weight: 600; } .r6-cc-names .r6-pending { color: #a3365a; }
+.r6-unconfirmed { border-inline-start: 4px solid #a3365a; } .r6-unconfirmed > summary { display: flex; flex-wrap: wrap; gap: 6px 12px; cursor: pointer; } .r6-unconfirmed > summary b { color: #a3365a; } .r6-late-days { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }

@@ -304,3 +304,20 @@ renderPatientFinance = (orig => function (...a) {
   } catch (e) { console.warn(e); }
   return r;
 })(renderPatientFinance);
+
+// ── روز جراحی: عمل‌هایی که روزشان گذشته ولی «تأیید انجام عمل» نخورده (تا تأیید نشود پشتیبانی و مراحل پرونده جلو نمی‌رود) ──
+renderDoctor = (orig => function (...a) {
+  const r = orig.apply(this, a);
+  try {
+    const view = byId("view-doctor"); if (!view) return r; byId("r6-unconfirmed")?.remove();
+    const late = demo.state.surgeries.filter(s => s.status === "planned" && s.date < todayISO).sort((x, y) => y.date.localeCompare(x.date)); if (!late.length) return r;
+    const box = el("details", undefined, "panel r6-unconfirmed"); box.id = "r6-unconfirmed";
+    const s0 = el("summary"); s0.append(el("b", `${faDigits(late.length)} عمل روزش گذشته و هنوز تأیید نشده`), el("small", "روز را باز کنید و اگر عمل انجام شده «تأیید انجام عمل» را بزنید؛ اگر انجام نشده، لغو یا جابه‌جا کنید.")); box.append(s0);
+    const byDay = new Map(); for (const s of late) (byDay.get(s.date) || byDay.set(s.date, []).get(s.date)).push(s);
+    const list = el("div", undefined, "r6-late-days");
+    for (const [d, ss] of byDay) list.append(action(`${dayLabel(d).replace(/\s*[۰-۹]{4}$/, "")} · ${faDigits(ss.length)} عمل`, () => { byId("demo-doctor-day").value = d; renderDoctor(); window.scrollTo({ top: 0 }); }, "text-button"));
+    box.append(list);
+    const head = view.querySelector(":scope > .section-heading"); (head || view.firstElementChild).after(box);
+  } catch (e) { console.warn(e); }
+  return r;
+})(renderDoctor);
