@@ -14,3 +14,16 @@ sessions.json
 .impeccable/mocks/
 .impeccable/review/
 .impeccable/hook.cache.json
+# رمز و کلید
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+*secret*.json
+*.token
