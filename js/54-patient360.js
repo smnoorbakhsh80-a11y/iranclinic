@@ -49,6 +49,9 @@ function buildPanelFinance(pid) {
   repCards(root, [["ماندهٔ حساب بیمار", rial(fin.balance("010303", `party:${pid}`)), "مثبت = بدهکار"], ["ودیعهٔ آزاد", rial(fin.data.deposits.filter(x => x.patientId === pid).reduce((a, x) => a + fin.depositFree(x), 0))], ["اقساط باز", rial(fin.data.installments.filter(i => i.partyId === pid && i.status !== "paid").reduce((a, i) => a + i.amount - i.paid, 0))]]);
   root.append(dataTable(["تاریخ", "صورتحساب", "قابل پرداخت", "پرداخت", "مانده"], fin.data.bills.filter(b => b.patientId === pid).map(b => [jalaliText(b.date), b.rows.map(r => r.service.name).join("، "), rial(b.payable), rial(b.paid), rial(b.remaining)]), "صورتحساب صندوق ندارد."));
   const caseIds = new Set(demo.state.cases.filter(c => c.personId === pid).map(c => c.id));
+  // مالی عمل (فرم مالی عمل) هم در پرونده دیده می‌شود.
+  const surg = demo.state.surgeries.filter(s => caseIds.has(s.caseId) && s.finance);
+  root.append(el("h3", "مالی عمل"), dataTable(["روز عمل", "نوع عمل", "وضعیت عمل", "واریزی تجهیزات", "واریزی اتاق عمل", "چک", "دریافت بانکی", "بدهی بیمارستان", "ثبت‌کننده"], surg.map(s => { const t = s.finance.totals || {}; return [dayLabel(s.date), s.type || "—", ({ planned: "برنامه‌ریزی‌شده", completed: "انجام شد", cancelled: "لغو" })[s.status] || s.status, rial(t.equipment || 0), rial(t.room || 0), rial(t.cheques || 0), rial(t.bank || 0), rial(s.finance.hospitalDebt || 0), s.finance.recordedBy || "—"]; }), "مالی عملی ثبت نشده است."));
   const billsByAp = new Map(fin.data.bills.filter(b => b.patientId === pid).map(b => [b.appointmentId,b]));
   for (const r of demo.state.receptions.filter(r => caseIds.has(r.caseId) && (r.invoice?.paid || billsByAp.get(r.appointmentId)?.paid))) {
     const det = el("details", undefined, "bt-section"); det.append(el("summary", `مقصد پرداخت · ${timestamp(r.at)}`), receptionPaymentDetails(r, billsByAp.get(r.appointmentId))); root.append(det);

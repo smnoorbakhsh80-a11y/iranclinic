@@ -3904,3 +3904,9 @@ html:root body.proto-shell .sidebar .sidebar-tools .internal-me select { inline-
   html:root body.p-rail .sidebar .p-me { inline-size: 52px; min-block-size: 48px; }
   html:root body.p-rail .sidebar .p-me .av { inline-size: 36px; block-size: 36px; flex: none; }
 }
+
+/* روز جراحی: انتخاب روز فقط از تقویم؛ عمل انجام‌شده سبز؛ بیمار انتخاب‌شده قاب پررنگ */
+#view-doctor .demo-filters { display: none; }
+#demo-doctor-records .demo-record.surgery-done { border: 1px solid #9bd3b0; background: #eefaf2; box-shadow: inset 4px 0 0 #2f9e5b; }
+#demo-doctor-records .demo-record.is-picked { outline: 2px solid var(--green); outline-offset: 2px; }
+#demo-doctor-records .surgery-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

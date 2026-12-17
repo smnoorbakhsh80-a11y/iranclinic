@@ -128,19 +128,23 @@ function doctorSelection() {
   if(s) setContext(journeyForCase(s.caseId)?.id);
 }
 function renderDoctor() {
+  // روز جراحی (۱۴۰۵/۰۹/۲۶): فقط «روز انتخاب‌شده از تقویم»؛ نمای فهرست حذف شد.
+  byId("demo-doctor-scope").value="day";if(!byId("demo-doctor-day").value)byId("demo-doctor-day").value=todayISO;
   const queue=demo.operationQueue(byId("demo-doctor-day").value || todayISO,byId("demo-doctor-scope").value),old=byId("demo-doctor-surgery").value;
   options(byId("demo-doctor-surgery"),queue.length?queue.map(r=>({id:r.surgeryId,name:`${person(r.personId)} · ${r.date}${r.ready?"":" · در انتظار تکمیل مراحل قبل"}`})):[{id:"",name:"برنامهٔ عملی در این فهرست نیست"}],old);
   const root=byId("demo-doctor-records");root.replaceChildren();
   for(const row of queue){
     const s=demo.state.surgeries.find(s=>s.id===row.surgeryId),c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record");card.dataset.surgeryId=s.id;card.dataset.personId=c.personId;
-    card.append(action(person(c.personId),()=>{byId("demo-doctor-surgery").value=s.id;doctorSelection();},"text-button"),el("p",`${s.date} · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}`),el("span",row.ready?"آمادهٔ تکمیل کادر و تجهیزات":row.reason,"tag neutral"));
+    const pickCard=()=>{byId("demo-doctor-surgery").value=s.id;doctorSelection();for(const x of root.querySelectorAll(".demo-record"))x.classList.toggle("is-picked",x===card);byId("demo-doctor-form").scrollIntoView({block:"nearest",behavior:"smooth"});};
+    const chips=el("div",undefined,"surgery-steps");for(const [ok,t] of [[!!s.finance,"مالی"],[!!s.doctorRecord,"کادر و اقلام"]])chips.append(el("span",`${t}: ${ok?"ثبت شد":"مانده"}`,`tag ${ok?"success":"cc-tag-new"}`));
+    card.append(action(person(c.personId),pickCard,"text-button"),el("p",`${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}`),chips,el("span",row.ready?(s.doctorRecord?"آمادهٔ تأیید انجام عمل":"آمادهٔ ثبت کادر و اقلام"):row.reason,`tag ${row.ready?"neutral":"cc-tag-due"}`));
     if (!row.ready && row.reason === "مالی عمل ثبت نشده" && canView("patientfinance")) card.append(action("بازکردن مالی عمل", () => openPatientFinance(s.id), "text-button"));
     if (!row.ready && row.reason === "پذیرش تأیید نشده" && canView("hospital")) card.append(action("بازکردن اتاق قوتی", () => openUnifiedRoom(c.id), "text-button"));
     if(s.doctorRecord)card.append(el("p",`${s.doctorRecord.team} · ${s.doctorRecord.equipment} · تعداد ${s.doctorRecord.quantity}`));
-    if(row.ready && s.doctorRecord){const form=el("form",undefined,"demo-form"),label=el("label","تاریخ انجام عمل"),date=el("input");date.inputMode="numeric";date.required=true;date.value=jalaliText(todayISO);label.append(date);const submit=el("button","تأیید انجام عمل و تحویل به پشتیبان قوتی","refresh-button");submit.type="submit";form.append(label,submit);form.addEventListener("submit",e=>{e.preventDefault();try{demo.completeSurgery(s.id,parseSheetDate(date.value));renderAll();openSupportCase(c.id);byId("support-stage").value="72";renderSupport();message("demo-support-status","انجام عمل تأیید شد؛ پرونده به پشتیبان تعیین‌شده تحویل شد.");}catch(error){message("demo-doctor-status",error.message,true);}});card.append(form);}
+    if(row.ready && s.doctorRecord){const form=el("form",undefined,"demo-form"),label=el("label","تاریخ انجام عمل"),date=el("input");date.inputMode="numeric";date.required=true;date.value=jalaliText(s.date<=todayISO?s.date:todayISO);label.append(date);const submit=el("button","تأیید انجام عمل و تحویل به پشتیبان قوتی","refresh-button");submit.type="submit";form.append(label,submit);form.addEventListener("submit",e=>{e.preventDefault();try{demo.completeSurgery(s.id,parseSheetDate(date.value));renderAll();openSupportCase(c.id);byId("support-stage").value="72";renderSupport();message("demo-support-status","انجام عمل تأیید شد؛ پرونده به پشتیبان تعیین‌شده تحویل شد.");}catch(error){message("demo-doctor-status",error.message,true);}});card.append(form);}
     root.append(card);
   }
-  for(const s of demo.state.surgeries.filter(s=>s.status==="completed"&&s.date===byId("demo-doctor-day").value)){const c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record");card.append(el("h3",person(c.personId)),el("p",`عمل تأیید شده · ${s.type} · پشتیبان: ${s.supportOwner}`),action("پروندهٔ پشتیبان",()=>openSupportCase(c.id),"text-button"));root.append(card);}
+  for(const s of demo.state.surgeries.filter(s=>s.status==="completed"&&s.date===byId("demo-doctor-day").value)){const c=demo.state.cases.find(c=>c.id===s.caseId),card=el("article",undefined,"panel demo-record surgery-done");card.append(el("h3",person(c.personId)),el("p",`عمل انجام شد · ${s.type} · ${s.location} · پشتیبان: ${s.supportOwner}`),action("پروندهٔ پشتیبان",()=>openSupportCase(c.id),"text-button"));root.append(card);}
   if (typeof canView === "function" && canView("hospital")) root.prepend(action("افزودن بیمار یا رزرو عمل", () => { roomCaseId=null; navigateToView("hospital"); renderUnifiedRoom(); }, "text-button"));
   if(!queue.length)root.append(el("p","عمل سررسیدشده‌ای در این فهرست نیست. برای برنامه‌های آینده، نمای همه را انتخاب کنید.","panel demo-empty"));
   byId("demo-doctor-save").disabled=!queue.find(r=>r.surgeryId===byId("demo-doctor-surgery").value)?.ready;
@@ -260,7 +264,7 @@ function surgeryFinanceForm(s){
           return;
         }
         // مورد ۱۶: سند صادرشده با «رویت سند» و «بستن»
-        if(typeof voucherPrompt==="function")voucherPrompt(fin.data.vouchers.filter(v=>!vBefore.has(v.id)));
+        if(typeof voucherPrompt==="function")voucherPrompt(fin.data.vouchers.filter(v=>!vBefore.has(v.id)&&String(v.source?.id||'').includes(s.id))); // فقط سندهای همین عمل، نه سندهای معوق بیماران دیگر
       }
       patientFinanceState.open=null;renderAll();renderPatientFinance();message('patient-finance-status','مالی ثبت شد؛ پرونده در روز عمل برای پزشک در دسترس است.');}catch(e){feedback.textContent=e.message;feedback.classList.add('warning');}});update();return form;
 }

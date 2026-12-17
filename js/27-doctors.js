@@ -204,7 +204,8 @@ function renderAdmitted(){
   if(!entries.length){const row=el("tr"),cell=el("td","پذیرشی در این روز ثبت نشده است.");cell.colSpan=7;row.append(cell);body.append(row);}
 }
 function renderUnifiedRoom(){
-  const root=byId("unified-room-root");if(!root)return;root.replaceChildren();const cases=doctorCases().filter(c=>c.service==="surgery");
+  // اتاق قوتی فقط بیمارانی که هنوز عمل نشده‌اند (پذیرش‌شده یا با رزرو عمل)؛ عمل‌شده‌ها به پشتیبانی رفته‌اند.
+  const root=byId("unified-room-root");if(!root)return;root.replaceChildren();const operated=new Set(demo.state.surgeries.filter(s=>s.status==="completed").map(s=>s.caseId)),cases=doctorCases().filter(c=>c.service==="surgery"&&(!operated.has(c.id)||c.id===roomCaseId));
   if(!cases.some(c=>c.id===roomCaseId))roomCaseId=null;
   if(!roomCaseId){
     if (typeof can === "function" && (can("surgery") || can("doctor"))) {

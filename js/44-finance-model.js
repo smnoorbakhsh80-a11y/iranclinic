@@ -736,6 +736,8 @@ function createFinance(d, today) {
 
   // ── همگام‌سازی با بقیهٔ پرتال (یک‌بار برای هر رکورد) ─────────────────
   function sync() {
+    // صدور سند فقط در نشستی که همهٔ اسناد مالی را می‌بیند؛ نقشی که اسناد را نمی‌بیند (مثل اتاق قوتی) سند تکراری با شمارهٔ اشتباه می‌ساخت.
+    if (typeof session === "object" && !session.demo && session.user && typeof can === "function" && !can("fin") && !can("finance-p") && !can("fin-reception")) return 0;
     let n = 0; const once = (key, fn) => { if (F.synced[key]) return; const auto = globalThis.clinicAuto || (k => f => f()); try { F.synced[key] = auto(key)(fn) || true; n++; } catch (e) { F.synced[key] = { error: e.message }; } };
     const cases = new Map(st.cases.map(c => [c.id, c]));
     const appts = new Map(st.appointments.map(a => [a.id, a]));
