@@ -50,6 +50,8 @@ class Model(unittest.TestCase):
         self.s.users["tester"]["lockedUntil"] = 0
         token, _ = self.s.login("tester", pw, "c")
         self.assertIsNotNone(self.s.session(token, "c")); self.assertIsNone(self.s.session(token, "other-ip"))
+        t2, _ = self.s.login("tester", pw, "c", "browser-a")
+        self.assertIsNotNone(self.s.session(t2, "new-ip", "browser-a")); self.assertIsNone(self.s.session(t2, "c", "browser-b"))
         self.s.update("tester", active=False); self.assertIsNone(self.s.session(token, "c"))
         with self.assertRaises(auth.AuthError): self.s.login("nobody", "x", "c")
 

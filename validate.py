@@ -28,7 +28,8 @@ def invalid_reason(coll, data):
     if data is None:
         return None
     if not isinstance(data, dict):
-        return None if not coll.startswith("demo.state.") else "ساختار رکورد معتبر نیست."
+        # فهرست‌های ساده (مثل روزهای جراحی) و مقدارهای تکی هم معتبرند؛ فقط نوبت، عمل و لید باید رکورد کامل باشند.
+        return "ساختار رکورد معتبر نیست." if coll in ("demo.state.appointments", "demo.state.surgeries", "demo.state.leads") else None
     if coll == "demo.state.appointments":
         if data.get("status") not in APPOINTMENT_STATUS:
             return "وضعیت نوبت معتبر نیست."

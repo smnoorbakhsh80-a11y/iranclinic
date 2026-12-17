@@ -141,7 +141,8 @@ class Store:
             rows = self.db.execute("SELECT version, user, at, deleted, fields FROM record_history WHERE coll=? AND id=? ORDER BY version DESC LIMIT ?", (str(coll), str(rid), int(limit))).fetchall()
         return [{"v": v, "u": u, "at": at, **({"del": True} if d else {}), "fields": json.loads(f or "[]")} for v, u, at, d, f in rows]
 
-    def pull(self, since, allowed, limit=5000):
+    def pull(self, since, allowed, limit=25000):
+        # ورود اول همهٔ ثبت‌ها را در یک بار می‌گیرد (هر صفحهٔ اضافه یک رفت‌وبرگشت کند به سرور بود).
         # اتصال مشترک است؛ بدون قفل، خواندن می‌تواند ثبت نیمه‌تمام همکار را ببیند.
         with self.lock:
             rows = self.db.execute("SELECT coll, id, data, deleted, version, user FROM records WHERE version > ? ORDER BY version LIMIT ?", (int(since), int(limit))).fetchall()

@@ -27,9 +27,11 @@ function storeRecords(coll) {
 const storeKey = (c, id) => `${c}\u0001${id}`;
 // ثبت‌های فرستاده‌نشده (قطع اتصال یا پایان نشست) در همین مرورگر می‌مانند تا بعد از ورود دوباره فرستاده شوند؛ بعد از ارسال پاک می‌شوند.
 const storePendingKey = () => `clinic-pending:${session.user?.username || ""}`;
-function storeKeepPending(changes) { try { localStorage.setItem(storePendingKey(), JSON.stringify(changes)); } catch {} }
-function storeClearPending() { try { localStorage.removeItem(storePendingKey()); } catch {} }
-function storeReadPending() { try { return JSON.parse(localStorage.getItem(storePendingKey()) || "[]"); } catch { return []; } }
+// فقط در حافظهٔ همین زبانه (با بستن زبانه پاک می‌شود)؛ اطلاعات بیمار روی دستگاه کارکنان نمی‌ماند. قبلاً در حافظهٔ دائمی مرورگر بود که پاک می‌شود.
+try { for (const k of Object.keys(localStorage)) if (k.startsWith("clinic-pending:")) localStorage.removeItem(k); } catch {}
+function storeKeepPending(changes) { try { sessionStorage.setItem(storePendingKey(), JSON.stringify(changes)); } catch {} }
+function storeClearPending() { try { sessionStorage.removeItem(storePendingKey()); } catch {} }
+function storeReadPending() { try { return JSON.parse(sessionStorage.getItem(storePendingKey()) || "[]"); } catch { return []; } }
 function storeSnapshot() {
   const now = new Map();
   for (const [c, coll] of storeRoots()) for (const [id, rec] of storeRecords(coll)) { let j; try { j = JSON.stringify(rec); } catch { continue; } if (j !== undefined) now.set(storeKey(c, id), j); }
@@ -142,7 +144,7 @@ function storeRerender(force) {
   const v = location.hash.slice(1); if (v && typeof navigateToView === "function") { const y = scrollY; navigateToView(v); scrollTo(0, y); }
 }
 async function storeTick() {
-  if (!storeState.ready || storeState.busy) return; storeState.busy = true;
+  if (!storeState.ready || storeState.busy || storeState.expired) return; storeState.busy = true;
   try { const sent = await storePush(); const got = await storePull(); if (sent) storeState.lastSaved = Date.now(); storeState.error = ""; if (got) storeRerender(false); }
   catch (e) { storeState.error = e.message || "اتصال برقرار نیست"; }
   finally { storeState.busy = false; storeIndicator(); }

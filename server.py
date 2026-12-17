@@ -1518,6 +1518,10 @@ class PortalHandler(BaseHTTPRequestHandler):
         morsel = cookie.get(name)
         return morsel.value if morsel else ""
 
+    def _device(self):
+        # نشانی مرورگر (نه نشانی اینترنت): کوکی دزدیده‌شده در مرورگر دیگری کار نمی‌کند، ولی عوض شدن اینترنت کاربر را بیرون نمی‌اندازد.
+        return hashlib.sha256((self.headers.get("User-Agent") or "").encode("utf-8", "ignore")).hexdigest()[:24]
+
     def _client(self):
         if os.environ.get("CLINIC_BEHIND_PROXY") == "1" and self.client_address[0] in ("127.0.0.1", "::1"):
             fwd = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
@@ -1526,7 +1530,7 @@ class PortalHandler(BaseHTTPRequestHandler):
         return self.client_address[0]
 
     def _user(self):
-        return self.users.session(self._cookie(USER_COOKIE), self._client()) if self.users else None
+        return self.users.session(self._cookie(USER_COOKIE), self._client(), self._device()) if self.users else None
 
     def _can(self, perm):
         u = self._user()
@@ -2240,7 +2244,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             if self.users is None:
                 raise auth.AuthError("ورود کاربران فعال نیست.", 503)
             if path == "/api/auth/login":
-                token, user = self.users.login(payload.get("username"), payload.get("password"), client)
+                token, user = self.users.login(payload.get("username"), payload.get("password"), client, self._device())
                 self._send(200, json.dumps({"user": user}, ensure_ascii=False), js, cookie(token, auth.MAX_SESSION_SECONDS))
                 return
             if path == "/api/auth/logout":

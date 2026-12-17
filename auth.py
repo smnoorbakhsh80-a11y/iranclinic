@@ -252,7 +252,7 @@ class UserStore:
         return pw
 
     # ── ورود و نشست ──
-    def login(self, username, password, client):
+    def login(self, username, password, client, device=None):
         username = str(username or "").strip().lower()
         now = time.time()
         with self._lock:
@@ -280,18 +280,20 @@ class UserStore:
             u["failures"], u["lockedUntil"], u["lastLogin"] = 0, 0, time.strftime("%Y-%m-%dT%H:%M:%S")
             self._save()
             token = secrets.token_urlsafe(32)
-            self._sessions[hashlib.sha256(token.encode()).hexdigest()] = {"user": username, "client": client, "start": now, "seen": now}
+            self._sessions[hashlib.sha256(token.encode()).hexdigest()] = {"user": username, "client": client, "device": device or "", "start": now, "seen": now}
             self._save_sessions()
             return token, self.public(u)
 
-    def session(self, token, client):
+    def session(self, token, client, device=None):
+        # نشست به مرورگر همان دستگاه گره می‌خورد نه نشانی اینترنت؛ با عوض شدن نشانی (فیلترشکن، وای‌فای ↔ موبایل) کاربر بیرون نمی‌افتد.
         if not token:
             return None
         key = hashlib.sha256(token.encode("ascii", "ignore")).hexdigest(); now = time.time()
         with self._lock:
             self._refresh()
             s = self._sessions.get(key)
-            if not s or s["client"] != client or now - s["seen"] > IDLE_SECONDS or now - s["start"] > MAX_SESSION_SECONDS:
+            same = (s.get("device", "") == device) if (s and device is not None and s.get("device")) else (s and s["client"] == client)
+            if not s or not same or now - s["seen"] > IDLE_SECONDS or now - s["start"] > MAX_SESSION_SECONDS:
                 self._sessions.pop(key, None)
                 return None
             u = self.users.get(s["user"])
