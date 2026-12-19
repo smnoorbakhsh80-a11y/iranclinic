@@ -175,23 +175,34 @@ function showView(name, selectedNavItem = null) {
   document.body.classList.toggle("operator-mode",["ccsalmani","ccmohseni","ccampoule"].includes(name));
   document.body.classList.toggle("queue-mode",["surgeryleads","ampoulepool"].includes(name));
   title.textContent = titles[name];
-  if (location.hash !== `#${name}` && !(name === "beautyfile" && /^#beautyfile\/[A-Za-z0-9._-]{1,120}$/.test(location.hash))) history[navRestoring ? "replaceState" : "pushState"](null, "", `#${name}`);
+  if (location.hash !== `#${name}` && !(name === "beautyfile" && /^#beautyfile\/[A-Za-z0-9._-]{1,120}$/.test(location.hash))) navPush(`#${name}`);
   document.dispatchEvent(new CustomEvent("clinic:view", { detail: name }));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // تاریخچهٔ مرورگر (درخواست مدیر ۱۴۰۵/۰۹/۲۱): هر صفحه و هر پروندهٔ باز یک قدم «بازگشت» دارد؛ بازگشت مرورگر از پنل بیرون نمی‌رود.
-let navRestoring = false, navIgnorePop = 0;
+let navRestoring = false, navIgnorePop = 0, navInPop = false, navIdx = 0;
+const navHist = [location.hash];
+// هر قدم تاریخچه شماره دارد تا «بازگشت» از پرونده یا صفحهٔ تغییرمسیرشده قدم تکراری نسازد (دور هشتم).
+const REDIRECT_VIEWS = new Set(["clinicday", "fin-surgerymonth", "preop", "surgeryentry"]);
+function navPush(hash, state = {}) {
+  if (navInPop && navHist[navIdx - 1] === hash) { navIgnorePop++; navIdx--; history.back(); return; }   // بستن پرونده به همان فهرست قبلی برگشت
+  const replace = navRestoring || REDIRECT_VIEWS.has(location.hash.slice(1));
+  if (!replace) navIdx++;
+  navHist[navIdx] = hash; navHist.length = navIdx + 1;
+  history[replace ? "replaceState" : "pushState"]({ ...state, i: navIdx }, "", hash);
+}
 const openRecordBack = () => { const b = document.querySelector(".view.active .cc-back"); return b && b.offsetParent ? b : null; };
 window.addEventListener("popstate", () => {
   if (navIgnorePop) { navIgnorePop--; return; }
-  const back = openRecordBack(); if (back) { back.click(); return; }            // اول پروندهٔ باز بسته می‌شود
+  navIdx = Number.isInteger(history.state?.i) ? history.state.i : Math.max(0, navIdx - 1); navHist[navIdx] = location.hash;
+  const back = openRecordBack(); if (back) { navInPop = true; try { back.click(); } finally { navInPop = false; } return; }            // اول پروندهٔ باز بسته می‌شود
   navRestoring = true; try { navigateToView(location.hash.slice(1).split("/")[0] || "mydesk"); } finally { navRestoring = false; }
 });
 { let queued = false; new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false;
     const open = !!openRecordBack(), rec = history.state?.record;
-    if (open && !rec) history.pushState({ record: true }, "", location.hash);   // پرونده باز شد: یک قدم برای بستنش
-    else if (!open && rec) { navIgnorePop++; history.back(); }                  // با دکمهٔ «بازگشت به فهرست» بسته شد
+    if (open && !rec) { const r = navRestoring; navRestoring = false; navPush(location.hash, { record: true }); navRestoring = r; }   // پرونده باز شد: یک قدم برای بستنش
+    else if (!open && rec) { navIgnorePop++; navIdx = Math.max(0, navIdx - 1); history.back(); }                  // با دکمهٔ «بازگشت به فهرست» بسته شد
   }); }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true }); }
 
 function scrollToPendingAnchor() {

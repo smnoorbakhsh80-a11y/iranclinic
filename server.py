@@ -79,6 +79,7 @@ PERSIAN_MONTHS_ORDERED = (
 )
 ASSET_TYPES = {
     "/clinic-logo.png": ("clinic-logo.png", "image/png"),
+    "/clinic-emblem.png": ("clinic-emblem.png", "image/png"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -178,7 +179,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js",
+    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -1930,7 +1931,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
             "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload",
-            "/api/patient/sync", "/api/patient/requests/update",
+            "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots",
             "/api/audit", "/api/brief/send",
         }
         if path not in allowed_paths:
@@ -1960,7 +1961,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        maximum_length = 16 * 1024 * 1024 if path.startswith("/api/crm/") or path in ("/api/finance/upload", "/api/store/push", "/api/files/upload", "/api/patient/upload", "/api/patient/sync") else 2048
+        maximum_length = 16 * 1024 * 1024 if path.startswith("/api/crm/") or path in ("/api/finance/upload", "/api/store/push", "/api/files/upload", "/api/patient/upload", "/api/patient/sync", "/api/patient/slots") else 2048
         if not 1 <= length <= maximum_length:
             self._send(
                 413,
@@ -2379,9 +2380,11 @@ class PortalHandler(BaseHTTPRequestHandler):
                 raise patient_portal.PortalError("دسترسی ندارید.", 403)
             if path == "/api/patient/sync":
                 self._send(200, json.dumps(portal.sync(payload.get("entries") or [], payload.get("remove") or []), ensure_ascii=False), js)
+            elif path == "/api/patient/slots":
+                self._send(200, json.dumps(portal.set_slots(payload.get("items") or [])), js)
             elif path == "/api/patient/requests/update":
                 u = self._user()
-                portal.update_request(payload.get("id"), payload.get("status"), (u or {}).get("username", "manager"), payload.get("reply", ""))
+                portal.update_request(payload.get("id"), payload.get("status"), (u or {}).get("username", "manager"), payload.get("reply", ""), payload.get("expect"))
                 self._send(200, json.dumps({"ok": True}), js)
         except patient_portal.PortalError as exc:
             self._send(exc.status, json.dumps({"error": str(exc)}, ensure_ascii=False), js)

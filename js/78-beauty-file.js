@@ -14,7 +14,7 @@ function beautyPeople() {
 function renderBeautyFile() {
   const root = byId("beautyfile-root"); if (!root) return; root.replaceChildren();
   if (bfState.open && !demo.people.some(p => p.id === bfState.open)) bfState.open = null;
-  if (bfState.open) { root.append(action("بازگشت به فهرست", () => { bfState.open = null; history.replaceState(null, "", "#beautyfile"); renderBeautyFile(); }, "text-button cc-back"), beautyRecord(bfState.open)); return; }
+  if (bfState.open) { root.append(action("بازگشت به فهرست", () => { bfState.open = null; history.replaceState(history.state, "", "#beautyfile"); renderBeautyFile(); }, "text-button cc-back"), beautyRecord(bfState.open)); return; }
   const q = textInput(bfState.q, 40); q.placeholder = "نام یا موبایل"; q.setAttribute("aria-label", "جست‌وجوی مشتری"); q.addEventListener("change", () => { bfState.q = q.value; renderBeautyFile(); });
   const lq = el("label", "جست‌وجو"); lq.append(q);
   const t = normalizeDigits(bfState.q).trim(), list = beautyPeople().filter(x => (!t || person(x.personId).includes(t) || normalizeDigits(String(demo.people.find(p => p.id === x.personId)?.phone || "")).includes(t)) && (!bfState.from && !bfState.to || inRange(x.last, bfState)));

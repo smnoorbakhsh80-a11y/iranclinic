@@ -126,11 +126,12 @@ const assert = require('node:assert/strict');
     console.log('PASS pre-op preparation and nutrition group sessions open as patient-workspace lists.');
 
     await run(`navigateToView('nutrition')`); await wait(40);
-    assert.equal(await run(`document.querySelectorAll('#nutrition-root .board-col').length`), 4); // ستون «برای انجام» حذف شد
-    await run(`document.querySelector('#nutrition-root .board-col .row-open').click()`); await wait(20);
+    // دور هشتم: تغذیه مثل لیدها فهرست با صف‌های کپسولی است (به‌جای ستون‌ها)
+    assert.ok(await run(`document.querySelectorAll('#nutrition-root .lq-row .lq').length>=5`));
+    await run(`document.querySelector('#nutrition-root tbody .row-open').click()`); await wait(20);
     await run(button('#nutrition-root', 'ویزیت انجام شد')); await wait(20);
     assert.ok(await run(`document.querySelector('#nutrition-status').classList.contains('warning')`), 'unpaid / unscheduled visit is refused');
-    console.log('PASS nutrition board: four columns (no «برای انجام»); an unpaid or unscheduled visit cannot be recorded.');
+    console.log('PASS nutrition list with queues; an unpaid or unscheduled visit cannot be recorded.');
 
     await run(`navigateToView('planner')`); await as('manager'); await wait(20);
     await run(`document.querySelector('#planner-root .row-open').click()`); await wait(20);

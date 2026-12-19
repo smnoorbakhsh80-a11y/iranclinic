@@ -4033,3 +4033,111 @@ html:root body .main-content .r7-pp-card .row-actions input { flex: 1 1 140px; m
   html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-identity-grid > * { grid-column: 1 / -1; }
   html:root body .main-content #demo-reception-form.r7-reception .bastani-identity .bt-identity-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── دور هشتم: منوی یکدست (منوی اصلی و منوی بخش یک رنگ، یک قلم، یک حالت انتخاب)، ابزارهای بالای صفحه، کارهای خودم ── */
+html:root { --r8-navy: #13213a; --r8-navy-2: #1a2b47; --r8-ink-on: #e4ebf5; --r8-mute-on: #93a4bf; --r8-teal: #1f97a6; --r8-teal-on: #6fd3dd; --r8-teal-soft: #e5f4f6; }
+@media (min-width: 1101px) {
+  html:root body.p-rail.r7-drill .p-sub { background: var(--r8-navy); padding: 16px 14px; border: 0; box-shadow: none; }
+  html:root body.r7-drill .p-sub-head { display: flex; align-items: center; gap: 12px; padding: 4px 6px 16px; margin-block-end: 10px; border-block-end: 1px solid rgba(255,255,255,.07); }
+  html:root body.r7-drill .p-sub-head .r8-emblem { inline-size: 40px; block-size: 40px; border-radius: 50%; background: #fff; object-fit: contain; padding: 2px; flex: none; }
+  html:root body.r7-drill .p-sub-head .p-sub-ic { inline-size: 40px; block-size: 40px; border-radius: 50%; background: rgba(111,211,221,.12); color: var(--r8-teal-on); flex: none; }
+  html:root body.r7-drill .p-sub-head .p-sub-ic svg { inline-size: 20px; block-size: 20px; }
+  html:root body.r7-drill .r8-brand { display: grid; gap: 1px; min-inline-size: 0; }
+  html:root body.r7-drill .r8-brand small { color: var(--r8-mute-on); font-size: 12px; font-weight: 400; }
+  html:root body.r7-drill .r8-brand h2 { margin: 0; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.4; }
+  html:root body.r7-drill .p-sub-group { gap: 2px; margin-block-end: 10px; }
+  html:root body.r7-drill .p-sub-group h3 { margin: 10px 12px 4px; color: var(--r8-mute-on); font-size: 12px; font-weight: 600; }
+  /* همهٔ ردیف‌ها، در هر دو منو: یک اندازه، یک ستون آیکن، شمار در انتها */
+  html:root body.r7-drill .p-sub .p-sub-link { position: relative; display: grid; grid-template-columns: 20px 1fr auto; align-items: center; column-gap: 12px; min-block-size: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--r8-ink-on); font: 500 14.5px "Vazirmatn", sans-serif; }
+  html:root body.r7-drill .p-sub .p-sub-link svg { inline-size: 20px; block-size: 20px; color: var(--r8-mute-on); stroke-width: 1.75; }
+  html:root body.r7-drill .p-sub .p-sub-link:hover { background: rgba(255,255,255,.05); color: #fff; }
+  html:root body.r7-drill .p-sub .p-sub-link:focus-visible { outline: 2px solid var(--r8-teal-on); outline-offset: 1px; }
+  html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"]) { background: rgba(111,211,221,.12); color: #fff; font-weight: 700; }
+  html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"])::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; inline-size: 3px; border-radius: 3px; background: var(--r8-teal-on); }
+  html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"]) svg { color: var(--r8-teal-on); }
+  html:root body.r7-drill .p-sub .p-sub-n { min-inline-size: 26px; padding: 1px 8px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--r8-ink-on); font-size: 12px; font-weight: 600; text-align: center; }
+  html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"]) .p-sub-n { background: var(--r8-teal-on); color: var(--r8-navy); }
+  html:root body.r7-drill .p-sub .r7-back { margin-block-end: 12px; border: 1px solid rgba(255,255,255,.1); color: var(--r8-ink-on); font-weight: 600; }
+  html:root body.r7-drill .p-sub .r7-back svg { color: var(--r8-mute-on); }
+  html:root body.r7-drill .p-sub .p-sub-report { border: 1px dashed rgba(255,255,255,.14); }
+  html:root body.r7-drill .p-sub .r7-hub { min-block-size: 44px; font-size: 14.5px; }
+}
+/* ابزارها: بالا سمت چپ صفحه */
+html:root body .main-content { position: relative; }
+html:root body #r8-top { position: relative; z-index: 30; display: flex; justify-content: flex-end; align-items: center; min-block-size: 40px; margin-block-end: 8px; }
+html:root body #r8-top #command-open.command-open { min-inline-size: 0; inline-size: 40px; min-block-size: 40px; padding: 0; gap: 0; }
+html:root body #r8-top .sidebar-tools { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; inline-size: auto; }
+html:root body #r8-top .sidebar-tools > :is(.command-open, .notif-bell, .avatar-btn) { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; min-block-size: 40px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(19,33,58,.06); cursor: pointer; flex: none; }
+html:root body #r8-top .sidebar-tools > :is(.command-open, .notif-bell, .avatar-btn):hover { border-color: var(--r8-teal); color: var(--r8-teal); }
+html:root body #r8-top .sidebar-tools svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+html:root body #r8-top .command-open { font-size: 0; }
+html:root body #r8-top .command-open > :not(svg) { display: none; }
+html:root body #r8-top .notif-bell { position: relative; }
+html:root body #r8-top .notif-badge { position: absolute; inset-block-start: -6px; inset-inline-end: -6px; min-inline-size: 18px; block-size: 18px; padding: 0 5px; border-radius: 99px; background: #c2412d; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+html:root body #r8-top .internal-me { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+html:root body #r8-top .internal-me select { min-block-size: 40px; max-inline-size: 190px; border-radius: 12px; background: #fff; }
+html:root body #r8-top .topbar-pop { inset: calc(100% + 8px) auto auto 0; z-index: 90; inline-size: min(340px, 90vw); }
+html:root body .p-sub .sidebar-tools { display: none; }
+
+/* کارهای خودم و موضوع‌های تقویم با چک‌لیست */
+.r8-mine { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.ag-own { list-style: none; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 8px 12px; }
+.ag-own.done { opacity: .6; }
+.ag-own-head { display: flex; align-items: center; gap: 10px; min-block-size: 36px; }
+.ag-own-head > input[type="checkbox"] { inline-size: 18px; block-size: 18px; accent-color: var(--r8-teal); flex: none; }
+.ag-own-title { display: flex; align-items: center; gap: 8px; flex: 1; min-inline-size: 0; padding: 4px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.ag-own-title b { font-weight: 600; }
+.ag-own.done .ag-own-title b { text-decoration: line-through; }
+.ag-own-head small { flex: none; font-size: 12px; }
+.ag-own-head small.late { color: #b4321f; }
+.ag-own-body { display: grid; gap: 10px; padding: 8px 28px 6px 0; }
+.ag-check { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ag-check li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ag-check li.done span { text-decoration: line-through; color: var(--muted); }
+.ag-check label { display: flex; align-items: center; gap: 8px; }
+.ag-check input { accent-color: var(--r8-teal); }
+.ag-check-add, .ag-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ag-check-add input { flex: 1 1 200px; }
+.ag-edit input:first-child { flex: 1 1 220px; }
+.ag-edit input:nth-child(2) { inline-size: 120px; }
+.ag-edit input:nth-child(3) { inline-size: 80px; }
+.ag-x { font-size: 12px; }
+.r8-mine-add { margin-block: 10px 4px; }
+.r8-mine-add summary { cursor: pointer; color: var(--r8-teal); font-weight: 600; }
+.agenda-add textarea { flex: 1 1 100%; }
+.r8-newday { position: fixed; inset-block-end: 16px; inset-inline-start: 50%; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 12px; background: var(--r8-navy); color: #fff; box-shadow: 0 8px 24px rgba(19,33,58,.25); }
+
+/* صف‌های لید: همه در دید، بی‌اسکرول افقی، شبکهٔ مرتب */
+html[data-world="rial"] #view-leads .lq-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; overflow: visible; flex-wrap: wrap; padding: 0; margin-bottom: 16px; }
+html[data-world="rial"] #view-leads .lq { justify-content: space-between; min-inline-size: 0; border-radius: 12px; }
+html[data-world="rial"] body #view-leads .lq-row .lq.active { background: var(--r8-navy); border-color: var(--r8-navy); color: #fff; }
+html[data-world="rial"] #view-leads .lq.zero { opacity: .65; }
+/* امروز من: سرصفحه در یک ردیف (سلام در راست؛ پیشرفت و تقویم کنار هم در چپ)، کارت‌های شمارش تمام‌عرض */
+html[data-world="rial"] body #view-mydesk .desk-hello { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; }
+html[data-world="rial"] body #view-mydesk .desk-hello > .p-progress { min-inline-size: 0; padding: 10px 16px; }
+html[data-world="rial"] body #view-mydesk .desk-hello > .desk-calendar { align-self: center; min-block-size: 48px; }
+html[data-world="rial"] body #view-mydesk .desk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+@media (max-width: 700px) { html[data-world="rial"] body #view-mydesk .desk-hello { grid-template-columns: 1fr; } }
+
+/* تغذیه: همان سبک فهرست لیدها */
+html[data-world="rial"] #view-nutrition .lq-head { display: flex; justify-content: flex-end; gap: 12px; margin: -8px 0 10px; }
+html[data-world="rial"] #view-nutrition .lq-row { gap: 8px; margin-bottom: 16px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+html[data-world="rial"] #view-nutrition .lq { min-block-size: 42px; padding: 0 16px; gap: 10px; font-size: 13.5px; white-space: nowrap; }
+html[data-world="rial"] #view-nutrition .lq b { background: var(--surface-2); color: var(--muted); }
+html[data-world="rial"] #view-nutrition .lq.active b { background: rgba(255, 255, 255, .16); color: #fff; }
+html[data-world="rial"] #view-nutrition .lq-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+html[data-world="rial"] #view-nutrition .lq-chips select.chip, html[data-world="rial"] #view-nutrition .lq-range select { inline-size: auto; min-inline-size: 0; max-inline-size: 220px; flex: none; }
+html[data-world="rial"] #view-nutrition .lq-range:not(.is-custom) label:not(:first-child) { display: none; }
+html[data-world="rial"] #view-nutrition .lq-chips .lq-xl { min-block-size: 34px; }
+html[data-world="rial"] #view-nutrition .lq-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; overflow: visible; flex-wrap: wrap; padding: 0; margin-bottom: 16px; }
+html[data-world="rial"] #view-nutrition .lq { justify-content: space-between; min-inline-size: 0; border-radius: 12px; }
+html[data-world="rial"] body #view-nutrition .lq-row .lq.active { background: var(--r8-navy); border-color: var(--r8-navy); color: #fff; }
+html[data-world="rial"] #view-nutrition .lq.zero { opacity: .65; }
+html[data-world="rial"] #view-nutrition .data-tools, html[data-world="rial"] #view-nutrition > .section-heading + .muted:empty { display: none; }
+
+/* دور هشتم: صفحهٔ اپراتور کال‌سنتر بدون عنوان و دکمهٔ تکراری */
+html:root body .view.r8-cc > .sheet-heading > h2 { display: none; }
+html:root body .view.r8-cc > .sheet-heading { justify-content: flex-start; margin-block: 0 12px; }
+html:root body .view.r8-cc > .data-tools { margin-block: 0 12px; }
+html:root body.operator-mode #r8-top .page-cta { display: none; }
+html:root body.operator-mode .main-content > .topbar.v5-top { display: none; }

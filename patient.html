@@ -6,11 +6,13 @@
   <meta name="theme-color" content="#1f3a60">
   <meta name="robots" content="noindex,nofollow">
   <title>پنل بیمار · کلینیک دکتر ایرانمنش</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="patient.css">
 </head>
 <body>
   <header class="pp-top">
-    <a href="patient.html" class="pp-brand"><img src="clinic-logo.png" width="106" alt="لوگوی کلینیک دکتر ایرانمنش"></a>
+    <a href="patient.html" class="pp-brand"><img src="clinic-emblem.png" width="44" height="44" alt=""><span><small>پنل بیمار</small><b>کلینیک دکتر ایرانمنش</b></span></a>
     <button id="pp-logout" class="pp-link" type="button" hidden>خروج</button>
   </header>
 
@@ -40,48 +42,73 @@
       <p class="pp-muted pp-small">بعد از ۵ ورود اشتباه، ورود ۱۵ دقیقه بسته می‌شود. اگر شماره یا کد ملی شما در کلینیک ثبت نشده، با پذیرش تماس بگیرید.</p>
     </section>
 
-    <div id="pp-app" hidden>
-      <h1 id="pp-hello" class="pp-hello"></h1>
+    <div id="pp-app" class="pp-shell" hidden>
+      <nav class="pp-nav" aria-label="بخش‌های پنل بیمار">
+        <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>خانه</span></a>
+        <a href="#book" data-tab="book"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>گرفتن نوبت</span></a>
+        <a href="#docs" data-tab="docs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>مدارک</span></a>
+        <a href="#club" data-tab="club"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>باشگاه</span></a>
+      </nav>
 
-      <section class="pp-card" aria-labelledby="pp-appts-title">
-        <div class="pp-section-head"><h2 id="pp-appts-title">نوبت‌های پیش رو</h2><a class="pp-link" href="#pp-book-title">درخواست نوبت</a></div>
-        <ul id="pp-appts" class="pp-list pp-appointments"></ul>
-      </section>
+      <div class="pp-pages">
+        <section class="pp-page" data-page="home">
+          <h1 id="pp-hello" class="pp-hello"></h1>
+          <section class="pp-card" aria-labelledby="pp-appts-title">
+            <div class="pp-section-head"><h2 id="pp-appts-title">نوبت‌های پیش رو</h2><a class="pp-link" href="#book">گرفتن نوبت</a></div>
+            <ul id="pp-appts" class="pp-list pp-appointments"></ul>
+          </section>
+          <section class="pp-card" aria-labelledby="pp-req-title">
+            <h2 id="pp-req-title">درخواست‌های من</h2>
+            <ul id="pp-reqs" class="pp-list"></ul>
+          </section>
+        </section>
 
-      <section class="pp-card" aria-labelledby="pp-book-title">
-        <h2 id="pp-book-title">درخواست نوبت</h2>
-        <p class="pp-muted">درخواست شما به پذیرش می‌رسد و برای قطعی کردن زمان با شما تماس می‌گیرند.</p>
-        <form id="pp-book" class="pp-form">
-          <label>خدمت<select id="pp-service" required></select></label>
-          <label>روز پیشنهادی<select id="pp-day"></select></label>
-          <label>نوبت روز<select id="pp-part"><option value="">فرقی ندارد</option><option>صبح</option><option>عصر</option></select></label>
-          <label class="pp-wide">توضیح کوتاه<textarea id="pp-note" maxlength="300" rows="2"></textarea></label>
-          <button class="pp-primary" type="submit">ثبت درخواست</button>
-          <p id="pp-book-msg" class="pp-msg" role="status"></p>
-        </form>
-      </section>
+        <section class="pp-page" data-page="book" hidden>
+          <section class="pp-card" aria-labelledby="pp-book-title">
+            <h1 id="pp-book-title">گرفتن نوبت</h1>
+            <p class="pp-muted">خدمت را انتخاب کنید؛ روزها و ساعت‌های خالی کلینیک را می‌بینید و همین‌جا نوبت می‌گیرید.</p>
+            <div class="pp-step"><h2>۱. خدمت</h2><div id="pp-svc-chips" class="pp-chips" role="radiogroup" aria-label="خدمت"></div></div>
+            <div class="pp-step" id="pp-day-step" hidden><h2>۲. روز</h2><div id="pp-day-chips" class="pp-chips pp-days" role="radiogroup" aria-label="روز"></div></div>
+            <div class="pp-step" id="pp-time-step" hidden><h2>۳. ساعت</h2><div id="pp-time-chips" class="pp-chips pp-times" role="radiogroup" aria-label="ساعت"></div></div>
+            <div class="pp-step" id="pp-confirm-step" hidden>
+              <p id="pp-pick-sum" class="pp-sum"></p>
+              <label class="pp-wide">توضیح کوتاه (اختیاری)<textarea id="pp-slot-note" maxlength="300" rows="2"></textarea></label>
+              <button id="pp-slot-go" class="pp-primary" type="button">ثبت نوبت</button>
+            </div>
+            <p id="pp-slot-msg" class="pp-msg" role="status"></p>
+            <form id="pp-book" class="pp-form" hidden>
+              <p class="pp-muted pp-wide">برای این خدمت هنوز ساعت خالی اعلام نشده؛ درخواست بدهید تا پذیرش برای تعیین زمان تماس بگیرد.</p>
+              <label hidden>خدمت<select id="pp-service"></select></label>
+              <label>روز پیشنهادی<select id="pp-day"></select></label>
+              <label>نوبت روز<select id="pp-part"><option value="">فرقی ندارد</option><option>صبح</option><option>عصر</option></select></label>
+              <label class="pp-wide">توضیح کوتاه<textarea id="pp-note" maxlength="300" rows="2"></textarea></label>
+              <button class="pp-primary" type="submit">ثبت درخواست</button>
+              <p id="pp-book-msg" class="pp-msg" role="status"></p>
+            </form>
+          </section>
+        </section>
 
-      <section class="pp-card" aria-labelledby="pp-doc-title">
-        <h2 id="pp-doc-title">بارگذاری مدرک</h2>
-        <p class="pp-muted">PDF یا عکس، حداکثر ۱۰ مگابایت. بعد از بررسی، نتیجه همین‌جا دیده می‌شود.</p>
-        <form id="pp-upload" class="pp-form">
-          <label>نوع مدرک<select id="pp-doctype"></select></label>
-          <label>فایل<input id="pp-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
-          <button class="pp-primary" type="submit">ارسال مدرک</button>
-          <p id="pp-upload-msg" class="pp-msg" role="status"></p>
-        </form>
-        <ul id="pp-docs" class="pp-list"></ul>
-      </section>
+        <section class="pp-page" data-page="docs" hidden>
+          <section class="pp-card" aria-labelledby="pp-doc-title">
+            <h1 id="pp-doc-title">مدارک</h1>
+            <p class="pp-muted">PDF یا عکس، حداکثر ۱۰ مگابایت. بعد از بررسی، نتیجه همین‌جا دیده می‌شود.</p>
+            <form id="pp-upload" class="pp-form">
+              <label>نوع مدرک<select id="pp-doctype"></select></label>
+              <label>فایل<input id="pp-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
+              <button class="pp-primary" type="submit">ارسال مدرک</button>
+              <p id="pp-upload-msg" class="pp-msg" role="status"></p>
+            </form>
+            <ul id="pp-docs" class="pp-list"></ul>
+          </section>
+        </section>
 
-      <section class="pp-card" aria-labelledby="pp-club-title">
-        <h2 id="pp-club-title">باشگاه مشتریان</h2>
-        <div id="pp-club"></div>
-      </section>
-
-      <section class="pp-card" aria-labelledby="pp-req-title">
-        <h2 id="pp-req-title">درخواست‌های من</h2>
-        <ul id="pp-reqs" class="pp-list"></ul>
-      </section>
+        <section class="pp-page" data-page="club" hidden>
+          <section class="pp-card" aria-labelledby="pp-club-title">
+            <h1 id="pp-club-title">باشگاه مشتریان</h1>
+            <div id="pp-club"></div>
+          </section>
+        </section>
+      </div>
     </div>
   </main>
   <script src="patient.js"></script>

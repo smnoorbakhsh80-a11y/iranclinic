@@ -108,6 +108,25 @@ class Model(unittest.TestCase):
         self.p.update_request(rid, "done", "reception")
         self.assertEqual(self.p.me("P-1")["requests"][-1]["status"], "done")
 
+    def test_patient_picks_published_slot_once(self):
+        """دور هشتم: بیمار از زمان‌های خالیِ منتشرشده انتخاب می‌کند؛ یک زمان به دو نفر نمی‌رسد و تأیید فقط یک بار ثبت می‌شود."""
+        import datetime
+        other = dict(ENTRY, id="P-2", phone="09120000002", nid=fake_nid("001234568"))
+        self.p.sync([ENTRY, other])
+        day = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        saved = self.p.set_slots([{"service": "surgery", "day": day, "time": "10:00", "place": "مطب"},
+                                  {"service": "surgery", "day": day, "time": "10:30", "place": "مطب"},
+                                  {"service": "bad", "day": day, "time": "11:00"}])
+        self.assertEqual(saved, {"saved": 2})
+        self.assertEqual(len(self.p.me("P-1")["slots"]), 2)
+        rid = self.p.add_request("P-1", "booking", {"service": "surgery", "day": day, "time": "10:00"})
+        self.assertEqual([x["time"] for x in self.p.me("P-2")["slots"]], ["10:30"])
+        with self.assertRaises(pp.PortalError):
+            self.p.add_request("P-2", "booking", {"service": "surgery", "day": day, "time": "10:00"})
+        self.p.update_request(rid, "done", "پنل", "ثبت شد", expect="new")
+        with self.assertRaises(pp.PortalError):
+            self.p.update_request(rid, "rejected", "پنل", "", expect="new")
+
 
 class Server(unittest.TestCase):
     @classmethod

@@ -182,7 +182,8 @@ function ccState(l) {
   if (done) q.waiting = false;
   if (done || planned) q.booked = q.noshow = false;
   if (q.docs || q.ghouti || q.onlineDoctor) q.noanswer = false;
-  return { result, open, a, done, planned, received, q, twin: q.new && ix.twin(l) };
+  // «نتیجه» یعنی نتیجهٔ فعلی (آخرین پیگیری)؛ نتیجهٔ تماس اول جدا در first می‌ماند.
+  return { result: latest, first: result, open, a, done, planned, received, q, twin: q.new && ix.twin(l) };
 }
 // Each queue is filtered on its own relevant date within the chosen range.
 function ccMatches(s, queue, r) {
@@ -209,7 +210,10 @@ function ccStatusTag(s) {
   if (s.q.today) return el("span", `پیگیری ${s.open?.scheduleType === "dated" ? "تاریخ‌دار" : "۴۸ ساعته"} · نوبت ${faDigits(s.open?.attempt || 1)}`, "tag cc-tag-due");
   if (!s.result && s.twin) return el("span", "هم‌نامِ نوبت‌دار؛ تکرار را بررسی کنید", "tag cc-tag-follow");
   if (!s.result) return el("span", "بدون نتیجه", "tag cc-tag-new");
-  return el("span", s.result, "tag neutral");
+  // نوبتِ بی‌حضورِ قدیمی که بعدش پیگیری شده: وضعیت فعلی همان نتیجهٔ پیگیری است، با یادآوری عدم حضور.
+  const after = s.a?.status === "no_show" && s.result !== s.first ? ` · بعد از عدم حضور ${dayLabel(s.a.date)}` : "";
+  if (s.q.noanswer) return el("span", `بی پاسخ${after}`, "tag cc-tag-due");
+  return el("span", `${s.result}${after}`, "tag neutral");
 }
 function ccWhen(s, key) {
   if (key === "waiting" && s.planned) return `عمل: ${dayLabel(s.planned.date)}`;
@@ -281,7 +285,7 @@ function ccRecord(l, view, owner, amp, adapt, readonly, fields) {
     }
     set.append(grid); record.append(set);
   }
-  const financeFields = financeConsultFields(values); financeFields.hidden = s.result !== "مشاوره مالی"; record.append(financeFields);
+  const financeFields = financeConsultFields(values); financeFields.hidden = s.first !== "مشاوره مالی"; record.append(financeFields);
   const rest = fields.filter(f => !placed.has(f));
   if (rest.length) {
     // ستون‌های خودکار شیت جمع‌شده زیر پرونده؛ با یک کلیک باز می‌شود (دکمهٔ جدای بالای صفحه حذف شد).
@@ -376,7 +380,7 @@ function renderOperatorSheets() {
       name.append(open);
       const status = el("td"); status.append(ccStatusTag(s));
       const heat = el("td"); heat.append(leadWarmthTag(leadWarmth(l, s)));
-      tr.append(name, heat, el("td", demo.services[l.service]), el("td", l.source), status, el("td", ccWhen(s, state.queue) || "—"), el("td", s.result ? `${s.result}${l.history?.at(-1)?.at ? ` · ${timestamp(l.history.at(-1).at)}` : ""}` : "—", "cc-result-cell"));
+      tr.append(name, heat, el("td", demo.services[l.service]), el("td", l.source), status, el("td", ccWhen(s, state.queue) || "—"), el("td", s.result ? `${s.result}${s.first && s.first !== s.result ? ` (تماس اول: ${s.first})` : ""}${l.history?.at(-1)?.at ? ` · ${timestamp(l.history.at(-1).at)}` : ""}` : "—", "cc-result-cell"));
       tr.addEventListener("click", event => { if (event.target === tr || event.target.tagName === "TD") open.click(); });
       body.append(tr);
     };

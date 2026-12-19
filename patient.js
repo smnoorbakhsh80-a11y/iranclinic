@@ -46,12 +46,52 @@
     } else { const p = document.createElement("p"); p.className = "pp-muted"; p.textContent = "هنوز عضو باشگاه نیستید؛ پس از اولین خدمت عضو می‌شوید."; club.append(p); }
     const reqs = $("pp-reqs"); reqs.replaceChildren();
     for (const r of me.requests || []) {
-      const what = r.kind === "booking" ? `نوبت ${me.services?.[r.service] || ""}` : `مدرک ${me.docTypes?.[r.docType] || ""}`;
-      reqs.append(li(`${what} · ${statusNames[r.status] || ""}`, [stampFmt.format(new Date(r.created * 1000)), r.reply].filter(Boolean).join(" · ")));
+      const what = r.kind === "booking" ? `نوبت ${me.services?.[r.service] || ""}${r.time && r.day ? ` · ${dayLabel(r.day)} ساعت ${fa(r.time)}` : ""}` : `مدرک ${me.docTypes?.[r.docType] || ""}`;
+      reqs.append(li(`${what} · ${r.kind === "booking" && r.time && r.status === "new" ? "در حال ثبت" : statusNames[r.status] || ""}`, [stampFmt.format(new Date(r.created * 1000)), r.reply].filter(Boolean).join(" · ")));
     }
     empty(reqs, "درخواستی ثبت نکرده‌اید.");
+    slotsUi(me);
+    tab();
     clearTimeout(idle); idle = setTimeout(logout, 25 * 60 * 1000); // پیش از پایان نشست سرور، خودکار خارج می‌شود
   }
+
+  // منوی پنل بیمار: خانه، گرفتن نوبت، مدارک، باشگاه (نشانی # همان بخش)
+  const TABS = ["home", "book", "docs", "club"];
+  function tab() {
+    const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
+    for (const p of document.querySelectorAll(".pp-page")) p.hidden = p.dataset.page !== t;
+    for (const a of document.querySelectorAll(".pp-nav a")) { if (a.dataset.tab === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  }
+  addEventListener("hashchange", () => { tab(); scrollTo({ top: 0 }); });
+
+  // گرفتن نوبت از ساعت‌های خالی‌ای که کلینیک تعریف کرده
+  const pick = { service: "", day: "", time: "" };
+  const chip = (text, sub, on, go) => { const b = document.createElement("button"); b.type = "button"; b.className = "pp-chip"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); const t = document.createElement("span"); t.textContent = text; b.append(t); if (sub) { const m = document.createElement("small"); m.textContent = sub; b.append(m); } b.addEventListener("click", go); return b; };
+  let lastMe = null;
+  function slotsUi(me) {
+    lastMe = me || lastMe; if (!lastMe) return;
+    const slots = lastMe.slots || [], services = lastMe.services || {}, has = k => slots.some(x => x.service === k);
+    const sc = $("pp-svc-chips"); sc.replaceChildren();
+    for (const [k, v] of Object.entries(services)) { if (k === "postop") continue; sc.append(chip(v, has(k) ? "زمان خالی دارد" : "با درخواست", pick.service === k, () => { pick.service = k; pick.day = ""; pick.time = ""; say("pp-slot-msg", ""); slotsUi(); })); }
+    const mine = slots.filter(x => x.service === pick.service), days = [...new Set(mine.map(x => x.day))].sort();
+    $("pp-book").hidden = !pick.service || days.length > 0; if (!$("pp-book").hidden) $("pp-service").value = pick.service;
+    $("pp-day-step").hidden = !days.length;
+    const dc = $("pp-day-chips"); dc.replaceChildren();
+    for (const d of days.slice(0, 21)) { const n = mine.filter(x => x.day === d).length; dc.append(chip(dayLabel(d), `${fa(n)} ساعت خالی`, pick.day === d, () => { pick.day = d; pick.time = ""; slotsUi(); })); }
+    const times = mine.filter(x => x.day === pick.day).sort((a, b) => a.time.localeCompare(b.time));
+    $("pp-time-step").hidden = !pick.day || !times.length;
+    const tc = $("pp-time-chips"); tc.replaceChildren();
+    for (const x of times) tc.append(chip(fa(x.time), "", pick.time === x.time, () => { pick.time = x.time; slotsUi(); }));
+    const ready = pick.service && pick.day && pick.time && times.some(x => x.time === pick.time);
+    $("pp-confirm-step").hidden = !ready;
+    if (ready) $("pp-pick-sum").textContent = `${services[pick.service]} · ${dayLabel(pick.day)} · ساعت ${fa(pick.time)}${times.find(x => x.time === pick.time)?.place ? ` · بخش ${times.find(x => x.time === pick.time).place}` : ""}`;
+  }
+  $("pp-slot-go").addEventListener("click", async e => {
+    const btn = e.currentTarget; btn.disabled = true; say("pp-slot-msg", "");
+    try { await api("/api/patient/request", { service: pick.service, day: pick.day, time: pick.time, note: $("pp-slot-note").value }); $("pp-slot-note").value = ""; pick.day = ""; pick.time = ""; say("pp-slot-msg", "نوبت شما رزرو شد؛ تا چند دقیقهٔ دیگر در «نوبت‌های پیش رو» دیده می‌شود."); await refresh(); }
+    catch (err) { say("pp-slot-msg", err.message, true); await refresh(); }
+    finally { btn.disabled = false; }
+  });
 
   const refresh = () => api("/api/patient/me").then(show).catch(() => show(null));
   async function logout() { clearTimeout(idle); try { await api("/api/patient/logout", {}); } catch { /* نشست از قبل بسته است */ } show(null); }

@@ -71,3 +71,43 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--navy); outl
 .pp-list .pp-appointment { padding: 12px 16px; border: 1px solid #cedcf0; border-inline-start: 4px solid #3869b0; border-radius: 12px; background: #eef4fe; }
 .pp-appointment span { font-weight: 700; }
 .pp-brand img { width: 52px; height: 52px; object-fit: cover; object-position: right; }
+
+/* دور هشتم: پنل بیمار با منو مثل پنل اصلی (ستون کناری در رایانه، نوار پایین در گوشی) و انتخاب نوبت از زمان‌های خالی */
+:root { --teal: #1f97a6; --teal-on: #6fd3dd; }
+.pp-top { position: sticky; top: 0; z-index: 5; background: #13213a; border-bottom: 0; }
+.pp-brand { gap: 10px; }
+.pp-brand img { width: 44px; height: 44px; border-radius: 50%; padding: 2px; object-fit: contain; background: #fff; }
+.pp-brand span { display: grid; line-height: 1.4; }
+.pp-brand small { color: #93a4bf; font-size: 12px; }
+.pp-brand b { color: #fff; font-size: 15px; }
+.pp-main { max-width: 1080px; }
+.pp-shell { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: start; }
+.pp-nav { position: sticky; top: 92px; display: grid; gap: 4px; padding: 12px; border-radius: 16px; background: #13213a; }
+.pp-nav a { position: relative; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 10px; color: #e4ebf5; text-decoration: none; font-weight: 500; }
+.pp-nav a:hover { background: rgba(255,255,255,.05); }
+.pp-nav a[aria-current="page"] { background: rgba(111,211,221,.12); color: #fff; font-weight: 700; }
+.pp-nav a[aria-current="page"]::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--teal-on); }
+.pp-nav svg { width: 20px; height: 20px; flex: none; fill: none; stroke: #93a4bf; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.pp-nav a[aria-current="page"] svg { stroke: var(--teal-on); }
+.pp-nav a:focus-visible { outline: 2px solid var(--teal-on); outline-offset: 2px; }
+.pp-pages { min-width: 0; }
+.pp-step { margin-top: 18px; }
+.pp-step h2 { font-size: 15px; margin-bottom: 10px; }
+.pp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-chip { display: grid; gap: 0; min-height: 48px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.pp-chip small { color: var(--muted); font-size: 12px; }
+.pp-chip:hover { border-color: var(--teal); }
+.pp-chip[aria-checked="true"] { border-color: #13213a; background: #13213a; color: #fff; }
+.pp-chip[aria-checked="true"] small { color: #c9d4e6; }
+.pp-chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.pp-times .pp-chip { min-width: 84px; text-align: center; font-weight: 700; }
+.pp-sum { margin: 0 0 10px; padding: 12px 16px; border-radius: 12px; background: #e5f4f6; color: #0f5560; font-weight: 700; }
+#pp-confirm-step { display: grid; gap: 10px; }
+#pp-book { margin-top: 18px; }
+@media (max-width: 760px) {
+  .pp-shell { grid-template-columns: 1fr; }
+  .pp-nav { position: fixed; inset: auto 0 0 0; top: auto; z-index: 6; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; }
+  .pp-nav a { flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 4px; font-size: 12px; text-align: center; }
+  .pp-nav a[aria-current="page"]::before { inset: 0 30% auto; width: auto; height: 3px; }
+  .pp-main { padding-bottom: 96px; }
+}

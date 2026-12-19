@@ -29,6 +29,7 @@ OTP_SECONDS = 5 * 60
 OTP_TRIES = 5
 MAX_OTP_SENDS = 4  # در هر ۱۵ دقیقه برای هر شماره
 MAX_OPEN_REQUESTS = 10
+MAX_SLOTS = 4000
 REQUEST_KINDS = {"booking", "doc"}
 SERVICES = {"surgery": "جراحی چاقی", "therapy": "جراحی درمانی (فتق، کیسه صفرا)", "ampoule": "آمپول لاغری", "nutrition": "تغذیه", "beauty": "زیبایی", "postop": "ویزیت بعد از عمل"}
 DOC_TYPES = {"endoscopy": "اندوسکوپی", "sono": "سونوگرافی", "blood": "آزمایش خون", "echo": "اکو / قلب", "body": "بادی‌آنالیز", "selfie": "سلفی", "endo-ok": "تأییدیهٔ اندو", "other": "سایر مدارک"}
@@ -87,6 +88,7 @@ class PatientPortal:
             CREATE INDEX IF NOT EXISTS directory_phone ON directory(phone_h);
             CREATE TABLE IF NOT EXISTS attempts (k TEXT PRIMARY KEY, failures INTEGER NOT NULL, locked_until REAL NOT NULL, first REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions (token_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, start REAL NOT NULL, seen REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, person_id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, status TEXT NOT NULL, created REAL NOT NULL, handled_by TEXT, handled_at REAL, note TEXT);
             CREATE INDEX IF NOT EXISTS requests_status ON requests(status, created);
             CREATE TABLE IF NOT EXISTS devices (device_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, expires REAL NOT NULL);
@@ -125,6 +127,38 @@ class PatientPortal:
             for pid in list(remove or [])[:20000]:
                 self.db.execute("DELETE FROM directory WHERE person_id=?", (str(pid)[:64],))
         return {"saved": len(rows), "skipped": skipped}
+
+    # ── نوبت‌های خالی که پنل کارکنان منتشر می‌کند (بیمار خودش زمان را انتخاب می‌کند) ──
+    def set_slots(self, items):
+        if not isinstance(items, list) or len(items) > MAX_SLOTS:
+            raise PortalError("فهرست نوبت‌های خالی معتبر نیست.")
+        clean, seen = [], set()
+        for x in items:
+            if not isinstance(x, dict):
+                continue
+            service, day, at = str(x.get("service") or ""), str(x.get("day") or ""), str(x.get("time") or "")
+            if service not in SERVICES or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not re.fullmatch(r"\d{2}:\d{2}", at):
+                continue
+            key = f"{service}|{day}|{at}"
+            if key in seen:
+                continue
+            seen.add(key)
+            clean.append({"service": service, "day": day, "time": at, "place": _text(x.get("place"), 60)})
+        with self._lock, self.db:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('slots', ?)", (json.dumps({"updated": time.time(), "items": clean}, ensure_ascii=False),))
+        return {"saved": len(clean)}
+
+    def _slots(self):
+        row = self.db.execute("SELECT v FROM meta WHERE k='slots'").fetchone()
+        return json.loads(row[0]) if row else {"updated": 0, "items": []}
+
+    def open_slots(self, person_id=""):
+        """نوبت‌های خالی آینده، بدون زمان‌هایی که درخواستش فرستاده شده و هنوز ثبت نشده."""
+        today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3.5 * 3600))
+        with self._lock:
+            data = self._slots()
+            held = {f"{d.get('service')}|{d.get('day')}|{d.get('time')}" for (raw,) in self.db.execute("SELECT data FROM requests WHERE kind='booking' AND status='new'") for d in [json.loads(raw)] if d.get("time")}
+        return {"updated": data.get("updated", 0), "items": [x for x in data.get("items", []) if x["day"] > today and f"{x['service']}|{x['day']}|{x['time']}" not in held]}
 
     # ── ورود و نشست بیمار ──────────────────────────────────────
     def _locked(self, key, now):
@@ -264,6 +298,8 @@ class PatientPortal:
         view["requests"] = [{"id": r[0], "kind": r[1], **_public_request(json.loads(r[2])), "status": r[3], "created": r[4], "reply": r[5] or ""} for r in reqs]
         view["services"] = SERVICES
         view["docTypes"] = DOC_TYPES
+        slots = self.open_slots(person_id)
+        view["slots"], view["slotsUpdated"] = slots["items"], slots["updated"]
         return view
 
     # ── درخواست بیمار (نوبت یا مدرک) ──────────────────────────
@@ -281,7 +317,17 @@ class PatientPortal:
             part = str(data.get("part") or "")
             if part not in ("", "صبح", "عصر"):
                 raise PortalError("زمان پیشنهادی معتبر نیست.")
+            at = str(data.get("time") or "")
             clean = {"service": service, "day": day, "part": part, "note": _text(data.get("note"), 300)}
+            if at:
+                # زمان انتخاب‌شده باید هنوز در فهرست نوبت‌های خالی باشد و کسی زودتر درخواستش را نفرستاده باشد.
+                if not day or not any(x["service"] == service and x["day"] == day and x["time"] == at for x in self.open_slots(person_id)["items"]):
+                    raise PortalError("این زمان دیگر خالی نیست؛ زمان دیگری انتخاب کنید.", 409)
+                with self._lock:
+                    mine = self.db.execute("SELECT count(*) FROM requests WHERE person_id=? AND kind='booking' AND status='new' AND json_extract(data,'$.time') IS NOT NULL AND json_extract(data,'$.time')!=''", (person_id,)).fetchone()[0]
+                if mine >= 2:
+                    raise PortalError("دو نوبت در انتظار ثبت دارید؛ پس از ثبت آن‌ها نوبت تازه بگیرید.", 429)
+                clean.update({"time": at, "part": ""})
         else:
             clean = {k: data[k] for k in ("fileId", "mime", "size") if k in data}
             clean["docType"] = data.get("docType") if data.get("docType") in DOC_TYPES else "other"
@@ -312,13 +358,18 @@ class PatientPortal:
             rows = self.db.execute(q + " ORDER BY created DESC LIMIT ?", (*args, int(limit))).fetchall()
         return [{"id": r[0], "personId": r[1], "kind": r[2], **json.loads(r[3]), "status": r[4], "created": r[5], "handledBy": r[6] or "", "handledAt": r[7] or 0, "reply": r[8] or ""} for r in rows]
 
-    def update_request(self, rid, status, by, reply=""):
+    def update_request(self, rid, status, by, reply="", expect=None):
         if status not in ("done", "rejected", "new"):
             raise PortalError("وضعیت معتبر نیست.")
+        q, args = "UPDATE requests SET status=?, handled_by=?, handled_at=?, note=? WHERE id=?", [status, str(by)[:60], time.time(), _text(reply, 300), str(rid)[:32]]
+        if expect in ("new", "done", "rejected"):
+            # برداشتن درخواست فقط وقتی هنوز در همان وضعیت است (دو همکار هم‌زمان یک درخواست را ثبت نکنند).
+            q += " AND status=?"
+            args.append(expect)
         with self._lock, self.db:
-            cur = self.db.execute("UPDATE requests SET status=?, handled_by=?, handled_at=?, note=? WHERE id=?", (status, str(by)[:60], time.time(), _text(reply, 300), str(rid)[:32]))
+            cur = self.db.execute(q, args)
             if not cur.rowcount:
-                raise PortalError("درخواست پیدا نشد.", 404)
+                raise PortalError("این درخواست قبلاً بررسی شده یا پیدا نشد.", 409 if expect else 404)
 
 
 def _text(value, limit):

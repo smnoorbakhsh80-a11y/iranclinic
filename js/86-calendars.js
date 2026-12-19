@@ -147,19 +147,59 @@ renderGroupSessions = (orig => function () {
 // ── ۷. «برنامهٔ من»: همهٔ کارهای تاریخ‌دار هر نفر از کل پنل روی تقویم ماه، و افزودن کار شخصی روی هر روز ─────
 const agState = { month: null, pick: null };
 const AG_KINDS = { personal: ["کار شخصی", "#1f3a60"], task: ["کار", "#2f5fb3"], letter: ["نامه", "#6b3fa0"], reminder: ["یادآوری", "#8a6400"], referral: ["ارجاع", "#a3365a"], lead: ["پیگیری لید", "#0f7a5c"], postop: ["ویزیت بعد عمل", "#0e7c86"], session: ["جلسهٔ گروهی", "#0e7c86"], nutrition: ["ویزیت تغذیه", "#9a4a1c"], surgery: ["عمل", "#9a4a1c"] };
+// هر تاریخ (میلادی، میلادی با ساعت، شمسی واردشده از شیت و میزیتو) به روز میلادی تهران؛ نامعتبر ← خالی.
+function agDay(x) {
+  const v = normalizeDigits(String(x || "").trim()); if (!v) return "";
+  if (/^\d{4}-\d\d-\d\d$/.test(v)) return v;
+  if (/^\d{4}-\d\d-\d\dT/.test(v)) { try { return tehranDay(v); } catch { return v.slice(0, 10); } }
+  if (/^1[34]\d\d[\/-]\d{1,2}[\/-]\d{1,2}/.test(v)) { try { return parseSheetDate(v.split(/\s/)[0]); } catch { return ""; } }
+  return "";
+}
 function agendaItems(me) {
   const myName = staffName(me), unit = staff.find(s => s.id === me)?.unit || "", out = [], tday = iso => { try { return tehranDay(iso); } catch { return String(iso).slice(0, 10); } };
-  for (const p of (demo.state.myAgenda ||= {})[me] || []) out.push({ kind: "personal", date: p.date, time: p.time, text: p.text, done: p.done, own: p });
-  for (const t of tasks) if (t.assignees?.includes(me) && t.deadline) out.push({ kind: "task", date: String(t.deadline).slice(0, 10), text: t.title, done: t.status === "done", go: () => navigateToView("workdesk") });
-  for (const l of internal.letters) if (l.dueDate && (l.to?.includes(me) || l.parafTo?.includes(me))) out.push({ kind: "letter", date: l.dueDate, text: l.subject, go: () => navigateToView("letters") });
-  for (const p of internal.plans || []) if (p.owner === me) for (const r of p.reminders || []) out.push({ kind: "reminder", date: r.at.slice(0, 10), time: r.at.slice(11, 16), text: r.text, done: r.fired, go: () => navigateToView("planner") });
-  for (const r of typeof deptReferrals === "function" ? deptReferrals() : []) if (r.to === unit && r.status === "open") out.push({ kind: "referral", date: r.at.slice(0, 10), text: `${person(r.personId)} · ${r.reason}`, go: () => { refState.open = r.id; navigateToView("referrals"); } });
+  for (const p of (demo.state.myAgenda ||= {})[me] || []) out.push({ kind: "personal", date: agDay(p.date), time: p.time, text: p.text, done: p.done, own: p });
+  // کار امور اداری: باز کردن خود همان کار (ویرایش)، نه فهرست کلی.
+  for (const t of tasks) if (t.assignees?.includes(me) && agDay(t.deadline)) out.push({ kind: "task", date: agDay(t.deadline), text: t.title, done: t.status === "done", task: t, go: () => openTask(t.id) });
+  // نامهٔ انجام‌شده یا بایگانی‌شده دیگر کار باز نیست.
+  for (const l of internal.letters) if (agDay(l.dueDate) && (l.to?.includes(me) || l.parafTo?.includes(me))) out.push({ kind: "letter", date: agDay(l.dueDate), text: l.subject, done: !!(l.archivedBy?.includes(me) || l.done), go: () => { lettersState.open = l.id; navigateToView("letters"); } });
+  for (const p of internal.plans || []) if (p.owner === me) for (const r of p.reminders || []) out.push({ kind: "reminder", date: agDay(r.at), time: String(r.at).slice(11, 16), text: r.text, done: r.fired || p.status === "done", go: () => navigateToView("planner") });
+  // ارجاع موعد ندارد: تاریخ ثبت، تاریخ «عقب‌افتادگی» نیست؛ ارجاع باز کار امروز است.
+  for (const r of typeof deptReferrals === "function" ? deptReferrals() : []) if ((r.assignee ? r.assignee === me : r.to === unit) && r.status === "open") out.push({ kind: "referral", date: todayISO, text: `${person(r.personId)} · ${r.reason}`, go: () => { refState.open = r.id; navigateToView("referrals"); } });
   for (const f of demo.state.salesFollowups) { if (f.status !== "open") continue; const l = demo.state.leads.find(x => x.id === f.leadId); if (l?.owner === myName) out.push({ kind: "lead", date: tday(f.dueAt), text: `${person(l.personId)} · پیگیری ${faDigits(f.attempt)}`, go: () => openOperatorLead(l, "myagenda") }); }
-  for (const f of demo.state.followups) if (f.owner === myName && f.status !== "done") out.push({ kind: "postop", date: f.dueDate, text: `${person(demo.state.cases.find(c => c.id === f.caseId)?.personId)} · ${f.label}`, go: () => openPostopStage(f.caseId) });
+  for (const f of demo.state.followups) if (f.owner === myName && f.status !== "done") out.push({ kind: "postop", date: agDay(f.dueDate), text: `${person(demo.state.cases.find(c => c.id === f.caseId)?.personId)} · ${f.label}`, go: () => openPostopStage(f.caseId) });
   if (["support", "nutrition"].includes(unit)) for (const s of demo.state.plannedSessions || []) out.push({ kind: "session", date: s.date, time: s.time, text: `جلسهٔ گروهی · ${faDigits(s.members.length)} نفر`, done: s.held, go: () => { gsCal.open = s.id; gsCal.person = null; navigateToView("groupsessions"); renderGroupSessions(); } });
   if (unit === "nutrition") for (const v of demo.state.nutritionVisits) if (v.status === "open" && v.dueDate) out.push({ kind: "nutrition", date: v.dueDate, text: person(v.personId), go: () => { nutritionState.open = v.id; navigateToView("nutrition"); } });
   if (["room", "management"].includes(unit)) for (const s of demo.state.surgeries) if (s.status === "planned") out.push({ kind: "surgery", date: s.date, text: `${person(demo.state.cases.find(c => c.id === s.caseId)?.personId)} · ${s.type}`, go: () => openUnifiedRoom(s.caseId) });
-  return out.filter(x => x.date).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  return out.filter(x => x.date && /^\d{4}-\d\d-\d\d$/.test(x.date)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+}
+// موضوع شخصی با چک‌لیست زیرش: تیک موضوع، ویرایش (عنوان، روز، ساعت)، افزودن و تیک موارد، حذف. در تقویم و در «کارهای خودم».
+function agSave() { if (typeof storeSoon === "function") storeSoon(); }
+function agOwnRow(own, me, rerender, opts = {}) {
+  const li = el("li", undefined, `ag-own${own.done ? " done" : ""}`), list = ((demo.state.myAgenda ||= {})[me] ||= []);
+  own.checklist ||= [];
+  const head = el("div", undefined, "ag-own-head"), box = el("input"); box.type = "checkbox"; box.checked = !!own.done; box.setAttribute("aria-label", `انجام شد: ${own.text}`);
+  box.addEventListener("change", () => { own.done = box.checked; if (own.done) own.checklist.forEach(i => i.done = true); agSave(); rerender(); });
+  const n = own.checklist.length, k = own.checklist.filter(i => i.done).length;
+  const title = el("button", undefined, "ag-own-title"); title.type = "button"; title.append(el("b", own.text)); title.setAttribute("aria-expanded", "false");
+  const meta = el("small", [opts.showDate ? (own.date < todayISO && !own.done ? `عقب‌افتاده · ${jalaliText(own.date)}` : own.date === todayISO ? "امروز" : jalaliText(own.date)) : "", own.time ? faDigits(own.time) : "", n ? `${faDigits(k)} از ${faDigits(n)} مورد` : ""].filter(Boolean).join(" · "), own.date < todayISO && !own.done ? "late" : "muted");
+  head.append(box, title, meta); li.append(head);
+  const body = el("div", undefined, "ag-own-body"); body.hidden = !opts.open;
+  title.addEventListener("click", () => { body.hidden = !body.hidden; title.setAttribute("aria-expanded", String(!body.hidden)); });
+  // چک‌لیست
+  const ul = el("ul", undefined, "ag-check");
+  for (const it of own.checklist) { const r = el("li", undefined, it.done ? "done" : ""), l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !!it.done;
+    c.addEventListener("change", () => { it.done = c.checked; own.done = own.checklist.length > 0 && own.checklist.every(i => i.done); agSave(); rerender(); });
+    l.append(c, el("span", it.text)); r.append(l, action("حذف", () => { own.checklist = own.checklist.filter(x => x !== it); agSave(); rerender(); }, "text-button ag-x")); ul.append(r); }
+  const add = el("form", undefined, "ag-check-add"), inp = textInput("", 150); inp.placeholder = "مورد تازهٔ چک‌لیست"; inp.setAttribute("aria-label", `مورد تازه برای ${own.text}`); inp.required = true;
+  add.append(inp, submitButton("افزودن مورد")); add.addEventListener("submit", e => { e.preventDefault(); const t = inp.value.trim(); if (!t) return; own.checklist.push({ id: `chk-${Date.now().toString(36)}`, text: t, done: false }); own.done = false; agSave(); rerender(); });
+  // ویرایش موضوع
+  const ed = el("form", undefined, "ag-edit"), tx = textInput(own.text, 200), dt = dateInput(own.date), tm = textInput(own.time || "", 5);
+  tx.setAttribute("aria-label", "عنوان موضوع"); dt.setAttribute("aria-label", "روز"); tm.setAttribute("aria-label", "ساعت"); tm.placeholder = "ساعت"; tm.inputMode = "numeric";
+  const msg = el("small", "", "late");
+  ed.append(tx, dt, tm, submitButton("ثبت تغییر"), action("حذف موضوع", () => { if (!confirm(`«${own.text}» حذف شود؟`)) return; demo.state.myAgenda[me] = list.filter(x => x !== own); agSave(); rerender(); }, "text-button danger"), msg);
+  ed.addEventListener("submit", e => { e.preventDefault(); try { const t = normalizeDigits(tm.value).trim(); if (t && !/^\d{1,2}:\d{2}$/.test(t)) throw new Error("ساعت را مثل ۰۹:۳۰ بنویسید."); if (!tx.value.trim()) throw new Error("عنوان خالی است."); own.text = tx.value.trim(); own.date = readDate(dt) || own.date; own.time = t; agSave(); rerender(); } catch (err) { msg.textContent = err.message; } });
+  body.append(ul, add, ed); li.append(body);
+  return li;
 }
 function openDeskAgenda() {
   const dialog = el("dialog", undefined, "desk-agenda-panel");
@@ -182,11 +222,12 @@ function renderMyAgenda() {
     if (list.length > 4) c.append(el("span", `و ${faDigits(list.length - 4)} مورد دیگر`, "mcal-more")); return c; }));
   if (agState.pick) { const d = agState.pick, list = items.filter(x => x.date === d), panel = el("div", undefined, "agenda-day"); panel.append(el("h3", dayLabel(d)));
     const ul = el("ul", undefined, "agenda-list"); for (const x of list) { const li = el("li", undefined, x.done ? "done" : ""), tag = el("span", AG_KINDS[x.kind][0], "agenda-kind"); tag.style.setProperty("--hue", AG_KINDS[x.kind][1]); li.append(tag, el("span", `${x.time ? `${faDigits(x.time)} · ` : ""}${x.text}`));
-      if (x.own) { const b = el("input"); b.type = "checkbox"; b.checked = !!x.own.done; b.setAttribute("aria-label", `انجام شد: ${x.text}`); b.addEventListener("change", () => { x.own.done = b.checked; renderMyAgenda(); if (typeof storeSoon === "function") storeSoon(); }); li.prepend(b); li.append(action("حذف", () => { demo.state.myAgenda[me] = mine.filter(p => p !== x.own); renderMyAgenda(); if (typeof storeSoon === "function") storeSoon(); }, "text-button")); }
-      else if (x.go) li.append(action("باز کردن", x.go, "text-button")); ul.append(li); }
+      if (x.own) { ul.append(agOwnRow(x.own, me, renderMyAgenda)); continue; }
+      if (x.go) li.append(action("باز کردن", x.go, "text-button")); ul.append(li); }
     if (!list.length) ul.append(el("li", "برای این روز کاری نیست.", "muted"));
-    const add = el("form", undefined, "agenda-add"), tm = textInput("", 5), tx = textInput("", 200); tm.placeholder = "ساعت (اختیاری)"; tm.inputMode = "numeric"; tm.setAttribute("aria-label", "ساعت"); tx.placeholder = "کار تازه برای این روز"; tx.setAttribute("aria-label", "شرح کار"); tx.required = true;
-    add.append(tx, tm, submitButton("افزودن")); add.addEventListener("submit", e => { e.preventDefault(); const t = normalizeDigits(tm.value).trim(); if (t && !/^\d{1,2}:\d{2}$/.test(t)) { message("myagenda-status", "ساعت را مثل ۰۹:۳۰ بنویسید.", true); return; } mine.push({ id: `ag-${Date.now().toString(36)}`, date: d, time: t, text: tx.value.trim(), done: false }); renderMyAgenda(); message("myagenda-status", "به برنامهٔ این روز اضافه شد."); if (typeof storeSoon === "function") storeSoon(); });
+    const add = el("form", undefined, "agenda-add"), tm = textInput("", 5), tx = textInput("", 200), cl = el("textarea"); tm.placeholder = "ساعت (اختیاری)"; tm.inputMode = "numeric"; tm.setAttribute("aria-label", "ساعت"); tx.placeholder = "موضوع اصلی (مثلاً آماده‌سازی جلسهٔ ماهانه)"; tx.setAttribute("aria-label", "موضوع اصلی"); tx.required = true;
+    cl.rows = 3; cl.maxLength = 2000; cl.placeholder = "چک‌لیست این موضوع (اختیاری؛ هر خط یک مورد)"; cl.setAttribute("aria-label", "موارد چک‌لیست، هر خط یک مورد");
+    add.append(tx, tm, cl, submitButton("افزودن موضوع")); add.addEventListener("submit", e => { e.preventDefault(); const t = normalizeDigits(tm.value).trim(); if (t && !/^\d{1,2}:\d{2}$/.test(t)) { message("myagenda-status", "ساعت را مثل ۰۹:۳۰ بنویسید.", true); return; } const stamp = Date.now().toString(36); mine.push({ id: `ag-${stamp}`, date: d, time: t, text: tx.value.trim(), done: false, checklist: cl.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 50).map((x, i) => ({ id: `chk-${stamp}-${i}`, text: x, done: false })) }); renderMyAgenda(); message("myagenda-status", "موضوع به برنامهٔ این روز اضافه شد."); if (typeof storeSoon === "function") storeSoon(); });
     panel.append(ul, add); box.append(panel); }
   root.append(box);
 }

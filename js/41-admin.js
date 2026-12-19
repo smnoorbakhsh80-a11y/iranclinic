@@ -8,10 +8,12 @@ const adminCategories = ["خرید و لوازم مصرفی", "تعمیرات و
 const adminStatus = { todo: ["برای انجام", "cc-tag-new"], doing: ["در حال انجام", "cc-tag-follow"], done: ["انجام‌شده", "success"] };
 const tasks = [];
 function findTask(id) { return tasks.find(t => t.id === id); }
-function taskState(t) { if (t.status === "done") return "done"; if (!t.deadline) return "nodate"; return t.deadline < todayISO ? "overdue" : t.deadline === todayISO ? "today" : "upcoming"; }
+// مهلت واردشده از میزیتو ممکن است شمسی یا با ساعت باشد؛ مقایسه فقط روی روز میلادی (agDay در 86-calendars.js).
+const taskDay = t => typeof agDay === "function" ? agDay(t.deadline) : String(t.deadline || "").slice(0, 10);
+function taskState(t) { if (t.status === "done") return "done"; const d = taskDay(t); if (!d) return "nodate"; return d < todayISO ? "overdue" : d === todayISO ? "today" : "upcoming"; }
 const taskStates = { overdue: ["دارای تأخیر", "cc-tag-due"], today: ["امروز", "cc-tag-new"], upcoming: ["دارای زمان", "cc-tag-follow"], nodate: ["بدون زمان", "neutral"], done: ["انجام‌شده", "success"] };
 function taskStateLabel(t) { return taskStates[taskState(t)][0]; }
-const lateDays = t => Math.round((new Date(`${todayISO}T12:00:00Z`) - new Date(`${t.deadline}T12:00:00Z`)) / 86400000);
+const lateDays = t => Math.round((new Date(`${todayISO}T12:00:00Z`) - new Date(`${taskDay(t)}T12:00:00Z`)) / 86400000);
 const sourceName = src => ({ letter: "نامه", message: "پیام", minutes: "صورتجلسه" })[src?.type] || "";
 
 const adminModel = {
