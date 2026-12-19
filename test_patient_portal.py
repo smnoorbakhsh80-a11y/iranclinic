@@ -193,6 +193,22 @@ class Server(unittest.TestCase):
                 return e.code, json.loads(e.read() or b"{}")
         return call
 
+    def test_reports_closed_and_automation_manager_only(self):
+        anon = self.client()
+        for path in ("/api/dashboard", "/api/marketing", "/api/benchmark", "/api/beauty", "/api/automation"):
+            self.assertEqual(anon(path)[0], 401, path)
+        sales = self.staff("mohseni")
+        self.assertEqual(sales("/api/automation")[0], 403)
+        self.assertEqual(sales("/api/automation/run", {"job": "anomaly"})[0], 403)
+        m = self.staff("noorbakhsh")
+        st, body = m("/api/automation")
+        self.assertEqual(st, 200)
+        jobs = {j["job"]: j for j in body["jobs"]}
+        self.assertFalse(jobs["appointment_reminders"]["live"])  # پیامک بیمار آزمایشی شروع می‌شود
+        self.assertEqual(m("/api/automation/config", {"job": "anomaly", "enabled": False})[1]["enabled"], False)
+        self.assertEqual(m("/api/automation/run", {"job": "lead_escalation"})[1]["status"], "ok")
+        self.assertEqual(m("/api/automation/run", {"job": "nope"})[0], 400)
+
     def staff(self, username):
         c = self.client()
         c("/api/auth/login", {"username": username, "password": self.pw[username]})

@@ -1,0 +1,21 @@
+{
+  "_note": "قاعده‌های مشترک پنل و زمان‌بند سرور (فاز B نسخهٔ ۲). هر عدد را فقط همین‌جا عوض کنید.",
+  "timezoneOffsetMinutes": 210,
+  "quietHours": { "from": "21:00", "to": "09:00", "fridayUrgentOnly": true },
+  "followupPeriods": [
+    ["تماس ۷۲ ساعته", "hours", 72], ["ویزیت دو هفته", "weeks", 2], ["ویزیت یک‌ونیم ماه", "months", 1.5],
+    ["ویزیت سه ماه", "months", 3], ["هپی‌کال چهار ماه", "months", 4], ["ویزیت شش ماه", "months", 6],
+    ["ویزیت نه ماه", "months", 9], ["ویزیت یک‌سال", "months", 12]
+  ],
+  "followupSmsDaysBeforeWindow": 3,
+  "appointmentReminderHours": [24, 2],
+  "leadEscalationHours": { "owner": 24, "lead": 48, "recovery": 72 },
+  "leadEscalationMaxAgeDays": 30,
+  "preopDocsSms": { "everyDays": 2, "maxTimes": 3, "daysBeforeSurgeryFrom": 21 },
+  "letterReminderHours": 48,
+  "installmentSmsDaysAfterDue": [0, 3],
+  "weeklyReport": { "weekday": 4, "time": "10:00" },
+  "anomaly": { "noShowRate": 0.35, "leadDropRatio": 0.5, "minLeadsAvg": 3 },
+  "obesitySurgeryPattern": "اسلیو|بای",
+  "preopChecklist": ["اندوسکوپی", "سونوگرافی", "آزمایش خون", "اکو / قلب", "بادی‌آنالیز", "تغذیه", "سلفی", "تأییدیهٔ اندو"]
+}

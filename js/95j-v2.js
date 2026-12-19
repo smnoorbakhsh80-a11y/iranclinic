@@ -94,3 +94,50 @@ deskTasks = (orig => function (...a) {
     if (h2) { h2.textContent = TAB_LABEL[v]; h2.classList.add("v2-dup-title"); } // عنوان بالای صفحه همین را نشان می‌دهد؛ تکرارش پنهان است
   }
 }
+
+// ── ۵) فاز B: هشدارهای خودکار سرور در «امروز من» و صفحهٔ «اتوماسیون‌ها» (فقط مدیر) ──
+internal.autoAlerts ||= [];
+const AUTO_ROLE_LEAD = { callcenter: "sales_lead", support: "support_lead", finance: "finance_lead" };
+function autoAlertMine(a) {
+  if (a.status !== "open") return false;
+  const [kind, val] = String(a.to || "").split(/:(.*)/s), role = session.user?.role || (internal.me === "manager" ? "manager" : ""), unit = myUnit();
+  if (kind === "name") return val === myName();
+  if (kind === "staff") return val === internal.me;
+  if (kind === "unit") return val === unit;
+  if (kind === "role") return val === role || (val === "sales_lead" && role === "manager");
+  if (kind === "queue") return role === "sales_lead" || role === "manager" || (unit === "callcenter" && !session.user);
+  return false;
+}
+deskTasks = (orig => function (...a) {
+  const out = orig.apply(this, a);
+  try {
+    for (const x of internal.autoAlerts.filter(autoAlertMine)) out.push({ k: "internal", p: x.personId || undefined, title: x.title, sub: x.sub, when: x.kind === "recovery" ? "صف بازیابی" : "خودکار", act: "باز کن",
+      run: () => { if (x.view) navigateToView(x.view); }, done: false, auto: x.id });
+  } catch {}
+  return out;
+})(deskTasks);
+{
+  const set = ALL_HUBS.find(h => h.id === "settings");
+  if (set && !set.v.includes("automation")) { set.v.splice(2, 0, "automation"); for (const g of set.g || []) if (g[1].includes("connections")) g[1].splice(g[1].indexOf("connections") + 1, 0, "automation"); }
+  TAB_LABEL.automation = "اتوماسیون‌ها"; titles.automation = "اتوماسیون‌ها"; permViews.automation = "*";
+  if (typeof SUB_ICON === "object") SUB_ICON.automation = "activity";
+}
+async function renderAutomation() {
+  const root = byId("automation-root"); if (!root) return;
+  let data; try { data = await api("/api/automation"); } catch (e) { root.replaceChildren(el("p", session.demo ? "در نسخهٔ نمایشی زمان‌بند سرور اجرا نمی‌شود." : e.message, "data-message")); return; }
+  root.replaceChildren();
+  if (data.off) { root.append(el("p", "زمان‌بند روی این سرور خاموش است.", "data-message warning")); return; }
+  const post = async (path, body, okText) => { try { await api(path, body); message("automation-status", okText); renderAutomation(); } catch (e) { message("automation-status", e.message, true); } };
+  const body = finTable(root, ["کار", "وضعیت", "حالت", "آخرین اجرا", "تعداد", "۴۸ ساعت اخیر", "خطا", ""], [], ""); body.replaceChildren();
+  for (const j of data.jobs) {
+    const tr = el("tr"), last = j.last;
+    const onOff = action(j.enabled ? "روشن" : "خاموش", () => post("/api/automation/config", { job: j.job, enabled: !j.enabled }, `«${j.title}» ${j.enabled ? "خاموش" : "روشن"} شد.`), `tag ${j.enabled ? "success" : "neutral"}`);
+    const mode = action(j.live ? "واقعی" : "آزمایشی", () => askThen({ title: j.live ? "به حالت آزمایشی برگردد؟" : "ارسال واقعی روشن شود؟", body: j.live ? "از این پس فقط ثبت می‌شود و چیزی فرستاده نمی‌شود." : j.patient ? "از این پس پیامک واقعی به بیماران فرستاده می‌شود (بیرون از ساعت ۲۱ تا ۹ و جمعه)." : "هشدارها واقعی ثبت می‌شوند.", ok: j.live ? "آزمایشی" : "روشن کن" }, () => post("/api/automation/config", { job: j.job, live: !j.live }, "حالت ذخیره شد.")), `tag ${j.live ? "cc-tag-due" : "neutral"}`);
+    const cells = [el("strong", j.title), onOff, mode, last ? timestamp(last.started) : "اجرا نشده", last ? faDigits(last.count) : "—", `${faDigits(j.last48.total)}${j.last48.dry ? ` (${faDigits(j.last48.dry)} آزمایشی)` : ""}`, last?.error ? el("span", last.error, "tag cc-tag-due") : "—", action("اجرا الان", () => post("/api/automation/run", { job: j.job }, `«${j.title}» اجرا شد.`), "text-button")];
+    for (const c of cells) { const td = el("td"); td.append(c); tr.append(td); }
+    body.append(tr);
+  }
+  root.append(el("h3", "ثبت‌های اخیر (بدون شماره و نام بیمار)"));
+  root.append(dataTable(["زمان", "کار", "نوع", "گیرنده", "متن", "وضعیت"], data.outbox.slice(0, 100).map(o => [timestamp(o.at), (data.jobs.find(j => j.job === o.job) || {}).title || o.job, o.kind === "sms" ? "پیامک بیمار" : o.kind === "alert" ? "هشدار داخلی" : "گزارش", o.ref, o.text, o.dry ? "آزمایشی" : o.status === "sent" ? "فرستاده شد" : "ناموفق"]), "هنوز ثبتی نیست."));
+}
+document.addEventListener("clinic:view", e => { if (e.detail === "automation") renderAutomation(); });

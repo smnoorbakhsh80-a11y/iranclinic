@@ -40,6 +40,7 @@ import integrations
 import access  # noqa: E402
 import auth
 import patient_portal
+import scheduler
 
 
 FILES = {
@@ -1522,6 +1523,7 @@ class PortalHandler(BaseHTTPRequestHandler):
     users = None
     store = None
     patients = None
+    automation = None
 
     def _send(self, status, body, content_type, extra_headers=None, gz_key=None):
         payload = body if isinstance(body, bytes) else body.encode("utf-8")
@@ -1651,6 +1653,16 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
 
         path = urlsplit(self.path).path
+        if path == "/api/automation":
+            # صفحهٔ «اتوماسیون‌ها»: فقط مدیر؛ آخرین اجرا، تعداد، خطا و ثبت‌های ۴۸ ساعت اخیر (بدون شماره و نام بیمار)
+            js = "application/json; charset=utf-8"
+            if not self._is_manager():
+                self._send(403 if self._user() else 401, json.dumps({"error": "فقط مدیر."}, ensure_ascii=False), js)
+                return
+            auto = getattr(self, "automation", None)
+            body = {"jobs": auto.status(), "outbox": auto.outbox(limit=300)} if auto else {"jobs": [], "outbox": [], "off": True}
+            self._send(200, json.dumps(body, ensure_ascii=False), js)
+            return
         if path in REPORT_GATES and not self._report_allowed(path):
             status = 403 if self._user() or self._is_manager() else 401
             self._send(status, json.dumps({"error": "برای این گزارش باید با نقش مجاز وارد شوید."}, ensure_ascii=False), "application/json; charset=utf-8")
@@ -1992,7 +2004,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         allowed_paths = {
-            "/api/manager/login", "/api/manager/logout",
+            "/api/manager/login", "/api/manager/logout", "/api/automation/config", "/api/automation/run",
             "/api/crm/inspect", "/api/crm/import",
             "/api/integrations/sms/send", "/api/integrations/bale/send",
             "/api/auth/login", "/api/auth/logout", "/api/auth/password",
@@ -2063,6 +2075,24 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             n = audit_append(u.get("username", ""), (payload or {}).get("events") if isinstance(payload, dict) else None)
             self._send(200, json.dumps({"saved": n}), "application/json; charset=utf-8")
+            return
+
+        if path in ("/api/automation/config", "/api/automation/run"):
+            js = "application/json; charset=utf-8"
+            auto = getattr(self, "automation", None)
+            if not self._is_manager() or not auto:
+                self._send(403, json.dumps({"error": "فقط مدیر."}, ensure_ascii=False), js)
+                return
+            job = str((payload or {}).get("job", "")) if isinstance(payload, dict) else ""
+            if job not in scheduler.JOB_INFO:
+                self._send(400, json.dumps({"error": "کار ناشناخته است."}, ensure_ascii=False), js)
+                return
+            if path.endswith("config"):
+                flag = lambda k: payload[k] if isinstance(payload.get(k), bool) else None
+                result = auto.set_config(job, enabled=flag("enabled"), live=flag("live"))
+            else:
+                result = auto.run(job, manual=True)
+            self._send(200, json.dumps(result, ensure_ascii=False), js)
             return
 
         if path == "/api/brief/send":
@@ -2612,6 +2642,12 @@ def main():
         PortalHandler.users = auth.UserStore()
         PortalHandler.store = portal_store.Store()
         PortalHandler.patients = patient_portal.PatientPortal()
+        if os.environ.get("CLINIC_AUTOMATION", "1") != "0":
+            # زمان‌بند (فاز B): پیامک بیمار پیش‌فرض آزمایشی است تا مدیر خودش از صفحهٔ «اتوماسیون‌ها» روشن کند.
+            PortalHandler.automation = scheduler.Scheduler(PortalHandler.store, PortalHandler.store.folder,
+                                                           sms=integrations.send_sms if integrations.configured()["sms"] else None,
+                                                           bale=integrations.bale_send if integrations.configured()["bale"] else None)
+            PortalHandler.automation.start()
     if not args.demo and not PortalHandler.users.users:
         manager_password = os.environ.get("ICOS_MANAGER_PASSWORD")
         if not manager_password:
