@@ -4192,3 +4192,119 @@ html:root body .party-list li > input { flex: 1 1 160px; }
 html:root body .surgery-finance-form table.finance-editor input[type="checkbox"] { width: 20px; height: 20px; align-self: flex-start; }
 html:root body .surgery-finance-form table.finance-editor td[data-label="حذف"]::before { display: none; }
 html:root body .surgery-finance-form table.finance-editor td[data-label="حذف"] { justify-content: flex-end; }
+
+/* ── پنل زنده (۱۴۰۵/۰۹/۲۹): لایهٔ اختصاصی روی ظاهر فعلی، نه قالب آماده ──
+   سرمه‌ای برند برای ساختار، فیروزه‌ای #0e7c86 فقط برای «کار خودکار و زنده»، سه باند وضعیت با شکل + متن (نه فقط رنگ). */
+:root {
+  --live: #0e7c86; --live-soft: #e3f3f4; --live-on-navy: #6fd6dc;
+  --band-red: #a8231b; --band-red-soft: #fcefed; --band-amber: #8f5300; --band-amber-soft: #fdf4e3; --band-green: #1d6b45; --band-green-soft: #e8f5ee;
+  --live-ease: cubic-bezier(.16, 1, .3, 1);
+}
+html:root body ::selection { background: #cfe0f3; color: #13213a; }
+html:root body input, html:root body textarea { caret-color: #1f3a60; }
+html:root body :focus-visible { outline: 2px solid #1f3a60; outline-offset: 2px; }
+html:root body a { text-underline-offset: 3px; }
+
+/* منو: آیتم فعال با زمینهٔ کامل، بدون نوار کناری */
+html:root body .sidebar .p-hub.on { background: rgba(255, 255, 255, .1); color: #fff; border-inline-start-color: transparent; box-shadow: none; }
+html:root body .sidebar .p-hub.on svg { color: var(--live-on-navy); }
+html:root body.p-rail .sidebar .p-hub.on { background: rgba(111, 214, 220, .14); box-shadow: none; }
+html:root body.p-rail .sidebar .p-hub.on svg { color: var(--live-on-navy); }
+
+/* نبض پنل در نوار بالا */
+html:root body .live-pulse { display: inline-flex; align-items: center; gap: 8px; min-block-size: 40px; padding: 0 14px; border: 1px solid var(--line, #e3e8f0); border-radius: 999px; background: #fff; color: #16243a; font: inherit; font-size: 13px; cursor: pointer; transition: border-color .2s var(--live-ease), background .2s var(--live-ease); }
+html:root body .live-pulse:hover { border-color: #b9cbe0; background: #f7fafd; }
+html:root body .live-pulse b { font-weight: 700; }
+html:root body .live-pulse small { color: #56647c; font-size: 12px; }
+html:root body .live-pulse .live-dot { position: relative; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--live); }
+html:root body .live-pulse .live-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--live); opacity: 0; animation: live-breathe 2.8s var(--live-ease) infinite; }
+html:root body .live-pulse[data-state="off"] .live-dot { background: var(--band-amber); }
+html:root body .live-pulse[data-state="off"] .live-dot::after { display: none; }
+html:root body .live-pulse[data-state="off"] { border-color: #ecd3a6; background: var(--band-amber-soft); }
+html:root body .live-pulse .live-auto-count { padding: 2px 8px; border-radius: 999px; background: var(--live-soft); color: var(--live); font-size: 12px; font-weight: 700; }
+@keyframes live-breathe { 0% { transform: scale(.6); opacity: .55; } 70%, 100% { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html:root body .live-pulse .live-dot::after { animation: none; } }
+
+/* امروز من: کارت‌های آمار به یک نوار فشرده تبدیل می‌شوند تا «تصمیم‌ها» بالای صفحه بنشینند */
+html:root body #view-mydesk .desk-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root body #view-mydesk .desk-stat { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 10px; min-block-size: 0; padding: 8px 14px 8px 12px; border: 1px solid var(--line, #e3e8f0); border-radius: 12px; background: #fff; box-shadow: none; }
+html:root body #view-mydesk .desk-stat .desk-stat-ico { inline-size: 30px; block-size: 30px; border-radius: 9px; }
+html:root body #view-mydesk .desk-stat .desk-stat-ico svg { inline-size: 16px; block-size: 16px; }
+html:root body #view-mydesk .desk-stat > div { display: flex; align-items: baseline; gap: 6px; }
+html:root body #view-mydesk .desk-stat strong.v5-count { font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
+html:root body #view-mydesk .desk-stat > div > span { font-size: 13px; font-weight: 600; }
+html:root body #view-mydesk .desk-stat > div > small { display: none; }
+
+/* تصمیم‌های امروز و سیستم امروز */
+html:root body .live-brief, html:root body .live-system { display: grid; gap: 12px; padding: 20px 22px; border: 1px solid var(--line, #e3e8f0); border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(22, 36, 58, .04), 0 12px 28px -18px rgba(31, 58, 96, .18); }
+html:root body .live-brief-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+html:root body .live-brief-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #13213a; }
+html:root body .live-stamp { color: #56647c; font-size: 12px; font-variant-numeric: tabular-nums; }
+html:root body .live-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+html:root body .live-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid; border-radius: 14px; transition: transform .25s var(--live-ease), box-shadow .25s var(--live-ease); }
+html:root body .live-row:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -14px rgba(19, 33, 58, .35); }
+html:root body .live-row.band-red { background: var(--band-red-soft); border-color: #f1c9c5; --band: var(--band-red); }
+html:root body .live-row.band-amber { background: var(--band-amber-soft); border-color: #efd8ad; --band: var(--band-amber); }
+html:root body .live-flag { display: inline-flex; align-items: center; gap: 8px; color: var(--band); font-size: 13px; font-weight: 800; }
+html:root body .live-shape { flex: none; inline-size: 12px; block-size: 12px; border-radius: 50%; border: 2px solid var(--band, var(--band-green)); }
+html:root body .band-red .live-shape { background: var(--band-red); }
+html:root body .band-amber .live-shape { background: linear-gradient(90deg, transparent 50%, var(--band-amber) 50%); }
+html:root body .live-text { display: grid; gap: 2px; min-inline-size: 0; }
+html:root body .live-text b { font-size: 15px; font-weight: 700; color: #13213a; font-variant-numeric: tabular-nums; }
+html:root body .live-text small { color: #56647c; font-size: 12px; }
+html:root body .live-go { min-block-size: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: #1f3a60; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s var(--live-ease); }
+html:root body .live-go:hover { background: #2b4c7c; }
+html:root body .live-calm { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--band-green-soft); color: var(--band-green); font-size: 13px; font-weight: 600; --band: var(--band-green); }
+html:root body .live-feed { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+html:root body .live-feed li { display: grid; grid-template-columns: 48px auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 2px; border-block-start: 1px solid #edf1f6; }
+html:root body .live-feed li:first-child { border-block-start: 0; }
+html:root body .live-feed time { color: #56647c; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+html:root body .live-badge { padding: 3px 9px; border-radius: 999px; background: var(--live-soft); color: var(--live); font-size: 12px; font-weight: 700; }
+html:root body .live-feed li > div { display: grid; gap: 2px; min-inline-size: 0; }
+html:root body .live-feed b { font-size: 14px; font-weight: 600; color: #13213a; }
+html:root body .live-feed small { color: #56647c; font-size: 12px; }
+html:root body .live-feed li.is-error small { color: var(--band-red); }
+html:root body .live-feed li.desk-none { display: block; color: #56647c; }
+html:root body #mydesk-root > .live-brief, html:root body #mydesk-root > .live-system { margin-block: 16px; }
+
+/* دکمهٔ به‌روزرسانی اسناد مثل دکمه دیده شود */
+html:root body .vouchers-refresh { display: inline-flex; align-items: center; min-block-size: 36px; padding: 0 14px; border: 1px solid #c9d6e6; border-radius: 10px; background: #fff; color: #1f3a60; font-weight: 700; text-decoration: none; }
+html:root body .vouchers-refresh:hover { background: #f1f5fb; }
+
+@media (max-width: 700px) {
+  html:root body .live-pulse small { display: none; }
+  html:root body .live-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  html:root body .live-go { inline-size: 100%; }
+  html:root body .live-brief, html:root body .live-system { padding: 16px; }
+}
+html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"])::before { content: none; }
+html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"]) { background: rgba(255, 255, 255, .1); color: #fff; }
+html:root body.r7-drill .p-sub .p-sub-link:is([aria-current="page"], [aria-current="true"]) svg { color: var(--live-on-navy); }
+html:root body .live-row { padding: 10px 12px 10px 14px; }
+html:root body .live-text { gap: 0; }
+html:root body .live-text b { line-height: 1.6; }
+html:root body .live-text small { line-height: 1.5; }
+html:root body .live-go { min-block-size: 36px; }
+html:root body #mydesk-root > .live-brief, html:root body #mydesk-root > .live-system { margin-block: 0; }
+html:root body .live-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+html:root body .live-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+html:root body .live-system .live-feed li { grid-template-columns: 44px minmax(0, 1fr); }
+html:root body .live-system .live-feed li > .live-badge { display: none; }
+html:root body .live-system .live-brief-head h2::before { content: ""; display: inline-block; inline-size: 8px; block-size: 8px; margin-inline-end: 8px; border-radius: 50%; background: var(--live); vertical-align: middle; }
+@media (max-width: 1100px) { html:root body .live-grid { grid-template-columns: minmax(0, 1fr); } }
+html:root body .live-feed li.live-more { display: block; padding-block: 10px 0; color: #56647c; font-size: 13px; }
+@media (max-width: 700px) {
+  html:root body .live-pulse { padding: 0 10px; gap: 6px; min-block-size: 36px; }
+  html:root body .live-pulse > b { display: none; }
+  html:root body .live-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "flag go" "text go"; gap: 4px 10px; }
+  html:root body .live-row .live-flag { grid-area: flag; }
+  html:root body .live-row .live-text { grid-area: text; }
+  html:root body .live-row .live-go { grid-area: go; inline-size: auto; padding: 0 12px; }
+}
+@media (max-width: 700px) {
+  html:root body .live-pulse { position: relative; flex: none; inline-size: 36px; padding: 0; justify-content: center; }
+  html:root body .live-pulse > small { display: none; }
+  html:root body .live-pulse .live-auto-count { position: absolute; inset-block-start: -6px; inset-inline-end: -6px; padding: 0 5px; font-size: 0; min-inline-size: 18px; block-size: 18px; }
+  html:root body .live-pulse .live-auto-count::before { content: attr(data-n); font-size: 11px; line-height: 18px; }
+}
+@media (max-width: 700px) { html:root body .live-pulse { display: none; } }
