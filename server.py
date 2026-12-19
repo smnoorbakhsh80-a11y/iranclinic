@@ -179,7 +179,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js",
+    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95j-v2.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -220,6 +220,21 @@ UPLOAD_MIMES = {
 PATIENT_MIMES = ("application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic")
 
 
+def heic_to_jpeg(content, max_side=2400, quality=85):
+    try:
+        import io
+        import pillow_heif  # noqa: F401
+        from PIL import Image
+        pillow_heif.register_heif_opener()
+        img = Image.open(io.BytesIO(content))
+        img.thumbnail((max_side, max_side))
+        out = io.BytesIO()
+        img.convert("RGB").save(out, "JPEG", quality=quality)
+        return out.getvalue()
+    except Exception:  # کتابخانه نیست یا فایل خراب است
+        return None
+
+
 def save_upload(payload, by, mimes=tuple(UPLOAD_MIMES)):
     """فایل بارگذاری‌شده را بعد از بررسی نوع، اندازه و امضای محتوا بیرون از پوشهٔ کد ذخیره می‌کند؛ (شناسه، خطا)."""
     mime = str(payload.get("mime") or "")
@@ -234,6 +249,13 @@ def save_upload(payload, by, mimes=tuple(UPLOAD_MIMES)):
     # محتوای واقعی فایل باید با نوع اعلام‌شده بخواند (فایل اجرایی یا HTML با پسوند عکس پذیرفته نمی‌شود).
     if not UPLOAD_MIMES[mime](content):
         return None, "محتوای فایل با نوعش نمی‌خواند."
+    if mime == "image/heic":
+        # کروم HEIC آیفون را نمایش نمی‌دهد؛ اگر باز هم رسید، به JPEG تبدیل می‌شود (pillow-heif). نبودِ کتابخانه = رد با پیام روشن.
+        content = heic_to_jpeg(content)
+        if content is None:
+            return None, "عکس آیفون (HEIC) پذیرفته نشد؛ لطفاً عکس را به‌صورت JPEG یا اسکرین‌شات بفرستید."
+        mime = "image/jpeg"
+        payload = dict(payload, fileName=re.sub(r"\.hei[cf]$", "", str(payload.get("fileName") or ""), flags=re.I) + ".jpg")
     folder = Path(os.environ.get("CLINIC_PORTAL_DATA") or Path.home() / ".clinic-portal") / "files"
     folder.mkdir(parents=True, exist_ok=True)
     os.chmod(folder, 0o700)
@@ -1447,6 +1469,36 @@ def _uploads_root():
     return Path(os.environ.get("CLINIC_FINANCE_UPLOADS") or PROJECT_ROOT / ".local")
 
 
+# چه کسی گزارش تجمیعی را می‌بیند: (نقش‌ها، مجوزها). مدیر همیشه.
+REPORT_GATES = {
+    "/api/dashboard": ({"owner"}, ("reports",)),
+    "/api/marketing": (set(), ("marketing",)),
+    "/api/benchmark": (set(), ("marketing",)),
+    "/api/beauty": ({"beauty_lead", "beauty"}, ("fin",)),
+}
+_DASH_CACHE = {}
+DASH_CACHE_SECONDS = 300
+
+
+def _data_mtime():
+    try:
+        return max((p.stat().st_mtime for p in Path(icos.DATA_DIR).iterdir() if p.is_file()), default=0)
+    except OSError:
+        return 0
+
+
+def cached_dashboard(month=None):
+    """پاسخ نمای کلی تا ۵ دقیقه نگه داشته می‌شود؛ کلید = ماه + زمان آخرین تغییر فایل‌های داده."""
+    key, now = (month, _data_mtime()), time.time()
+    hit = _DASH_CACHE.get(key)
+    if hit and now - hit[0] < DASH_CACHE_SECONDS:
+        return hit[1]
+    body = build_dashboard(month)
+    _DASH_CACHE.clear() if len(_DASH_CACHE) > 16 else None
+    _DASH_CACHE[key] = (now, body)
+    return body
+
+
 def build_dashboard(month=None):
     return {
         "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
@@ -1547,6 +1599,16 @@ class PortalHandler(BaseHTTPRequestHandler):
             return True
         return self._is_manager() or any(self._can(p) for p in ("fin", "finance-p", "fin-reception"))
 
+    def _report_allowed(self, path):
+        """گزارش‌های تجمیعی فقط با ورود و مجوز (بند ۴): نقش‌ها و مجوزها در REPORT_GATES."""
+        if self._is_manager():
+            return True
+        u = self._user()
+        if not u or u.get("mustChange"):
+            return False
+        roles, perms = REPORT_GATES[path]
+        return auth.user_role(u) in roles or any(auth.allowed(u, p) for p in perms)
+
     def _is_manager(self):
         u = self._user()
         if u and u["role"] == "manager" and not u.get("mustChange"):
@@ -1588,10 +1650,14 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
 
         path = urlsplit(self.path).path
+        if path in REPORT_GATES and not self._report_allowed(path):
+            status = 403 if self._user() or self._is_manager() else 401
+            self._send(status, json.dumps({"error": "برای این گزارش باید با نقش مجاز وارد شوید."}, ensure_ascii=False), "application/json; charset=utf-8")
+            return
         if path == "/api/dashboard":
             try:
                 q = dict(parse_qsl(urlsplit(self.path).query))
-                body = json.dumps(build_dashboard(int(q["month"]) if q.get("month", "").isdigit() else None), ensure_ascii=False).encode("utf-8")
+                body = json.dumps(cached_dashboard(int(q["month"]) if q.get("month", "").isdigit() else None), ensure_ascii=False).encode("utf-8")
             except DataUnavailable as exc:
                 logging.error("Dashboard data unavailable: %s", exc)
                 self._send(
@@ -1788,7 +1854,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             q = dict(parse_qsl(urlsplit(self.path).query))
             coll, rid = q.get("c", ""), q.get("id", "")
-            if not coll or not rid or not self._store_allowed(coll):
+            if not coll or not rid or not self._store_allowed(coll) or not access.pull_allowed(auth.perms_of(auth.user_role(u)), coll):
                 self._send(403, json.dumps({"error": "دسترسی ندارید."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
             self._send(200, json.dumps({"history": self.store.history(coll, rid)}, ensure_ascii=False), "application/json; charset=utf-8")
@@ -1800,7 +1866,8 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             q = dict(parse_qsl(urlsplit(self.path).query))
             since = int(q["since"]) if q.get("since", "").isdigit() else 0
-            body = self.store.pull(since, self._store_allowed)
+            perms = auth.perms_of(auth.user_role(u))
+            body = self.store.pull(since, lambda c: self._store_allowed(c) and access.pull_allowed(perms, c))
             owner = access.sales_owner(u)
             if owner:
                 try:
@@ -2382,7 +2449,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             if not self._patient_staff():
                 raise patient_portal.PortalError("دسترسی ندارید.", 403)
             if path == "/api/patient/sync":
-                self._send(200, json.dumps(portal.sync(payload.get("entries") or [], payload.get("remove") or []), ensure_ascii=False), js)
+                self._send(200, json.dumps(portal.sync(payload.get("entries") or []), ensure_ascii=False), js)
             elif path == "/api/patient/slots":
                 self._send(200, json.dumps(portal.set_slots(payload.get("items") or [])), js)
             elif path == "/api/patient/requests/update":

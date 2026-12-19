@@ -40,8 +40,8 @@ class Model(unittest.TestCase):
             with self.assertRaises(pp.PortalError):
                 self.p.login(PHONE, fake_nid("009999999"), "ip2")
         with self.assertRaises(pp.PortalError) as e:
-            self.p.login(PHONE, NID, "ip3")
-        self.assertEqual(e.exception.status, 429, "correct code is refused during the lock")
+            self.p.login(PHONE, NID, "ip2")
+        self.assertEqual(e.exception.status, 429, "correct code is refused during the lock (same IP)")
 
     def test_ip_lock_across_phones(self):
         for i in range(pp.MAX_FAILURES_IP):
@@ -58,8 +58,35 @@ class Model(unittest.TestCase):
         self.p.db.execute("UPDATE sessions SET seen=seen-?", (pp.IDLE_SECONDS + 1,))
         self.assertIsNone(self.p.session(token))
         token = self.p.login(PHONE, NID, "ip")
-        self.p.sync([], remove=["P-1"])
-        self.assertIsNone(self.p.session(token), "patient removed from directory loses access")
+        self.assertEqual(self.p.session(token), "P-1")
+
+    def test_sync_never_removes(self):
+        """بند ۱۷: هیچ بیماری از فهرست پنل حذف نمی‌شود؛ sync با فهرست خالی یا remove ردیفی کم نمی‌کند."""
+        self.p.sync([ENTRY, dict(ENTRY, id="P-2", phone="09120000002", nid=fake_nid("001234568"))])
+        self.p.sync([], remove=["P-1", "P-2"])
+        self.assertEqual(len(self.p.sync_state()), 2)
+
+    def test_phone_forms(self):
+        """بند ۶: ۰۹۱۲ رایج، +۹۸، ۰۰۹۸ و ۹۸ بدون + همه به ۰۹ تبدیل می‌شوند."""
+        for raw in ("09121234567", "+989121234567", "00989121234567", "989121234567", "9121234567", "۰۹۱۲ ۱۲۳ ۴۵۶۷"):
+            self.assertEqual(pp.norm_phone(raw), "09121234567", raw)
+
+    def test_phone_lock_is_per_ip(self):
+        """قفل شماره روی «شماره + IP»: مهاجم از IP دیگر نمی‌تواند بیمار را قفل کند."""
+        self.p.sync([ENTRY])
+        for _ in range(pp.MAX_FAILURES_PHONE):
+            with self.assertRaises(pp.PortalError):
+                self.p.login(PHONE, fake_nid("009999999"), "attacker")
+        self.assertEqual(self.p.session(self.p.login(PHONE, NID, "home")), "P-1")
+
+    def test_past_dates_rejected(self):
+        import datetime
+        self.p.sync([ENTRY])
+        with self.assertRaises(pp.PortalError):
+            self.p.add_request("P-1", "booking", {"service": "surgery", "day": "2020-01-01"})
+        today, _ = pp.tehran_now()
+        with self.assertRaises(pp.PortalError):
+            self.p.add_request("P-1", "booking", {"service": "surgery", "day": today, "time": "00:00"})
 
     def test_sms_code_only_on_new_device(self):
         self.p.sync([ENTRY]); sent = []
@@ -98,7 +125,9 @@ class Model(unittest.TestCase):
         self.p.sync([ENTRY])
         with self.assertRaises(pp.PortalError):
             self.p.add_request("P-1", "booking", {"service": "unknown"})
-        rid = self.p.add_request("P-1", "booking", {"service": "surgery", "day": "2026-12-20", "part": "صبح", "note": "x" * 900})
+        import datetime
+        future = (datetime.date.today() + datetime.timedelta(days=5)).isoformat()
+        rid = self.p.add_request("P-1", "booking", {"service": "surgery", "day": future, "part": "صبح", "note": "x" * 900})
         req = self.p.requests()[0]
         self.assertEqual((req["id"], req["service"], len(req["note"])), (rid, "surgery", 300))
         for _ in range(pp.MAX_OPEN_REQUESTS - 1):

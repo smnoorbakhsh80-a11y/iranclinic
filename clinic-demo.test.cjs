@@ -20,7 +20,7 @@ test('direct reception booking creates one identity and provisional visitor atom
 
 test('finance workflow gates operation day and handoff, keeps exact rows and audits later financial corrections',()=>{
  const d=create(()=>new Date('2026-11-11T15:00:00Z'));d.state.financeWorkflow=true;const a=d.book(input(d));d.setStatus(a.id,'arrived');d.admit(a.id,'اولین مراجعه','ثبت نشده','ثبت نشده');const s=d.planSurgery(a.caseId,a.date,'فرهیختگان','اسلیو','غفاری');
- assert.equal(d.operationQueue(a.date)[0].reason,"مالی عمل ثبت نشده");assert.throws(()=>d.completeSurgery(s.id,a.date));
+ assert.equal(d.operationQueue(a.date)[0].ready,true);assert.match(d.operationQueue(a.date)[0].warn,/مالی عمل ثبت نشده/);assert.throws(()=>d.completeSurgery(s.id,a.date),/تجهیزات/);
  assert.throws(()=>d.saveSurgeryFinance(s.id,{...financeInput(),equipmentPayments:[{amount:'1000',account:'حساب تجهیزات',counterparty:'طرف حساب',check:true}]}));assert.equal(s.finance,undefined);
  const f=d.saveSurgeryFinance(s.id,{...financeInput(),noEquipmentPayments:false,noRoomPayments:false,equipmentPayments:[{amount:'1000',account:'تجهیزات',counterparty:'فروشنده',tax:true,taxAmount:'100',check:false}],roomPayments:[{amount:'2000',settlement:'واریز بانکی',counterparty:'بیمارستان'}],cheques:[{amount:'5000',number:'test-cheque',bank:'بانک تست',dueDate:'2026-12-01'}],receipts:[{amount:'3000',bank:'بانک تست',reference:'test-ref',date:a.date}]});
  assert.equal(f.hospitalPct,10);assert.equal(f.companyPct,6);
@@ -664,8 +664,8 @@ test("a patient can enter surgery coordination directly and reach the first supp
   assert.equal(d.registerRoomPatient(id, "قوتی"), c);
   assert.equal(d.state.appointments.length + d.state.receptions.length + d.state.leads.length, 0);
   const s = d.planSurgery(c.id, day, "فرهیختگان", "اسلیو", "غفاری");
-  assert.equal(d.operationQueue(day)[0].reason, "مالی عمل ثبت نشده");
-  assert.throws(() => d.recordDoctor(s.id, { members: [], items: [], noEquipment: true }));
+  assert.match(d.operationQueue(day)[0].warn, /مالی عمل ثبت نشده/);
+  assert.throws(() => d.recordDoctor(s.id, { members: [], items: [], noEquipment: true }));  // کادر خالی هنوز رد می‌شود
   d.saveSurgeryFinance(s.id, financeInput());
   assert.equal(d.operationQueue(day)[0].ready, true);
   assert.throws(() => d.completeSurgery(s.id, day), /تجهیزات/);
@@ -704,4 +704,21 @@ test("lead retries, missed appointment and rebooking lead to the same surgery an
     note:"تماس آزمایشی", nextAction:"", referral:"", referralResult:"", complete:true });
   assert.equal(log.caseId, a.caseId);
   assert.equal(d.state.cases.length, 1);
+});
+
+test("doctor-entered surgery completes despite missing finance and documents; gaps stay as warnings and clear when filled", () => {
+  const day = "2026-11-11", d = create(() => new Date(day + "T15:00:00Z"));
+  d.state.financeWorkflow = true;
+  const c = d.registerRoomPatient({ name: "بیمار آزمایشی نقص", phone: "۰۹۱۲۰۰۰۰۰۲۶" }, "قوتی");
+  const s = d.planSurgery(c.id, day, "فرهیختگان", "اسلیو", "غفاری");
+  assert.equal(d.surgeryGaps(s).map(g => g.kind).sort().join(), "docs,finance");
+  d.recordDoctor(s.id, { members: [d.doctorCatalog.members[0]], items: [], noEquipment: true });
+  d.completeSurgery(s.id, day);
+  assert.equal(s.status, "completed"); assert.equal(d.state.followups.length, 8);
+  assert.equal(s.gapsAtCompletion.length, 2);
+  assert.ok(c.history.some(h => /عمل با نقص تأیید شد/.test(h.text)));
+  d.saveSurgeryFinance(s.id, financeInput());
+  assert.equal(d.surgeryGaps(s).map(g => g.kind).join(), "docs");
+  for (let i = 0; i < 8; i++) d.setMizitoTask(c.id, i, true);
+  assert.equal(d.surgeryGaps(s).length, 0);
 });

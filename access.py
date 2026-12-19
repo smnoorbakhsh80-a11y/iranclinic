@@ -57,6 +57,48 @@ def filter_snapshot(data, perms):
     return out
 
 
+# مجموعه‌های store (demo.state.*) که معادل «مرحلهٔ بالینی» یا «مجموعهٔ بالینی» فایل آبان‌اند (filter_snapshot).
+CLINICAL_COLLS = {
+    "demo.state." + k for k in (
+        "followups", "supportLogs", "nutritionVisits", "postopContacts", "consults", "caseReports", "preopLog",
+        "stageDocPlans", "plannedSessions", "visitPlacements", "supportAssignments", "supportBoardRecords",
+        "receptions", "appointments", "surgeries", "surgeryDays", "surgeryDayHospitals", "journeys",
+        "deptReferrals", "groupSessions", "productPurchases",
+    )
+} | {"intake.", "demo.state.beautyPhotos"}
+# مجموعه‌های مالی بیمار و مجوزهایی که هر کدام را لازم دارند (غیر از مالی کامل).
+# مالی عمل: اتاق عمل (surgery) و آمادگی عمل فروش (preop) وضعیت پرداخت را لازم دارند.
+# درخواست تخفیف و درخواست مالی: پذیرش و پشتیبانی ثبت می‌کنند و نتیجه را می‌بینند.
+MONEY_GATES = {
+    "demo.state.surgeryFinance": {"fin-reception", "surgery", "preop"},
+    "demo.state.csvReceptionBills": {"fin-reception"},
+    "demo.state.discountRequests": {"fin-reception", "support", "surgery"},
+    "demo.state.financeRequests": {"fin-reception", "support", "surgery"},
+}
+MONEY_COLLS = set(MONEY_GATES)
+# پیکربندی و هدف بدون دادهٔ بیمار؛ برای همه به‌جز خدمات.
+NON_PATIENT = {"tasks"}
+
+
+def _matches(coll, names):
+    return coll in names or any(n.endswith(".") and coll.startswith(n) for n in names)
+
+
+def pull_allowed(perms, coll):
+    """همان منطق filter_snapshot برای /api/store/pull: خدمات صفر رکورد بیمار، بدون care رکورد بالینی نه، بدون fin رکورد مالی بیمار نه."""
+    kind = profile(perms)
+    if kind == "all":
+        return True
+    coll = str(coll)
+    if kind == "none":
+        return coll in NON_PATIENT or coll.startswith("internal.")
+    if "care" not in kind and _matches(coll, CLINICAL_COLLS):
+        return False
+    if "fin" not in kind and coll in MONEY_COLLS and not set(perms) & MONEY_GATES[coll]:
+        return False
+    return True
+
+
 def write_denied(perms, change, exists):
     """True = این نقش اجازهٔ این تغییر را ندارد. exists: رکورد از قبل روی سرور هست."""
     p = set(perms)

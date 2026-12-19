@@ -4141,3 +4141,9 @@ html:root body .view.r8-cc > .sheet-heading { justify-content: flex-start; margi
 html:root body .view.r8-cc > .data-tools { margin-block: 0 12px; }
 html:root body.operator-mode #r8-top .page-cta { display: none; }
 html:root body.operator-mode .main-content > .topbar.v5-top { display: none; }
+/* نسخهٔ ۲: آمادگی عمل (مدارک و مالی در یک بخش) و هشدار نقص عمل */
+html:root body .preop-docs-fin .preop-fin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 4px 12px; border-bottom: 1px solid var(--line, #e3e8f0); }
+html:root body .preop-docs-fin .preop-docs-h { margin: 12px 0 4px; font-size: 14px; }
+html:root body .v2-gaps { margin-block: 0 12px; }
+html:root body .v2-gaps p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+html:root body .v2-gap-tag { display: inline-block; margin-top: 6px; white-space: normal; }

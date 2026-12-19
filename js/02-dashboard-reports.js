@@ -270,6 +270,12 @@ async function loadDashboard() {
       updatedLabel.textContent = "";
       return;
     }
+    if (response.status === 401 || response.status === 403) {
+      dataCards.replaceChildren();
+      dataMessage.textContent = "گزارش تجمیعی فقط برای نقش‌های مجاز نمایش داده می‌شود.";
+      dataMessage.classList.remove("warning");
+      return;
+    }
     if (!response.ok) {
       throw new Error(payload.error || "خواندن خروجی‌های همگام‌شده ناموفق بود.");
     }

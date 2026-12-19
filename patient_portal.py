@@ -50,6 +50,8 @@ def norm_phone(value):
         p = "0" + p[3:]
     elif p.startswith("0098"):
         p = "0" + p[4:]
+    elif p.startswith("98") and len(p) == 12:
+        p = "0" + p[2:]
     elif p.startswith("9") and len(p) == 10:
         p = "0" + p
     return p
@@ -105,6 +107,7 @@ class PatientPortal:
             return {pid: digest for pid, digest in self.db.execute("SELECT person_id, digest FROM directory")}
 
     def sync(self, entries, remove=()):
+        """فقط درج و به‌روزرسانی. هیچ بیماری از فهرست پنل حذف نمی‌شود (بند ۱۷)؛ remove نادیده گرفته می‌شود."""
         if not isinstance(entries, list) or len(entries) > 20000:
             raise PortalError("فهرست بیماران معتبر نیست.")
         rows, skipped = [], 0
@@ -124,8 +127,6 @@ class PatientPortal:
             rows.append((pid, self._h("phone", phone), self._h("nid", nid), text, digest, time.time()))
         with self._lock, self.db:
             self.db.executemany("INSERT OR REPLACE INTO directory VALUES (?,?,?,?,?,?)", rows)
-            for pid in list(remove or [])[:20000]:
-                self.db.execute("DELETE FROM directory WHERE person_id=?", (str(pid)[:64],))
         return {"saved": len(rows), "skipped": skipped}
 
     # ── نوبت‌های خالی که پنل کارکنان منتشر می‌کند (بیمار خودش زمان را انتخاب می‌کند) ──
@@ -174,7 +175,8 @@ class PatientPortal:
 
     def _match(self, phone, nid, client, now):
         """بیمار را با موبایل و کد ملی پیدا می‌کند؛ خطا شمرده و قفل می‌شود. داخل قفل و تراکنش صدا زده شود."""
-        ip_key, phone_key = self._h("ip", client or "-"), self._h("try", phone)
+        # قفل شماره روی «شماره + IP» است تا کسی از جای دیگر نتواند بیمار دیگری را قفل کند؛ سقف کل هر IP جداست.
+        ip_key, phone_key = self._h("ip", client or "-"), self._h("try", f"{phone}|{client or '-'}")
         if self._locked(ip_key, now) or self._locked(phone_key, now):
             return "locked"
         match = None
@@ -314,6 +316,8 @@ class PatientPortal:
             day = str(data.get("day") or "")
             if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
                 raise PortalError("روز پیشنهادی معتبر نیست.")
+            if day and _past(day, str(data.get("time") or "")):
+                raise PortalError("زمان انتخاب‌شده گذشته است؛ روز یا ساعت آینده را انتخاب کنید.")
             part = str(data.get("part") or "")
             if part not in ("", "صبح", "عصر"):
                 raise PortalError("زمان پیشنهادی معتبر نیست.")
@@ -333,19 +337,21 @@ class PatientPortal:
             clean["docType"] = data.get("docType") if data.get("docType") in DOC_TYPES else "other"
             clean["fileName"] = _text(data.get("fileName"), 120)
         with self._lock, self.db:
-            self._quota(person_id)
+            self._quota(person_id, kind)
             rid = secrets.token_hex(8)
             self.db.execute("INSERT INTO requests (id, person_id, kind, data, status, created) VALUES (?,?,?,?,?,?)", (rid, person_id, kind, json.dumps(clean, ensure_ascii=False), "new", time.time()))
         return rid
 
-    def _quota(self, person_id):
+    def _quota(self, person_id, kind="booking"):
         open_count = self.db.execute("SELECT count(*) FROM requests WHERE person_id=? AND status='new'", (person_id,)).fetchone()[0]
         if open_count >= MAX_OPEN_REQUESTS:
+            if kind == "doc":
+                raise PortalError("مدارک قبلی شما هنوز بررسی نشده؛ پس از بررسی آن‌ها مدرک تازه بفرستید.", 429)
             raise PortalError("درخواست‌های بررسی‌نشدهٔ شما زیاد است؛ کلینیک به‌زودی تماس می‌گیرد.", 429)
 
-    def check_quota(self, person_id):
+    def check_quota(self, person_id, kind="doc"):
         with self._lock:
-            self._quota(person_id)
+            self._quota(person_id, kind)
 
     # ── سمت کارکنان ──────────────────────────────────────────
     def requests(self, status="new", limit=500):
@@ -370,6 +376,17 @@ class PatientPortal:
             cur = self.db.execute(q, args)
             if not cur.rowcount:
                 raise PortalError("این درخواست قبلاً بررسی شده یا پیدا نشد.", 409 if expect else 404)
+
+
+def tehran_now():
+    """زمان تهران (بدون ساعت تابستانی از ۱۴۰۱) به‌صورت (YYYY-MM-DD, HH:MM)."""
+    t = time.gmtime(time.time() + 3.5 * 3600)
+    return time.strftime("%Y-%m-%d", t), time.strftime("%H:%M", t)
+
+
+def _past(day, at=""):
+    today, now = tehran_now()
+    return day < today or (day == today and bool(at) and at <= now)
 
 
 def _text(value, limit):

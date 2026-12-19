@@ -362,7 +362,11 @@ function nutritionNewForm() {
 const preopState = { preset: "custom", from: "", to: "", status: "open", hospital: "all", open: null, ready: false };
 const preopItems = caseId => demo.mizitoChecklist(caseId).filter(i => i.index !== undefined);
 // درمانی (فتق، کیسه صفرا) مرحلهٔ قبل عمل ندارد؛ فقط اتاق قوتی، مالی و توضیحات روز عمل (تصمیم مدیر ۲۷ آبان).
-const preopRows = () => demo.state.surgeries.filter(s => s.status === "planned" && pa.isObesity(s.type)).map(s => ({ s, c: demo.state.cases.find(c => c.id === s.caseId) })).filter(r => r.c);
+// «آمادگی عمل» (تصمیم مدیر ۱۴۰۵/۰۹/۲۸): مدارک و مالی یک‌جا؛ همهٔ عمل‌های رزروشده، درمانی هم (درمانی فقط مالی دارد).
+const preopRows = () => demo.state.surgeries.filter(s => s.status === "planned").map(s => ({ s, c: demo.state.cases.find(c => c.id === s.caseId) })).filter(r => r.c);
+const preopNeedsDocs = s => pa.isObesity(s.type);
+const preopDocsDone = (s, c) => !preopNeedsDocs(s) || preopItems(c.id).every(i => i.done);
+const preopFinanceDone = s => !demo.state.financeWorkflow || !!s.finance;
 function renderPreop() {
   syncPatient();
   const root = byId("preopcheck-root"); if (!root) return; root.replaceChildren();
@@ -372,27 +376,38 @@ function renderPreop() {
   const hospitals = [...new Set(preopRows().map(r => r.s.location))];
   const body = listShell(root, [
     dateRangeControl(preopState, renderPreop, "تاریخ عمل"),
-    selectFilter("چک‌لیست", [["open", "ناقص"], ["done", "کامل"], ["all", "همه"]], preopState.status, v => { preopState.status = v; renderPreop(); }),
+    selectFilter("وضعیت", [["open", "ناقص (مدارک یا مالی)"], ["docs", "مدارک ناقص"], ["fin", "مالی ثبت‌نشده"], ["done", "کامل"], ["all", "همه"]], preopState.status, v => { preopState.status = v; renderPreop(); }),
     selectFilter("بیمارستان", [["all", "همهٔ بیمارستان‌ها"], ...hospitals.map(h => [h, h])], preopState.hospital, v => { preopState.hospital = v; renderPreop(); }),
-  ], ["نام", "تاریخ عمل", "نوع عمل", "بیمارستان", "ماه", "چک‌لیست", "موعد تکمیل"]);
+  ], ["نام", "تاریخ عمل", "نوع عمل", "بیمارستان", "مدارک", "مالی", "موعد تکمیل"]);
   const monthKey = iso => sheetDate(iso).slice(0, 7);
-  const shown = preopRows().filter(({ s, c }) => { const done = preopItems(c.id).every(i => i.done); return inRange(s.date, preopState) && (preopState.hospital === "all" || s.location === preopState.hospital) && (preopState.status === "all" || (preopState.status === "done" ? done : !done)); }).sort((a, b) => a.s.date.localeCompare(b.s.date));
+  const statusOk = (s, c) => { const d = preopDocsDone(s, c), f = preopFinanceDone(s); return { all: true, done: d && f, open: !d || !f, docs: !d, fin: !f }[preopState.status] ?? true; };
+  const shown = preopRows().filter(({ s, c }) => inRange(s.date, preopState) && (preopState.hospital === "all" || s.location === preopState.hospital) && statusOk(s, c)).sort((a, b) => a.s.date.localeCompare(b.s.date));
   for (const { s, c } of shown) {
     const items = preopItems(c.id), n = items.filter(i => i.done).length, due = addDays(s.date, -2), late = n < items.length && due < todayISO;
     const dueCell = el("span", jalaliText(due)); if (late) dueCell.append(el("small", " · دارای تأخیر", "late"));
-    const tr = rowWith(body, person(c.personId), () => { preopState.open = s.id; renderPreop(); }, [jalaliText(s.date), s.type, s.location, monthKey(s.date) === monthKey(todayISO) ? "ماه جاری" : "ماه‌های آتی", el("span", `${faDigits(n)}/${faDigits(items.length)}`, `tag ${n === items.length ? "success" : late ? "cc-tag-due" : "cc-tag-follow"}`), dueCell]);
+    const docsCell = preopNeedsDocs(s) ? el("span", `${faDigits(n)}/${faDigits(items.length)}`, `tag ${n === items.length ? "success" : late ? "cc-tag-due" : "cc-tag-follow"}`) : el("span", "لازم نیست", "tag neutral");
+    const finCell = el("span", preopFinanceDone(s) ? "ثبت شد" : "ثبت نشده", `tag ${preopFinanceDone(s) ? "success" : "cc-tag-due"}`);
+    const tr = rowWith(body, person(c.personId), () => { preopState.open = s.id; renderPreop(); }, [jalaliText(s.date), s.type, s.location, docsCell, finCell, preopNeedsDocs(s) ? dueCell : "—"]);
     tr.dataset.caseId = c.id; tr.dataset.personId = c.personId;
   }
-  if (!shown.length) emptyRow(body, "عملی با این فیلترها برنامه‌ریزی نشده است. بعد از ثبت برنامهٔ عمل در اتاق قوتی، چک‌لیست اینجا ساخته می‌شود.", 7);
+  if (!shown.length) emptyRow(body, "عملی با این فیلترها برنامه‌ریزی نشده است. بعد از ثبت برنامهٔ عمل در اتاق قوتی، مدارک و مالی آن اینجا دیده می‌شود.", 7);
 }
 function preopRecord({ s, c }) {
   const rec = el("article", undefined, "panel cc-record bt-form"); rec.dataset.caseId = c.id; rec.dataset.personId = c.personId;
   const items = preopItems(c.id), n = items.filter(i => i.done).length;
   rec.append(recordHead(person(c.personId), `${s.type} · ${s.location} · ${jalaliText(s.date)} · پشتیبان ${s.supportOwner}`, el("span", `${faDigits(n)}/${faDigits(items.length)}`, `tag ${n === items.length ? "success" : "cc-tag-follow"}`)));
   rec.append(el("p", `موعد تکمیل: ${jalaliText(addDays(s.date, -2))} · یادآوری به بیمار: ${jalaliText(addDays(s.date, -1))} ساعت ۲۰:۳۰`, "data-message"));
-  const set = el("fieldset", undefined, "bt-section"), ul = el("ul", undefined, "checklist"); set.append(el("legend", "چک‌لیست پیش از عمل"));
+  const set = el("fieldset", undefined, "bt-section preop-docs-fin"), ul = el("ul", undefined, "checklist"); set.append(el("legend", "مدارک و مالی"));
+  // مالی عمل در همین بخش: وضعیت، جمع‌ها و دکمهٔ ثبت یا ویرایش (فرم مالی همان فرم «مالی عمل» است).
+  const fin = el("div", undefined, "preop-fin"), fdone = preopFinanceDone(s);
+  fin.append(el("strong", "مالی عمل: "), el("span", fdone ? "ثبت شد" : "ثبت نشده", `tag ${fdone ? "success" : "cc-tag-due"}`));
+  if (s.finance?.totals) fin.append(el("small", ` دریافت بانکی ${formatNumber(s.finance.totals.bank || 0)} · چک ${formatNumber(s.finance.totals.cheques || 0)} (ریال)`, "muted"));
+  if (typeof canView !== "function" || canView("patientfinance")) fin.append(action(fdone ? "ویرایش مالی عمل" : "ثبت مالی عمل", () => openPatientFinance(s.id), "text-button"));
+  set.append(fin);
+  set.append(el("h4", "مدارک قبل عمل", "preop-docs-h"));
+  if (!preopNeedsDocs(s)) set.append(el("p", "عمل درمانی مدارک قبل عمل ندارد.", "muted"));
   const nut = demo.state.nutritionVisits.find(v => v.key === `preop:${s.id}`);
-  for (const i of items) {
+  for (const i of preopNeedsDocs(s) ? items : []) {
     const key = `${c.id}:${i.index}`, li = el("li", undefined, i.done ? "done" : ""), l = el("label"), box = el("input"); box.type = "checkbox"; box.checked = i.done;
     box.addEventListener("change", () => { demo.setMizitoTask(c.id, i.index, box.checked); demo.state.preopLog[key] = box.checked ? demo.now() : ""; renderPreop(); });
     l.append(box, el("span", i.label)); li.append(l);

@@ -136,11 +136,11 @@
   $("pp-upload").addEventListener("submit", async e => {
     e.preventDefault(); const file = $("pp-file").files[0], btn = e.submitter;
     if (!file) return say("pp-upload-msg", "فایل را انتخاب کنید.", true);
-    if (file.size > 10 * 1024 * 1024) return say("pp-upload-msg", "حجم فایل بیشتر از ۱۰ مگابایت است.", true);
-    btn.disabled = true; say("pp-upload-msg", "در حال ارسال…");
+    btn.disabled = true; say("pp-upload-msg", "در حال آماده‌سازی و ارسال…");
     try {
-      const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => bad(Error("فایل خوانده نشد.")); r.readAsDataURL(file); });
-      await api("/api/patient/upload", { docType: $("pp-doctype").value, mime: file.type, fileName: file.name, contentBase64: b64 });
+      const ready = await ppCompress(file);
+      if (ready.size > 10 * 1024 * 1024) throw Error("حجم فایل بیشتر از ۱۰ مگابایت است.");
+      await api("/api/patient/upload", { docType: $("pp-doctype").value, mime: ready.type, fileName: ready.name, contentBase64: ready.b64 });
       $("pp-file").value = ""; say("pp-upload-msg", "مدرک رسید و در صف بررسی است."); await refresh();
     } catch (err) { say("pp-upload-msg", err.message, true); }
     finally { btn.disabled = false; }
@@ -149,3 +149,21 @@
   $("pp-logout").addEventListener("click", logout);
   refresh();
 })();
+
+// عکس پیش از ارسال در همین مرورگر به JPEG (ضلع بلند حداکثر ۲۴۰۰ پیکسل، کیفیت ۰٫۸۵) تبدیل می‌شود تا هر مرورگری نمایشش دهد و حجم کم شود؛ PDF دست نمی‌خورد.
+const PP_MAX_SIDE = 2400, PP_QUALITY = 0.85;
+function ppReadDataURL(blob) { return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(Error("فایل خوانده نشد.")); r.readAsDataURL(blob); }); }
+async function ppCompress(file) {
+  const plain = async () => ({ type: file.type, name: file.name, size: file.size, b64: (await ppReadDataURL(file)).split(",")[1] || "" });
+  if (!/^image\//.test(file.type) || file.type === "image/gif") return plain();
+  try {
+    let src;
+    if (typeof createImageBitmap === "function") src = await createImageBitmap(file);
+    else { src = new Image(); src.src = await ppReadDataURL(file); await src.decode(); }
+    const w = src.width, h = src.height, k = Math.min(1, PP_MAX_SIDE / Math.max(w, h));
+    const canvas = document.createElement("canvas"); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+    canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/jpeg", PP_QUALITY), b64 = url.split(",")[1] || "";
+    return { type: "image/jpeg", name: file.name.replace(/\.[^.]+$/, "") + ".jpg", size: Math.floor(b64.length * 3 / 4), b64 };
+  } catch { return plain(); } // مرورگر عکس را باز نکرد (مثلاً HEIC در کروم): همان فایل می‌رود و سرور تبدیلش می‌کند.
+}

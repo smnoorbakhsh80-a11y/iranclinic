@@ -46,6 +46,27 @@ class AccessTest(unittest.TestCase):
         self.assertTrue(d("room", "fin.vouchers", **{"del": True}))
         self.assertFalse(d("manager", "fin.vouchers", **{"del": True}))
 
+    def test_pull_by_role(self):
+        """/api/store/pull: همان پروفایل filter_snapshot روی مجموعه‌های store."""
+        import tempfile, store
+        with tempfile.TemporaryDirectory() as tmp:
+            s = store.Store(tmp)
+            colls = ["demo.state.leads", "demo.state.followups", "demo.state.surgeryFinance", "demo.state.appointments", "intake.docs", "tasks", "internal.chats"]
+            s.push("t", [{"c": c, "id": "r1", "d": {"id": "r1", "x": 1}} for c in colls])
+            got = lambda role: sorted(ch["c"] for ch in s.pull(0, lambda c: access.pull_allowed(perms(role), c))["changes"])
+            self.assertEqual(got("manager"), sorted(colls))
+            self.assertEqual(got("services"), ["internal.chats", "tasks"])  # خدمات: صفر رکورد بیمار
+            self.assertEqual(got("marketing"), ["demo.state.leads", "internal.chats", "tasks"])  # بدون care و fin
+            self.assertNotIn("demo.state.surgeryFinance", got("support"))
+            self.assertIn("demo.state.followups", got("support"))
+            self.assertIn("demo.state.surgeryFinance", got("accountant"))
+            self.assertIn("demo.state.surgeryFinance", got("room"))  # اتاق عمل وضعیت مالی عمل را می‌بیند
+            self.assertIn("demo.state.surgeryFinance", got("callcenter"))  # آمادگی عمل
+            self.assertTrue(access.pull_allowed(perms("reception"), "demo.state.discountRequests"))
+            self.assertFalse(access.pull_allowed(perms("beauty"), "demo.state.surgeryFinance"))
+            body = s.pull(0, lambda c: access.pull_allowed(perms("services"), c))
+            self.assertEqual(set(body), {"version", "changes", "more"})  # ساختار پاسخ حفظ می‌شود
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -46,12 +46,12 @@ async function patientSync() {
   patientPortal.syncing = true;
   try {
     const r = await fetch("/api/patient/sync-state", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return null;
-    const known = await r.json(), changed = [], local = new Set();
-    for (const e of ppDirectory()) { local.add(e.id); e.digest = await ppDigest(e); if (known[e.id] !== e.digest) changed.push(e); }
-    const remove = Object.keys(known).filter(id => !local.has(id));
-    for (let i = 0; i < changed.length || (i === 0 && remove.length); i += 1000) await ppPost("/api/patient/sync", { entries: changed.slice(i, i + 1000), remove: i === 0 ? remove : [] });
+    const known = await r.json(), changed = [];
+    for (const e of ppDirectory()) { e.digest = await ppDigest(e); if (known[e.id] !== e.digest) changed.push(e); }
+    // فقط درج و به‌روزرسانی؛ هیچ بیماری از فهرست پنل حذف نمی‌شود (بند ۱۷).
+    for (let i = 0; i < changed.length; i += 1000) await ppPost("/api/patient/sync", { entries: changed.slice(i, i + 1000) });
     patientPortal.lastSync = Date.now();
-    return { changed: changed.length, removed: remove.length };
+    return { changed: changed.length };
   } catch { return null; } finally { patientPortal.syncing = false; }
 }
 // بعد از آماده شدن دادهٔ ذخیره‌شده یک بار، بعد هر ۱۰ دقیقه.
