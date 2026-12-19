@@ -25,6 +25,15 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await run(`document.querySelector('#mydesk-root .live-row[data-key="surgeryFinance"] .live-go').click()`); await wait(400);
     assert.equal(await run(`location.hash`), '#surgerycontrol'); pass('«برو سراغش» opens the matching page');
 
+    stage = 'spread';
+    await run(`navigateToView('doctors')`); await wait(400);
+    assert.ok(await run(`!!document.querySelector('#view-doctors > .live-strip .live-row[data-key="docs"], #view-doctors > .live-strip .live-calm')`)); pass('section pages show their own decision strip');
+    assert.match(await run(`byId('live-page-stamp')?.textContent||''`), /ساعت/); pass('page title carries a last-update stamp');
+    assert.ok(await run(`![...document.querySelectorAll('.sidebar, .topbar, .view.active')].some(r=>/اتاق قوتی/.test(r.textContent))`)); pass('process name «هماهنگی عمل» replaces the person-named page label');
+    await run(`navigateToView('leads')`); await wait(400);
+    const more = await run(`(()=>{const r=document.querySelector('#view-leads .lq-row');if(!r)return 'none';const t=r.querySelector('.live-more-toggle');const vis=[...r.children].filter(x=>x!==t&&getComputedStyle(x).display!=='none').length;if(!t)return {vis,t:false};t.click();const all=[...r.children].filter(x=>x!==t&&getComputedStyle(x).display!=='none').length;t.click();return {vis,t:true,all}})()`);
+    if (more !== 'none') { assert.ok(!more.t || (more.vis <= 6 && more.all > more.vis)); pass('long filter rows keep at most six visible, the rest behind «بیشتر»'); }
+
     stage = 'mobile';
     await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
     await run(`navigateToView('mydesk')`); await wait(500);

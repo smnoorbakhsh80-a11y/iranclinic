@@ -4308,3 +4308,35 @@ html:root body .live-feed li.live-more { display: block; padding-block: 10px 0; 
   html:root body .live-pulse .live-auto-count::before { content: attr(data-n); font-size: 11px; line-height: 18px; }
 }
 @media (max-width: 700px) { html:root body .live-pulse { display: none; } }
+
+/* پنل زنده در بقیهٔ صفحه‌ها: همان اجزای امروز من */
+html:root body .live-strip { margin-block: 0 16px; }
+html:root body .live-strip .live-list { gap: 6px; }
+html:root body .live-strip .live-row { grid-template-columns: 96px minmax(0, 1fr) auto; padding: 8px 12px 8px 14px; }
+html:root body .live-strip .live-row:not(:has(.live-go)) { grid-template-columns: 96px minmax(0, 1fr); }
+html:root body .live-strip .live-text { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+html:root body .live-strip .live-calm { padding: 8px 14px; }
+html:root body .live-page-stamp { display: inline-block; margin-block-start: 4px; color: #56647c; font-size: 12px; font-variant-numeric: tabular-nums; }
+html:root body .live-page-stamp::before { content: ""; display: inline-block; inline-size: 6px; block-size: 6px; margin-inline-end: 6px; border-radius: 50%; background: var(--live); vertical-align: middle; }
+html:root body .live-page-stamp.is-off { color: var(--band-amber); }
+html:root body .live-page-stamp.is-off::before { background: var(--band-amber); }
+html:root body :is(.lq-row, .cc-queue-boxes) > .live-extra { display: none; }
+html:root body :is(.lq-row, .cc-queue-boxes).live-open > .live-extra { display: revert; }
+html:root body .live-more-toggle { align-self: center; min-block-size: 36px; padding: 0 14px; border: 1px dashed #b9cbe0; border-radius: 10px; background: transparent; color: #1f3a60; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+html:root body .live-more-toggle:hover { background: #f1f5fb; border-style: solid; }
+@media (max-width: 700px) {
+  html:root body .bt-table-scroll:has(table.m-cards) { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  html:root body table.m-cards, html:root body table.m-cards tbody { display: block; min-width: 0; inline-size: 100%; }
+  html:root body table.m-cards thead { display: none; }
+  html:root body table.m-cards tbody tr { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 0 0 10px; padding: 12px 14px; background: #fff; border: 1px solid var(--line, #e3e8f0); border-radius: 14px; }
+  html:root body table.m-cards tbody td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 0; border: 0; min-height: 0; white-space: normal; text-align: start; }
+  html:root body table.m-cards tbody td[data-label]::before { content: attr(data-label); flex: 0 1 auto; max-inline-size: 45%; font-size: 12px; color: #56647c; }
+  html:root body table.m-cards tbody td:first-child { font-size: 15px; font-weight: 600; padding-block-end: 6px; border-block-end: 1px solid var(--line, #e3e8f0); }
+  html:root body table.m-cards tbody td:first-child::before { display: none; }
+  html:root body table.m-cards tbody td:empty { display: none; }
+  html:root body .live-strip .live-row, html:root body .live-strip .live-row:not(:has(.live-go)) { grid-template-columns: minmax(0, 1fr) auto; }
+}
+html:root body .p-page-title .live-page-stamp { display: block; }
+html:root body .live-strip { margin-block: 4px 16px; }
+html:root body .control-fix { min-inline-size: 0; max-inline-size: 100%; }
+html:root body .control-fix select { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; text-overflow: ellipsis; }
