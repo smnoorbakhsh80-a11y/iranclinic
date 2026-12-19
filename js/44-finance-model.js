@@ -282,7 +282,7 @@ function createFinance(d, today) {
       if (to === "cleared") lines.push({ moein: "040101", tafsili: `cheque:${c.id}`, debit: amt }, { moein: "010201", tafsili: `bank:${c.bankId}`, credit: amt });
       if (["bounced", "returned"].includes(to)) lines.push({ moein: "040101", tafsili: `cheque:${c.id}`, debit: amt }, { ...partyAccount(c.partyId), credit: amt });
     }
-    let v = null; if (lines.length) v = post({ date, desc: `چک ${c.no}: ${chequeStatus[c.status]} ← ${chequeStatus[to]}${note ? ` · ${note}` : ""}`, source: { kind: "cheque", id: c.id }, lines });
+    let v = null; if (lines.length) v = post({ date, desc: `چک ${c.no}: ${chequeStatus[c.status]} به ${chequeStatus[to]}${note ? ` · ${note}` : ""}`, source: { kind: "cheque", id: c.id }, lines });
     if (to === "bounced" && Number(fee) > 0) post({ date, desc: `کارمزد برگشت چک ${c.no}`, source: { kind: "cheque-fee", id: c.id }, lines: [{ moein: expenseCode("کارمزد برگشت چک"), debit: pos(fee, "کارمزد") }, { moein: "010201", tafsili: `bank:${c.bankId || "bank-a"}`, credit: Number(fee) }] });
     c.history.push({ from: c.status, to, at: now(), voucherId: v?.id, note }); c.status = to; return c;
   }

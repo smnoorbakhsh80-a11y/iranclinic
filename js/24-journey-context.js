@@ -25,7 +25,7 @@ function continueJourney(id){
 }
 function renderWalkthrough(){
   const root=byId("demo-walkthrough-cases");root.replaceChildren();
-  for(const [index,scenario,role] of [[3,"مسیر کامل جراحی","فروش، پذیرش، قوتی، مالی، عمل و پشتیبانی"],[0,"عدم حضور و نوبت مجدد","پذیرش ← پیگیری کال‌سنتر ← رزرو مجدد"],[2,"مسیر خدمت آمپول","نوبت ← حضور ← پذیرش ← ادامهٔ خدمت"]]){
+  for(const [index,scenario,role] of [[3,"مسیر کامل جراحی","فروش، پذیرش، قوتی، مالی، عمل و پشتیبانی"],[0,"عدم حضور و نوبت مجدد","پذیرش، بعد پیگیری کال‌سنتر، بعد رزرو مجدد"],[2,"مسیر خدمت آمپول","نوبت، بعد حضور، بعد پذیرش، بعد ادامهٔ خدمت"]]){
     const p=demo.people[index],j=demo.state.journeys.find(j=>j.personId===p.id),l=demo.state.leads.find(l=>l.personId===p.id),path=j&&demo.timeline(j.id),step=path?.steps[path.current];
     const card=el("article",undefined,"panel walkthrough-case");card.dataset.personId=p.id;
     card.append(el("span",scenario,"eyebrow"),el("h3",p.name),el("p",role),el("span",step?.label || (j?"مراحل تکمیل شد":"تماس و مشاورهٔ فروش"),"tag neutral"));

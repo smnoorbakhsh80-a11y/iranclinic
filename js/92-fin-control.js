@@ -15,7 +15,7 @@ function fcControls(s) {
   const vs = fcActive(s), out = [], add = (code, level, area, title, items, hint = "") => out.push({ code, level, area, title, items, hint });
   const it = (v, text, date) => ({ date: date || v?.date || "", v, text });
   add("C01", "بحرانی", "اسناد", "سند نامتوازن", vs.filter(v => v.lines.reduce((t, l) => t + (l.debit || 0) - (l.credit || 0), 0) !== 0).map(v => it(v, v.desc)));
-  add("C02", "بحرانی", "دریافت", "واریزی به حساب ناشناخته", vs.flatMap(v => v.lines.filter(l => String(l.tafsili).startsWith("unmatched:")).map(l => it(v, `${l.tafsili.slice(10) || "بی‌نام"} · ${frMoney(l.debit || l.credit)}`))), "عنوان حساب را در «تعاریف پایه ← صندوق و بانک» تعریف کنید.");
+  add("C02", "بحرانی", "دریافت", "واریزی به حساب ناشناخته", vs.flatMap(v => v.lines.filter(l => String(l.tafsili).startsWith("unmatched:")).map(l => it(v, `${l.tafsili.slice(10) || "بی‌نام"} · ${frMoney(l.debit || l.credit)}`))), "عنوان حساب را در «تعاریف پایه / صندوق و بانک» تعریف کنید.");
   add("C03", "بحرانی", "ثبت خودکار", "ثبت خودکار ناموفق", fin.syncErrors().map(e => it(null, `${e.key} · ${e.error}`, "")));
   const neg = [...fin.boxes.map(b => [b, b.kind === "petty" ? "010102" : "010101", `box:${b.id}`]), ...fin.banks.map(b => [b, "010201", `bank:${b.id}`])].map(([b, m, t]) => [b, fin.balance(m, t)]).filter(([, n]) => n < 0);
   add("C04", "بحرانی", "صندوق و بانک", "ماندهٔ منفی صندوق، تنخواه یا بانک", neg.map(([b, n]) => it(null, `${fin.banks.includes(b) ? bankLabel(b) : b.name} · ${frMoney(n)}`, "")), "دریافت ثبت‌نشده یا پرداخت اضافه؛ با صورتحساب بانک یا شمارش صندوق تطبیق دهید.");
@@ -88,16 +88,16 @@ function renderFcRecon(root, s, bar) {
 
 // ── ۲۵. تحلیل سند به سند و نقشهٔ فرایندها ─────────────────────────
 const FC_PROCESS = [
-  ["پذیرش و صندوق", ["reception", "bill", "bill-payment"], "نوبت ← حضور ← فرم پذیرش یا صندوق ← سند پذیرش (خودکار)", "reception"],
-  ["مالی عمل", ["surgery-finance", "surgery-revenue", "surgery-receipt", "surgery-cheque"], "هماهنگی اتاق قوتی ← ثبت مالی عمل ← تأیید انجام عمل ← سند درآمد و واریزی (خودکار)", "patientfinance"],
-  ["دریافت و پرداخت", ["receipt"], "فرم دریافت و پرداخت ← سند (خودکار)", "fin-receipts"],
-  ["هزینه و تنخواه", ["cost"], "ثبت هزینه یا تنخواه ← تأیید حسابدار (تنخواه) ← سند", "fin-costs"],
-  ["ودیعه", ["deposit", "deposit-refund"], "ودیعه ← مصرف در صورتحساب یا عودت با تأیید", "fin-deposits"],
-  ["چک", ["cheque", "cheque-action", "surgery-cheque"], "دریافت یا صدور ← در جریان وصول ← وصول یا برگشت", "fin-cheques"],
-  ["انبار", ["stock-use", "issue", "factor", "count", "wh-transfer", "or-use", "ampoule-dose"], "فاکتور خرید ← حواله ← مصرف (عمل، تزریق، حوالهٔ مصرف) ← انبارگردانی", "inv-factors"],
+  ["پذیرش و صندوق", ["reception", "bill", "bill-payment"], "نوبت، بعد حضور، بعد فرم پذیرش یا صندوق، بعد سند پذیرش (خودکار)", "reception"],
+  ["مالی عمل", ["surgery-finance", "surgery-revenue", "surgery-receipt", "surgery-cheque"], "هماهنگی اتاق قوتی، بعد ثبت مالی عمل، بعد تأیید انجام عمل، بعد سند درآمد و واریزی (خودکار)", "patientfinance"],
+  ["دریافت و پرداخت", ["receipt"], "فرم دریافت و پرداخت، بعد سند (خودکار)", "fin-receipts"],
+  ["هزینه و تنخواه", ["cost"], "ثبت هزینه یا تنخواه، بعد تأیید حسابدار (تنخواه)، بعد سند", "fin-costs"],
+  ["ودیعه", ["deposit", "deposit-refund"], "ودیعه، بعد مصرف در صورتحساب یا عودت با تأیید", "fin-deposits"],
+  ["چک", ["cheque", "cheque-action", "surgery-cheque"], "دریافت یا صدور، بعد در جریان وصول، بعد وصول یا برگشت", "fin-cheques"],
+  ["انبار", ["stock-use", "issue", "factor", "count", "wh-transfer", "or-use", "ampoule-dose"], "فاکتور خرید، بعد حواله، بعد مصرف (عمل، تزریق، حوالهٔ مصرف)، بعد انبارگردانی", "inv-factors"],
   ["انتقال وجه", ["transfer"], "انتقال بین صندوق، بانک و صرافی", "fin-transfers"],
-  ["شرکت‌ها و صرافی", ["company-invoice", "company-settle", "exchange"], "فاکتور بیمارستانی ← وصول؛ خرید ارز و طلا ← دریافت", "fin-treasury"],
-  ["حقوق", ["payroll", "payroll-person", "payroll-pay"], "محاسبهٔ حقوق ← سند هر نفر ← پرداخت", "fin-payroll"],
+  ["شرکت‌ها و صرافی", ["company-invoice", "company-settle", "exchange"], "فاکتور بیمارستانی، بعد وصول؛ خرید ارز و طلا، بعد دریافت", "fin-treasury"],
+  ["حقوق", ["payroll", "payroll-person", "payroll-pay"], "محاسبهٔ حقوق، بعد سند هر نفر، بعد پرداخت", "fin-payroll"],
   ["سند دستی و ابطال", ["manual", "void"], "فقط حسابدار؛ ابطال با علت و سند معکوس", "fin-vouchers"],
   ["افتتاحیه", ["opening"], "موجودی اول دوره", "fin-vouchers"],
 ];
@@ -154,7 +154,7 @@ function fcStandardRows(s) {
 function renderFcStandard(root, s, bar) {
   const rows = fcStandardRows(s), defined = Object.keys(fin.settings.standardUse || {});
   bar.append(action("خروجی اکسل", () => finDownload("مصرف-استاندارد", [{ name: "انحراف", headers: ["نوع عمل", "کالا", "تعداد عمل", "استاندارد هر عمل", "مصرف استاندارد", "مصرف واقعی", "انحراف", "ارزش انحراف"], rows: rows.map(r => [r.type, r.product, r.ops, r.std, r.expected, r.actual, r.diff, r.value]) }])));
-  if (!defined.length) { root.append(el("p", "مصرف استاندارد هیچ نوع عملی تعریف نشده است؛ در «کالا و پکیج ← مصرف استاندارد عمل» تعیین کنید. تا آن موقع انحراف قابل محاسبه نیست.", "panel data-message warning")); return; }
+  if (!defined.length) { root.append(el("p", "مصرف استاندارد هیچ نوع عملی تعریف نشده است؛ در «کالا و پکیج / مصرف استاندارد عمل» تعیین کنید. تا آن موقع انحراف قابل محاسبه نیست.", "panel data-message warning")); return; }
   const over = rows.filter(r => r.diff > 0);
   frCards(root, [["نوع عمل تعریف‌شده", faDigits(defined.length), defined.join("، ")], ["قلم با مصرف بیش از استاندارد", faDigits(over.length), `${frMoney(over.reduce((n, r) => n + r.value, 0))} ریال`]]);
   root.append(el("p", "مصرف واقعی از ثبت اقلام اتاق عمل (روز عمل) است؛ ارزش انحراف با میانگین موزون انبار اتاق عمل، یا قیمت خرید وقتی موجودی نیست.", "muted"));
@@ -171,4 +171,4 @@ Object.assign(FR_RENDER, { surgerymonth: (root, s, bar) => { bar.remove(); rende
 finRenderers["fin-vouchers"] = (orig => root => { orig(root); try { const flags = fcVoucherFlags(); if (!flags.size) return; const byNo = new Map(fin.data.vouchers.map(v => [voucherNo(v.id), v.id]));
   for (const tr of root.querySelectorAll("table.bt-table tbody tr")) { const td = tr.firstElementChild, vid = td && byNo.get(td.textContent.trim()), f = vid && flags.get(vid); if (!f || td.querySelector(".fc-flag")) continue; const t = tagOf([f.some(x => x.startsWith("بحرانی")) ? "بحرانی" : "بااهمیت", f.some(x => x.startsWith("بحرانی")) ? "cc-tag-due" : "cc-tag-follow"]); t.classList.add("fc-flag"); t.title = f.join("\n"); td.append(" ", t); } } catch {} })(finRenderers["fin-vouchers"]);
 // صفحهٔ قدیمی «تحلیل ماهانهٔ عمل» به برگهٔ همین گزارش می‌رود تا یک نسخه بماند.
-finRenderers["fin-surgerymonth"] = root => { finS("fin-reports", {}).kind = "surgerymonth"; root.append(el("p", "این گزارش به «گزارش‌های جامع ← تحلیل ماهانهٔ عمل» منتقل شد.", "data-message")); navigateToView("fin-reports"); };
+finRenderers["fin-surgerymonth"] = root => { finS("fin-reports", {}).kind = "surgerymonth"; root.append(el("p", "این گزارش به «گزارش‌های جامع / تحلیل ماهانهٔ عمل» منتقل شد.", "data-message")); navigateToView("fin-reports"); };

@@ -120,7 +120,7 @@ function postopStageForm(c, key, redraw) {
     const sent = (st.mentions || []).map(id => deptReferrals().find(r => r.id === id)).filter(Boolean).reverse();
     history.replaceChildren(...sent.map(r => {
       const entry = el("article", undefined, "panel");
-      entry.append(el("strong", `${r.by || units[r.from]} ← ${r.assignee ? staffName(r.assignee) : units[r.to]}`), el("small", timestamp(r.at)), el("p", r.note || r.reason));
+      entry.append(el("strong", `${r.by || units[r.from]} به ${r.assignee ? staffName(r.assignee) : units[r.to]}`), el("small", timestamp(r.at)), el("p", r.note || r.reason));
       if (r.result) entry.append(el("p", `${r.doneBy || units[r.to]} · ${r.result}`));
       return entry;
     }));

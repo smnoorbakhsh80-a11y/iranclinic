@@ -458,7 +458,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (state.surgeries.some(s => s.caseId === id && s.status === "completed") && responsible !== c.responsible) throw new Error("تغییر پشتیبان پروندهٔ تحویل‌شده نیازمند انتقال هماهنگ پیگیری‌هاست و در این دمو فعال نیست.");
     requireValue(responsible, [...owners, "مسئول آمپول", "پذیرش", "قوتی", "اتاق عمل", "پزشک", "خوش‌سرور", "غفاری"], "مسئول پیگیری معتبر نیست.");
     if (c.stage === stage && c.responsible === responsible) return c;
-    c.history.push({ at: stamp(), text: `مرحله: ${c.stage} ← ${stage}؛ مسئول پیگیری: ${c.responsible} ← ${responsible}` });
+    c.history.push({ at: stamp(), text: `مرحله: ${c.stage} به ${stage}؛ مسئول پیگیری: ${c.responsible} به ${responsible}` });
     c.stage = stage; c.responsible = responsible;
     return c;
   }

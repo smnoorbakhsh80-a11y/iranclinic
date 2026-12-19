@@ -109,7 +109,7 @@ const internalModel = {
     let c = data.id && internal.content.find(x => x.id === data.id);
     if (!c) { c = { id: nextId("cnt"), history: [] }; internal.content.push(c); }
     const before = c.status; Object.assign(c, data, { id: c.id });
-    c.history.push({ text: before ? (before !== c.status ? `${contentStatus[before][0]} ← ${contentStatus[c.status][0]} · ${staffName(internal.me)}` : `ویرایش توسط ${staffName(internal.me)}`) : `ثبت توسط ${staffName(internal.me)}`, at: nowIso() });
+    c.history.push({ text: before ? (before !== c.status ? `${contentStatus[before][0]} به ${contentStatus[c.status][0]} · ${staffName(internal.me)}` : `ویرایش توسط ${staffName(internal.me)}`) : `ثبت توسط ${staffName(internal.me)}`, at: nowIso() });
     return c;
   },
 };
@@ -311,7 +311,7 @@ function renderLetters() {
   let bucket = "";
   for (const l of shown) {
     const b = timeBucket(letterLastAt(l)); if (b !== bucket) { groupRow(body, b, 6); bucket = b; }
-    const last = l.thread.at(-1), preview = last ? `${staffName(last.from)}${last.kind === "paraf" ? ` ← ${staffName(last.to)}` : ""}: ${last.text}` : l.body;
+    const last = l.thread.at(-1), preview = last ? `${staffName(last.from)}${last.kind === "paraf" ? ` به ${staffName(last.to)}` : ""}: ${last.text}` : l.body;
     const labels = el("span", undefined, "tag-list"); for (const x of l.labels) labels.append(el("span", x, "tag neutral"));
     rowWith(body, l.subject, () => { lettersState.open = l.id; renderLetters(); }, [staffName(l.from), preview.slice(0, 70), labels, faDigits(l.thread.length + 1), l.decision ? tagOf(decisionStatus[l.decision.status]) : (l.taskId ? el("span", "وظیفه دارد", "tag cc-tag-follow") : "—")], letterUnread(l) ? "unread" : "");
   }
@@ -333,11 +333,11 @@ function letterForm() {
 }
 function letterRecord(l) {
   const record = el("article", undefined, "panel cc-record bt-form"), done = msg => { renderLetters(); if (msg) message("letters-status", msg); };
-  record.append(recordHead(l.subject, `${staffName(l.from)} ← ${[...l.to].map(staffName).join("، ")} · ${timestamp(l.at)}`, l.decision ? tagOf(decisionStatus[l.decision.status]) : null));
+  record.append(recordHead(l.subject, `${staffName(l.from)} به ${[...l.to].map(staffName).join("، ")} · ${timestamp(l.at)}`, l.decision ? tagOf(decisionStatus[l.decision.status]) : null));
   if (l.labels.length) { const t = el("div", undefined, "tag-list"); for (const x of l.labels) t.append(el("span", x, "tag neutral")); record.append(t); }
   const thread = el("ol", undefined, "letter-thread");
   const first = el("li", undefined, "letter-entry"); first.append(el("strong", staffName(l.from)), el("p", l.body)); if (l.attachment) first.append(el("small", `پیوست: ${l.attachment}`, "muted")); first.append(el("small", timestamp(l.at), "muted")); thread.append(first);
-  for (const t of l.thread) { const li = el("li", undefined, `letter-entry ${t.kind}`); li.append(el("strong", t.kind === "paraf" ? `پاراف ${staffName(t.from)} ← ${staffName(t.to)}` : t.kind === "decision" ? `تصمیم ${staffName(t.from)}` : staffName(t.from)), el("p", t.text), el("small", timestamp(t.at), "muted")); thread.append(li); }
+  for (const t of l.thread) { const li = el("li", undefined, `letter-entry ${t.kind}`); li.append(el("strong", t.kind === "paraf" ? `پاراف ${staffName(t.from)} به ${staffName(t.to)}` : t.kind === "decision" ? `تصمیم ${staffName(t.from)}` : staffName(t.from)), el("p", t.text), el("small", timestamp(t.at), "muted")); thread.append(li); }
   record.append(thread);
   if (l.taskId && typeof findTask === "function") { const t = findTask(l.taskId); if (t) { const p = el("p", undefined, "data-message"); p.append(`وظیفه: ${t.title} · ${taskStateLabel(t)} `, action("باز کردن وظیفه", () => openTask(t.id), "text-button")); record.append(p); } }
   if (l.kind === "decision" && l.decision.status === "pending" && (l.to.includes(internal.me) || l.parafTo.includes(internal.me))) {

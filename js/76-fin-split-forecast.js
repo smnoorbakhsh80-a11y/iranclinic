@@ -41,7 +41,7 @@ finRenderers["fin-split"] = async root => {
      ["تعدیل زیان (کسر از سود کل به نسبت سهم)", "", "", "", "", "", "", money(X.adj.H), "", money(X.adj.J), money(X.adj.K), money(-(X.adj.K + X.adj.H + X.adj.J))],
      [`دریافتی ${word} (مبنا: سود خالص)`, money(X.T.B), "", "", "", "", "", rial(rH), "", rial(rJ), rial(rK), rial(rL)],
      ["اختلاف گرد کردن (به ریال)", rial(roundDiff), "", "", "", "", "", "", "", "", "", ""]], ""));
-  root.append(el("p", `کنترل جمع: سهم a + سهم b + سهم کلینیک + زیان تقسیم‌نشده + اختلاف گرد کردن (${faDigits(roundDiff)} ریال) = سود خالص کل → ${X.ok ? "برابر است" : "برابر نیست؛ ورودی‌ها را بررسی کنید"}. ستون‌های هزینهٔ ثابت در بستهٔ آبان هنوز خالی‌اند، پس «سود عملیاتی» فعلاً همان حاشیهٔ مشارکت است؛ با پر شدن آن‌ها خودکار درست می‌شود.`, X.ok ? "muted" : "data-message warning"));
+  root.append(el("p", `کنترل جمع: سهم a + سهم b + سهم کلینیک + زیان تقسیم‌نشده + اختلاف گرد کردن (${faDigits(roundDiff)} ریال) = سود خالص کل؛ ${X.ok ? "برابر است" : "برابر نیست؛ ورودی‌ها را بررسی کنید"}. ستون‌های هزینهٔ ثابت در بستهٔ آبان هنوز خالی‌اند، پس «سود عملیاتی» فعلاً همان حاشیهٔ مشارکت است؛ با پر شدن آن‌ها خودکار درست می‌شود.`, X.ok ? "muted" : "data-message warning"));
   const box = el("details", undefined, "cc-auto-details"), g = el("div", undefined, "bt-grid"); box.append(el("summary", "ورودی‌ها (مثل تب «ورودی ها» شیت)"));
   const fee = el("input"); fee.inputMode = "decimal"; fee.value = R.fee; g.append(labelled("حق‌العمل پزشک از سود کل کلینیک (٪)", fee));
   const mode = el("select"); options(mode, ["تعدیل از سود کل", "خارج از تقسیم", "فقط کلینیک"], R.mode); g.append(labelled("رفتار با زیان یک مرکز سود", mode));

@@ -81,3 +81,16 @@ deskTasks = (orig => function (...a) {
   }
   return out;
 })(deskTasks);
+
+// ── ۴) عنوان صفحه = عنوان منو؛ نام افراد از عنوان‌ها برداشته شد و نام فرایند آمد (E9) ──
+{
+  Object.assign(TAB_LABEL, { hospital: "هماهنگی عمل", leads: "همهٔ لیدها", instagramleads: "لیدهای اینستاگرام", websiteintake: "لیدهای سایت", contentsheet: "شیت محتوا", unitreports: "گزارش روزانهٔ واحدها", "fin-reports": "گزارش‌های مالی", doctor: "روز جراحی و تأیید عمل", surgerycontrol: "کنترل اقلام عمل", consults: "مشاوره‌ها" });
+  for (const h of ALL_HUBS) for (const g of h.g || []) g[0] = g[0].replace("اتاق قوتی و پزشکان", "هماهنگی عمل و پزشکان").replace(/^اتاق قوتی$/, "هماهنگی عمل");
+  const views = new Set(ALL_HUBS.flatMap(h => h.v));
+  for (const v of views) {
+    if (!TAB_LABEL[v]) continue;
+    titles[v] = TAB_LABEL[v];
+    const h2 = document.querySelector(`#view-${v} > .section-heading h2, #view-${v} > .sheet-heading h2, #view-${v} > .section-heading > div > h2`);
+    if (h2) { h2.textContent = TAB_LABEL[v]; h2.classList.add("v2-dup-title"); } // عنوان بالای صفحه همین را نشان می‌دهد؛ تکرارش پنهان است
+  }
+}
