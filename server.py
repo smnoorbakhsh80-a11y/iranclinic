@@ -1886,7 +1886,8 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/auth/me":
             u = self._user()
-            body = {"demo": False, "authenticated": bool(u), "user": self.users.public(u) if u else None, "nbAppUrl": os.environ.get("CLINIC_NB_APP_URL", "") if _nb_origin() else "", "roles": {k: v["name"] for k, v in auth.ROLES.items()}}
+            staff = [{"id": x["staffId"], "name": x["name"], "unit": auth.ROLES.get(auth.user_role(x), auth.ROLES["services"])["unit"]} for x in self.users.users.values() if x.get("active", True)] if u else []
+            body = {"demo": False, "authenticated": bool(u), "user": self.users.public(u) if u else None, "staff": staff, "nbAppUrl": os.environ.get("CLINIC_NB_APP_URL", "") if _nb_origin() else "", "roles": {k: v["name"] for k, v in auth.ROLES.items()}}
             self._send(200, json.dumps(body, ensure_ascii=False), "application/json; charset=utf-8")
             return
         if path == "/api/auth/users":
@@ -2368,6 +2369,8 @@ class PortalHandler(BaseHTTPRequestHandler):
                     raise patient_portal.PortalError("زمان ورود تمام شده؛ دوباره وارد شوید.", 401)
                 if path == "/api/patient/request":
                     rid = portal.add_request(pid, "booking", payload)
+                    if payload.get("time"):
+                        notify_reception_booking(payload)
                 else:
                     portal.check_quota(pid)  # سقف درخواست باز، پیش از نوشتن فایل روی دیسک
                     saved, error = save_upload(payload, f"patient:{pid}", PATIENT_MIMES)
@@ -2442,6 +2445,42 @@ class DemoPortalHandler(PortalHandler):
 
     def do_POST(self):
         self._send(403, json.dumps({"error": "ثبت یا ورود مدیریت در اجرای دمو فعال نیست."}, ensure_ascii=False), "application/json; charset=utf-8")
+
+
+def jalali_text(gy, gm, gd):
+    """تاریخ میلادی ← «۱۴۰۵/۰۹/۳۰» (الگوریتم استاندارد تبدیل)."""
+    g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    gy2 = gy + 1 if gm > 2 else gy
+    days = 355666 + 365 * gy + (gy2 + 3) // 4 - (gy2 + 99) // 100 + (gy2 + 399) // 400 + gd + g_d_m[gm - 1]
+    jy = -1595 + 33 * (days // 12053); days %= 12053
+    jy += 4 * (days // 1461); days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365; days = (days - 1) % 365
+    jm, jd = (1 + days // 31, 1 + days % 31) if days < 186 else (7 + (days - 186) // 30, 1 + (days - 186) % 30)
+    return f"{jy:04d}/{jm:02d}/{jd:02d}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+
+
+def notify_reception_booking(payload):
+    """نوبتی که بیمار خودش از پنل بیمار گرفت: پیامک کوتاه به پذیرش (شماره از CLINIC_RECEPTION_PHONE).
+    متن فقط خدمت، روز و ساعت است؛ نام و شمارهٔ بیمار در پیامک نمی‌آید. نبودِ درگاه یا شماره، ثبت نوبت را متوقف نمی‌کند."""
+    phone = os.environ.get("CLINIC_RECEPTION_PHONE", "")
+    if not re.fullmatch(r"09\d{9}", phone):
+        return False
+    service = patient_portal.SERVICES.get(str(payload.get("service") or ""), "نوبت")
+    day, at = str(payload.get("day") or "")[:10], str(payload.get("time") or "")[:5]
+    try:
+        y, m, d = (int(x) for x in day.split("-"))
+        day_text = jalali_text(y, m, d)
+    except (ValueError, TypeError):
+        day_text = day
+    text = f"نوبت تازه از پنل بیمار: {service} · {day_text} ساعت {at}. جزئیات در پنل، صفحهٔ نوبت‌ها."
+    def send():
+        try:
+            integrations.send_sms({"to": phone, "text": text, "line": "line-service"})
+        except Exception as exc:  # درگاه وصل نیست یا خطا داد؛ نوبت ثبت شده است
+            logging.warning("پیامک نوبت پنل بیمار به پذیرش فرستاده نشد: %s", type(exc).__name__)
+    threading.Thread(target=send, daemon=True).start()
+    return True
 
 
 def users_cli(argv):

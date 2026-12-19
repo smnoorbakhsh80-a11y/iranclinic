@@ -8,9 +8,9 @@ const session = { authorized: false, demo: true, user: null, roster: [], roles: 
 // دسترسی ← گروه منو یا صفحه
 const permGroups = { sales: "nav-sales-items", booking: "nav-booking-items", reception: "nav-reception-items", doctor: "nav-doctor-items", support: "nav-support-items", beauty: "nav-beauty-items", club: "nav-club-items", fin: "nav-fin-items", marketing: "nav-marketing-items", reports: "nav-reports-items", tools: "nav-tools-items" };
 // دسترسی هر صفحهٔ فضای بیمار (مستقل از گروه منو؛ چند دسترسی = هر کدام کافی است)
-const patientViewPerms = { ccsalmani: "sales", ccmohseni: "sales", ccampoule: ["sales","ampoule"], surgeryleads: "sales", ampoulepool: ["sales","ampoule"], instagramleads: "sales", websiteintake: "sales", saleswork: "sales", consults: ["sales", "doctor"],
+const patientViewPerms = { ccsalmani: "sales", ccmohseni: "sales", ccampoule: ["sales","ampoule"], surgeryleads: "sales", ampoulepool: ["sales","ampoule"], instagramleads: ["sales", "leadentry"], websiteintake: ["sales", "leadentry"], saleswork: "sales", consults: ["sales", "doctor"],
   appointments: ["booking","support","beauty"], clinicday: ["booking","beauty"], schedule: ["booking", "doctor", "reception"], reception: "reception", admitted: ["reception","beauty"], intake: "reception", billing: ["finance-p", "fin-reception"], patientaccount: ["finance-p", "fin-reception"],
-  hospital: ["doctor", "surgery"], preopcheck: ["doctor", "reception", "preop", "surgery"], patientfinance: ["finance-p", "surgery"], doctor: ["doctor", "surgery"], surgerycontrol: ["finance-p", "surgery"],
+  hospital: ["doctor", "surgery"], doctors: ["doctor", "surgery", "reception"], preopcheck: ["doctor", "reception", "preop", "surgery"], patientfinance: ["finance-p", "surgery"], doctor: ["doctor", "surgery"], surgerycontrol: ["finance-p", "surgery"],
   supportvisits: "support", postop: "support", nutrition: ["support", "sales"], groupsessions: "support", beautycalls: "beauty", beautyconsult: "beauty", beautysales: "beauty", beautyrepeat: "beauty", beautyfile: "beauty", ampoulefile: ["ampoule", "support", "doctor", "sales"], beautyentry: "beauty",
   club: "club", sms: "club", voip: ["club", "sales", "reception", "support"] };
 // قوتی (room-fin): فقط دیدن چک، اقساط، شرکت‌ها و صرافی، تحلیل ماهانهٔ عمل و بنچمارک؛ ثبت مالی همچنان فقط برای نقش‌های مالی.
@@ -108,7 +108,9 @@ function recoveryScreen(previous, username = "", confirm = false) {
   });
 }
 async function startSession() {
-  try { const me = await api("/api/auth/me"); Object.assign(session, { demo: !!me.demo, user: me.user || null, roster: me.roster || [], roles: me.roles || {}, nbAppUrl: me.nbAppUrl || "" }); }
+  try { const me = await api("/api/auth/me"); Object.assign(session, { demo: !!me.demo, user: me.user || null, roster: me.roster || [], roles: me.roles || {}, nbAppUrl: me.nbAppUrl || "" });
+    // اجرای واقعی: فهرست کارکنان همان کاربران فعال سرور است (افراد نمایشی و حذف‌شده در انتخاب‌ها نمی‌آیند)
+    if (!me.demo && Array.isArray(me.staff) && me.staff.length) { for (const s of staff) staffFormer.set(s.id, s.name); staff.length = 0; for (const s of me.staff) if (!staff.some(x => x.id === s.id)) staff.push({ id: s.id, name: s.name, unit: s.unit }); } }
   catch { document.body.classList.add("auth-locked"); loginScreen(false); return; }
   if (!session.demo) {
     if (!session.user) { document.body.classList.add("auth-locked"); loginScreen(false); return; }

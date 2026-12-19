@@ -5,12 +5,14 @@
 
 const units = { services: "خدمات", management: "مدیریت", callcenter: "کال‌سنتر", reception: "پذیرش", room: "اتاق قوتی", support: "پشتیبانی", nutrition: "تغذیه", marketing: "محتوا و تبلیغات", finance: "مالی", beauty: "زیبایی" };
 const staff = [
-  ["manager", "مدیر کلینیک", "management"], ["salmani", "سلمانی", "callcenter"], ["mohseni", "محسنی‌پور", "callcenter"], ["abdollahi", "عبداللهی", "callcenter"],
-  ["reception", "مسئول پذیرش", "reception"], ["ghouti", "قوتی", "room"], ["mohammadreza", "محمدرضا", "room"], ["ghaffari", "غفاری", "support"],
-  ["melika", "ملیکا", "support"], ["ima", "ایما", "support"], ["khoshsorour", "خوش‌سرور", "support"], ["nutrition", "کارشناس تغذیه", "nutrition"],
-  ["setayesh", "ستایش", "marketing"], ["fatemeh", "فاطمه", "marketing"], ["finance", "مسئول مالی", "finance"], ["beauty", "کارشناس زیبایی", "beauty"], ["ghasemi", "قاسمی", "beauty"], ["dorsa", "درسا", "beauty"], ["owner", "دکتر ایرانمنش", "management"], ["dabbagh", "دباغ", "support"], ["ahmadi", "احمدی", "beauty"], ["chabok", "چابک", "marketing"], ["kasra", "کسری", "marketing"], ["negin", "نگین لطفی", "marketing"], ["faraji", "فرجی", "finance"], ["sharifi", "شریفی", "services"],
+  ["manager", "مدیر کلینیک", "management"], ["salmani", "سلمانی", "callcenter"], ["mohseni", "محسنی‌پور", "callcenter"],
+  ["reception", "مسئول پذیرش (نمایشی)", "reception"], ["ghouti", "قوتی", "room"], ["mohammadreza", "محمدرضا", "room"], ["ghaffari", "غفاری", "support"],
+  ["ima", "ایما", "support"], ["khoshsorour", "خوش‌سرور", "support"], ["zakeri", "ذاکری", "support"], ["nutrition", "کیمیا محمدی", "nutrition"],
+  ["setayesh", "ستایش", "marketing"], ["fatemeh", "فاطمه", "marketing"], ["finance", "مسئول مالی", "finance"], ["beauty", "کارشناس زیبایی", "beauty"], ["ghasemi", "قاسمی", "beauty"], ["dorsa", "درسا", "reception"], ["owner", "دکتر ایرانمنش", "management"], ["kasra", "کسری", "marketing"], ["negin", "نگین لطفی", "marketing"], ["faraji", "فرجی", "finance"], ["sharifi", "شریفی", "services"],
 ].map(([id, name, unit]) => ({ id, name, unit }));
-const staffName = id => id === "system" ? "سیستم" : staff.find(s => s.id === id)?.name || id;
+// نام کسانی که دیگر در فهرست نیستند (حذف‌شده یا نمایشی) برای سوابق قدیمی
+const staffFormer = new Map([["abdollahi", "عبداللهی"], ["melika", "خوش‌سرور"], ["dabbagh", "دباغ"], ["ahmadi", "احمدی"], ["chabok", "چابک"]]);
+const staffName = id => id === "system" ? "سیستم" : staff.find(s => s.id === id)?.name || staffFormer.get(id) || id;
 // پیشنهادی؛ در نسخهٔ نهایی هر عدد که در بخش بیمار ثبت می‌شود خودکار پر شود.
 const unitMetrics = {
   callcenter: ["تماس گرفته‌شده", "پاسخ داده‌شده", "نوبت ثبت‌شده"], reception: ["پذیرش", "عدم حضور", "کنسلی"], room: ["مشاوره", "رزرو عمل", "کنسلی عمل"],

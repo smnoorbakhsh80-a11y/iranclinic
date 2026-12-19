@@ -40,23 +40,26 @@ def validated_password(password):
 # مالی فقط: مدیر، دکتر (owner)، مدیر مالی و حسابدار. صندوق پذیرش و حساب بیمار: همین‌ها + پذیرش (fin-reception). مدارک قبل عمل: کال‌سنتر هم (preop).
 # دسترسی‌ها = گروه‌های منو. همه: میز کار، صندوق پیام، کارهای داخلی، گفت‌وگو، نامه، صورتجلسه، برنامه‌ریزی، گزارش واحد، پرداختی من، حساب من.
 BASE = ["desk", "inbox", "patientfiles", "workdesk", "admin", "planner", "minutes", "chat", "letters", "unitreports", "payroll", "account"]
+# دستور مدیر ۱۴۰۵/۰۹/۲۸: گزارش‌های کلی فقط برای مدیر و دکتر؛ هر بخش فقط «گزارش این بخش» خودش.
+# «hide» صفحه‌هایی است که با وجود مجوز گروه، برای این نقش بسته است (مثلاً پشتیبانی و تغذیه بخش جراحی را نمی‌بینند).
+SURGERY_VIEWS = ["hospital", "doctors", "preopcheck", "patientfinance", "doctor", "surgerycontrol", "surgeryentry", "preop"]
 ROLES = {
     "manager": {"name": "مدیر کل", "unit": "management", "perms": ["*"]},
     "owner": {"name": "پزشک و مالک", "unit": "management", "perms": ["overview", "sales", "booking", "reception", "doctor", "support", "finance-p", "fin", "beauty", "club", "reports"]},
-    "sales_lead": {"name": "سرپرست فروش", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club", "reports"]},
-    "callcenter": {"name": "اپراتور کال‌سنتر", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club"]},
-    "room": {"name": "اتاق قوتی (مذاکرهٔ قبل عمل و مالی بیمه)", "unit": "room", "perms": ["sales", "booking", "reception", "doctor", "surgery"]},
-    "support_lead": {"name": "سرپرست/مدیر پشتیبانی", "unit": "support", "perms": ["support", "reception", "club", "reports"]},
-    "support": {"name": "پشتیبان بیماران", "unit": "support", "perms": ["support", "reception", "club"]},
-    "nutrition": {"name": "کارشناس تغذیه", "unit": "nutrition", "perms": ["support", "reception"]},
+    "sales_lead": {"name": "سرپرست فروش", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club"]},
+    "callcenter": {"name": "اپراتور کال‌سنتر", "unit": "callcenter", "perms": ["sales", "booking", "preop", "club"], "hide": ["instagramleads", "websiteintake"]},
+    "room": {"name": "اتاق قوتی (مذاکرهٔ قبل عمل و مالی بیمه)", "unit": "room", "perms": ["sales", "booking", "reception", "doctor", "surgery"], "hide": ["nutrition", "groupsessions", "ampoulefile", "voip"]},
+    "support_lead": {"name": "سرپرست/مدیر پشتیبانی", "unit": "support", "perms": ["support", "reception", "club"], "hide": SURGERY_VIEWS},
+    "support": {"name": "پشتیبان بیماران", "unit": "support", "perms": ["support", "reception", "club"], "hide": SURGERY_VIEWS},
+    "nutrition": {"name": "کارشناس تغذیه", "unit": "nutrition", "perms": ["support", "reception"], "hide": SURGERY_VIEWS},
     "reception": {"name": "پذیرش", "unit": "reception", "perms": ["booking", "reception", "fin-reception"]},
-    "beauty_reception": {"name": "پذیرش و زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception", "fin-reception"]},
-    "beauty_lead": {"name": "مدیر کلینیک زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception", "reports"]},
+    "beauty_reception": {"name": "مسئول پذیرش (و پذیرش زیبایی)", "unit": "reception", "perms": ["beauty", "club", "booking", "reception", "fin-reception"]},
+    "beauty_lead": {"name": "مدیر کلینیک زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception"]},
     "beauty": {"name": "فروش و پذیرش زیبایی", "unit": "beauty", "perms": ["beauty", "club", "booking", "reception"]},
-    "marketing_lead": {"name": "مدیر/سرپرست مارکتینگ", "unit": "marketing", "perms": ["sales", "club", "marketing", "reports", "booking", "reception", "doctor", "support", "beauty"]},
-    "marketing": {"name": "مارکتینگ و محتوا", "unit": "marketing", "perms": ["sales", "club", "marketing", "booking", "reception", "doctor", "support", "beauty"]},
-    "admin_ops": {"name": "سرپرست کلینیک و عملیات داخلی", "unit": "management", "perms": ["booking", "reception", "support", "reports", "tools"]},
-    "finance_lead": {"name": "مدیر مالی", "unit": "finance", "perms": ["finance-p", "fin", "reception", "surgery", "booking", "reports"]},
+    "marketing_lead": {"name": "مدیر/سرپرست مارکتینگ", "unit": "marketing", "perms": ["club", "marketing", "leadentry"], "hide": ["patientfiles"]},
+    "marketing": {"name": "مارکتینگ و محتوا", "unit": "marketing", "perms": ["club", "marketing", "leadentry"], "hide": ["patientfiles"]},
+    "admin_ops": {"name": "سرپرست کلینیک و عملیات داخلی", "unit": "management", "perms": ["booking", "reception", "support", "tools"]},
+    "finance_lead": {"name": "مدیر مالی", "unit": "finance", "perms": ["finance-p", "fin", "reception", "surgery", "booking"]},
     "accountant": {"name": "حسابدار", "unit": "finance", "perms": ["finance-p", "fin", "reception", "surgery", "booking"]},
     "services": {"name": "خدمات", "unit": "services", "perms": []},
 }
@@ -69,17 +72,13 @@ ROSTER = [
     ("ghouti", "قوتی", "ghouti", "room", "مدیر فروش و امور مالی بیمه؛ مذاکرات پیش از عمل"),
     ("khoshsorour", "خوش‌سرور", "khoshsorour", "support_lead", "سرپرست پشتیبانی بیماران"),
     ("zakeri", "ذاکری", "zakeri", "support", "پشتیبان بیماران"),
-    ("dabbagh", "دباغ", "dabbagh", "support_lead", "مدیر واحد پشتیبانی و مربی کسب‌وکار"),
-    ("mohammadi", "محمدی (تغذیه)", "nutrition", "nutrition", "کارشناس تغذیه"),
-    ("dorsa", "درسا", "dorsa", "beauty_reception", "پذیرش و زیبایی"),
+    ("mohammadi", "کیمیا محمدی", "nutrition", "nutrition", "کارشناس تغذیه"),
+    ("dorsa", "درسا", "dorsa", "beauty_reception", "مسئول پذیرش"),
     ("ghasemi", "قاسمی", "ghasemi", "beauty", "مسئول فروش و تماس زیبایی"),
-    ("ahmadi", "احمدی", "ahmadi", "beauty_lead", "مدیر کلینیک زیبایی؛ پیامک و بروشور"),
-    ("chabok", "چابک", "chabok", "marketing_lead", "مدیر دیجیتال مارکتینگ و تبلیغات"),
     ("fatemeh", "فاطمه حسینی", "fatemeh", "marketing_lead", "سرپرست مارکتینگ؛ فرم‌های سایت"),
     ("kasra", "کسری", "kasra", "marketing", "مدیر اینستاگرام"),
     ("setayesh", "ستایش", "setayesh", "marketing", "پاسخ‌گوی دایرکت"),
     ("negin", "نگین لطفی", "negin", "marketing", "استوری و تقویم محتوا"),
-    ("abdollahi", "عبداللهی", "abdollahi", "admin_ops", "سرپرست کلینیک و عملیات داخلی"),
     ("azizpour", "عزیزپور", "finance", "finance_lead", "مدیر مالی"),
     ("faraji", "فرجی", "faraji", "accountant", "حسابدار"),
     ("sharifi", "شریفی", "sharifi", "services", "خدمات"),
@@ -95,7 +94,7 @@ class AuthError(Exception):
 
 def perms_of(role):
     r = ROLES.get(role) or ROLES["services"]
-    return ["*"] if "*" in r["perms"] else sorted(set(BASE + r["perms"]))
+    return ["*"] if "*" in r["perms"] else sorted(set(BASE + r["perms"])) + [f"!{v}" for v in r.get("hide", [])]
 
 def user_role(user):
     role = user["role"]

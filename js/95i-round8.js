@@ -201,6 +201,13 @@ agendaItems = (orig => function (...a) {
 })(agendaItems);
 // ۳) جلسهٔ گروهی: بیماری که در جلسهٔ باز دیگری از همین مرحله هم هست علامت می‌خورد و با یک کلیک از آن جلسه برداشته می‌شود؛
 //    افزودن به جلسهٔ تازه، بیمار را از جلسهٔ باز قبلی همان مرحله جابه‌جا می‌کند. جلسهٔ روزگذشتهٔ برگزارنشده هشدار دارد.
+const r8DueSessions = () => gsList().filter(s => !s.held && s.date <= todayISO).sort((a, b) => a.date.localeCompare(b.date));
+// صفحهٔ امروز پشتیبانی و تغذیه: هر جلسهٔ منتظر تأیید یک کار است
+deskTasks = (orig => function (...a) {
+  const out = orig.apply(this, a); if (!["support", "nutrition"].includes(myUnit()) || !canView("groupsessions")) return out;
+  for (const x of r8DueSessions()) out.push({ k: "internal", title: `تأیید جلسهٔ گروهی ${gsStages().find(([d]) => d === x.stage)?.[1] || ""}`, sub: `${faDigits(x.members.length)} نفر · برگزار شد یا نشد؟`, when: x.date < todayISO ? `عقب‌افتاده · ${jalaliText(x.date)}` : "امروز", act: "تأیید", run: () => { gsCal.open = x.id; gsCal.person = null; navigateToView("groupsessions"); } });
+  return out;
+})(deskTasks);
 function r8OtherSessions(cur, caseId) { return gsList().filter(s => s !== cur && !s.held && s.stage === cur.stage && s.members.some(m => m.caseId === caseId)); }
 renderGroupSessions = (orig => function (...a) {
   const out = orig.apply(this, a), root = byId("groupsessions-root"); if (!root) return out;
@@ -212,8 +219,18 @@ renderGroupSessions = (orig => function (...a) {
       li.querySelector(".gs-who")?.append(w); });
     if (!cur.held && cur.date < todayISO) root.querySelector(".gs-session")?.prepend(Object.assign(el("p", "روز این جلسه گذشته ولی «برگزار شد» نخورده است. اگر برگزار شده حضور هر نفر و چک‌لیست را ثبت کنید؛ اگر برگزار نشده جلسه را حذف کنید تا بیماران در جلسهٔ بعدی بیایند.", "data-message warning")));
   } else if (!gsCal.person) {
-    const stale = gsList().filter(s => !s.held && s.date < todayISO);
-    if (stale.length) { const p = el("div", undefined, "data-message warning r8-stale"); p.append(el("span", `${faDigits(stale.length)} جلسهٔ روزگذشته هنوز «برگزار شد» نخورده است: `)); for (const s of stale.slice(0, 8)) p.append(action(`${gsStages().find(([d]) => d === s.stage)?.[1] || ""} · ${dayLabel(s.date).split("،")[0]}`, () => { gsCal.open = s.id; gsCal.person = null; renderGroupSessions(); }, "text-button")); root.prepend(p); }
+    // جلسه‌هایی که روزشان رسیده یا گذشته و هنوز تأیید نشده‌اند: فهرست جدا با «تأیید برگزاری» و «برگزار نشد»
+    const due = r8DueSessions();
+    if (due.length) {
+      const box = el("section", undefined, "panel r8-due"), name = s => gsStages().find(([d]) => d === s.stage)?.[1] || "";
+      box.append(el("h3", `جلسه‌های منتظر تأیید (${faDigits(due.length)})`), el("p", "روز این جلسه‌ها رسیده است. اگر برگزار شد، حضور هر نفر و چک‌لیست را ثبت و «برگزار شد» را بزنید؛ اگر برگزار نشد، افرادش به فهرست جلسهٔ بعدی برمی‌گردند.", "muted"));
+      box.append(dataTable(["روز", "جلسه", "ساعت", "افراد", "حضور ثبت‌شده", ""], due.map(x => { const k = Object.values(x.attendance || {}).filter(Boolean).length, acts = el("div", undefined, "bt-actions");
+        acts.append(action("تأیید برگزاری", () => { gsCal.open = x.id; gsCal.person = null; renderGroupSessions(); window.scrollTo({ top: 0 }); }),
+          action("برگزار نشد", () => askThen({ title: "جلسه برگزار نشد؟", body: `جلسهٔ ${name(x)} · ${dayLabel(x.date)} از تقویم برداشته می‌شود و ${faDigits(x.members.length)} نفرش دوباره در پیشنهادهای جلسهٔ بعدی همین مرحله می‌آیند.`, ok: "برگزار نشد" }, () => {
+            const i = gsList().indexOf(x); if (i >= 0) gsList().splice(i, 1); storeSoon(); renderGroupSessions(); message("groupsessions-status", "جلسه برداشته شد؛ افرادش در جلسهٔ بعدی پیشنهاد می‌شوند."); }), "text-button"));
+        return [dayLabel(x.date), name(x), faDigits(x.time || ""), faDigits(x.members.length), `${faDigits(k)} از ${faDigits(x.members.length)}`, acts]; })));
+      root.prepend(box);
+    }
   }
   return out;
 })(renderGroupSessions);
@@ -279,3 +296,39 @@ function r8CcTidy(v) {
 }
 document.addEventListener("clinic:view", e => { if (R8_CC_VIEWS.includes(e.detail)) requestAnimationFrame(() => r8CcTidy(e.detail)); });
 for (const v of R8_CC_VIEWS) if (byId(`view-${v}`)?.classList.contains("active")) r8CcTidy(v);
+
+// ── دسترسی‌ها (دستور مدیر ۱۴۰۵/۰۹/۲۸) ──
+// ۱) صفحه‌هایی که برای یک نقش بسته است («!نام صفحه» در مجوزهای نقش؛ از سرور می‌آید)
+canView = (orig => function (view) {
+  const p = typeof permsFor === "function" ? permsFor(internal.me) : [];
+  if (Array.isArray(p) && !p.includes("*") && p.includes(`!${view}`)) return false;
+  return orig(view);
+})(canView);
+// ۲) مارکتینگ فقط بخش مارکتینگ را می‌بیند؛ ثبت لید اینستاگرام و فرم سایت برای آن‌ها زیر همان بخش مارکتینگ است.
+const R8_LEAD_ENTRY = ["instagramleads", "websiteintake"];
+const r8HubOrig = new Map();
+function r8RoleHubs() {
+  const leads = ALL_HUBS.find(h => h.id === "leads"), mk = ALL_HUBS.find(h => h.id === "marketing"); if (!leads || !mk) return;
+  for (const h of [leads, mk]) if (!r8HubOrig.has(h)) r8HubOrig.set(h, [...h.v]);
+  const mkOnly = can("leadentry") && !can("sales");
+  leads.v = mkOnly ? r8HubOrig.get(leads).filter(v => !R8_LEAD_ENTRY.includes(v)) : [...r8HubOrig.get(leads)];
+  mk.v = mkOnly ? [...R8_LEAD_ENTRY, ...r8HubOrig.get(mk)] : [...r8HubOrig.get(mk)];
+}
+// ۳) گزارش: مدیر و دکتر همه را می‌بینند؛ بقیه فقط «گزارش این بخش» بخش خودشان.
+const R8_UNIT_HUBS = { callcenter: ["leads"], room: ["leads", "patients", "operation", "surgeryday"], reception: ["reception"], nutrition: ["nutrition"], support: ["support"], beauty: ["beauty"], marketing: ["marketing"], finance: ["finance"] };
+const r8AllReports = () => can("reports") || myUnit() === "management";
+const r8ReportOk = h => !!h && (r8AllReports() || (R8_UNIT_HUBS[myUnit()] || []).includes(h.id));
+function r8PruneReports(h) {
+  if (r8ReportOk(h)) return;
+  for (const a of document.querySelectorAll("#p-sub .p-sub-report, .department-menu-body .department-report")) a.remove();
+}
+renderSubPanel = (orig => function (h) { r8RoleHubs(); const r = orig(h); if (h) r8PruneReports(h); return r; })(renderSubPanel);
+openHub = (orig => function (h, trigger) { r8RoleHubs(); const r = orig(h, trigger); if (h) r8PruneReports(h); return r; })(openHub);
+renderProtoNav = (orig => function (...a) { r8RoleHubs(); return orig.apply(this, a); })(renderProtoNav);
+// گزارش واحدها: هر واحد فقط گزارش‌های خودش را می‌بیند و فیلتر «واحد» ندارد.
+renderUnitReports = (orig => function (...a) {
+  if (!r8AllReports() && meUnit()) reportsState.unit = meUnit();
+  const out = orig.apply(this, a);
+  if (!r8AllReports()) { const root = byId("unitreports-root"); for (const l of root?.querySelectorAll("label") || []) if (l.textContent.trim().startsWith("واحد")) l.hidden = true; for (const p of root?.querySelectorAll(":scope > .data-message") || []) if (p.textContent.includes("بدون گزارش امروز") || p.textContent.includes("همهٔ واحدها")) p.remove(); }
+  return out;
+})(renderUnitReports);

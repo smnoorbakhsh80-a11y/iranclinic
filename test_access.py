@@ -19,7 +19,7 @@ class AccessTest(unittest.TestCase):
     def test_read_by_role(self):
         self.assertEqual(len(self.stages("manager")), 4)
         self.assertEqual(self.stages("services"), [])
-        self.assertEqual(self.stages("marketing"), ["lead", "support", "doctor"])
+        self.assertEqual(self.stages("marketing"), ["lead"])  # ۱۴۰۵/۰۹/۲۸: مارکتینگ فقط بخش مارکتینگ را می‌بیند
         self.assertEqual(self.stages("room"), ["lead", "support", "doctor"])
         self.assertEqual(self.stages("support"), ["lead", "support", "doctor"])
         self.assertEqual(len(self.stages("accountant")), 4)

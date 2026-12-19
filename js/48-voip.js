@@ -13,7 +13,7 @@ function createVoip(d, today, opts = {}) {
   const lines = [["l-0920", "خط مستقیم ۰۹۲۰", "تماس مستقیم ۰۹۲۰", "demo-0920"], ["l-0921", "خط مستقیم ۰۹۲۱", "تماس مستقیم ۰۹۲۱", "demo-0921"], ["l-site", "خط سایت", "تماس مستقیم سایت", "demo-site"], ["l-campaign", "خط کمپین", "کمپین", "demo-campaign"], ["l-office", "خط مطب", "ورودی مطب", "demo-office"], ["l-support", "خط پشتیبانی بیماران", "پشتیبانی", "demo-support"]]
     .map(([id, name, channel, did]) => ({ id, name, channel, did }));
   const queues = { callcenter: "کال‌سنتر", support: "پشتیبانی", reception: "پذیرش", beauty: "زیبایی" };
-  const extensions = [["101", "salmani", "callcenter"], ["102", "mohseni", "callcenter"], ["103", "abdollahi", "callcenter"], ["201", "reception", "reception"], ["301", "ghaffari", "support"], ["302", "melika", "support"], ["303", "ima", "support"], ["304", "khoshsorour", "support"], ["401", "beauty", "beauty"]].map(([ext, staff, queue]) => ({ ext, staff, queue }));
+  const extensions = [["101", "salmani", "callcenter"], ["102", "mohseni", "callcenter"], ["201", "reception", "reception"], ["301", "ghaffari", "support"], ["302", "melika", "support"], ["303", "ima", "support"], ["304", "khoshsorour", "support"], ["401", "beauty", "beauty"]].map(([ext, staff, queue]) => ({ ext, staff, queue }));
   const statusNames = { answered: "پاسخ‌داده", missed: "بی‌پاسخ", busy: "اشغال", failed: "ناموفق" };
   const phone = x => { let p = String(x || "").replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/\D/g, ""); if (p.startsWith("0098")) p = "0" + p.slice(4); else if (p.startsWith("98") && p.length === 12) p = "0" + p.slice(2); else if (p.length === 10 && p.startsWith("9")) p = "0" + p; return p; };
   const isExt = x => extensions.some(e => e.ext === String(x));
