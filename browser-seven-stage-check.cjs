@@ -25,7 +25,7 @@ const {connect}=require('./tools/cdp.cjs');
   assert.equal(await run(`demo.timeline(journeyForCase(demo.state.cases[0].id).id).steps[demo.timeline(journeyForCase(demo.state.cases[0].id).id).current].key`),'doctor');
   await run(`navigateToView('doctor')`);assert.equal(await view(),'view-doctor');
   assert.ok(await run(`document.querySelectorAll('#surgery-calendar .calendar-day.filled').length>0`));
-  assert.ok(await run(`getComputedStyle(document.querySelector('#surgery-calendar .calendar-day.filled')).backgroundColor==='rgb(17, 24, 32)'`));
+  assert.match(await run(`getComputedStyle(document.querySelector('#surgery-calendar .calendar-day.filled')).backgroundColor`), /^rgb\((238, 243, 250|226, 235, 247)\)$/);
   await run(`document.querySelector('#surgery-calendar .calendar-day.filled').click();document.querySelector('#demo-doctor-members input').checked=true;document.querySelector('#demo-doctor-items input').value=2;document.querySelector('#demo-doctor-form').requestSubmit();document.querySelector('#demo-doctor-records form').requestSubmit()`);
   assert.equal(await view(),'view-doctor');await run(`openSupportCase(demo.state.surgeries.filter(s=>s.status==='completed').sort((a,b)=>String(a.completedAt||'').localeCompare(String(b.completedAt||''))).at(-1).caseId);byId('support-stage').value='72';renderSupport()`);assert.equal(await run(`document.querySelector('#demo-support-filter').value`),'غفاری');assert.equal(await run(`document.querySelector('#support-stage').value`),'72');
   assert.equal(await run(`document.querySelector('#demo-support-task').options.length`),1);

@@ -14,7 +14,26 @@ const LIVE_VIEW_KEYS = {
   surgerycontrol: ["surgeryFinance"], patientfinance: ["surgeryFinance"],
   "fin-installments": ["installments"], "fin-dashboard": ["installments", "surgeryFinance"], "fin-vouchers": ["surgeryFinance"],
   automation: ["auto"],
+  appointments: ["arrivals"], admitted: ["arrivals"], billing: ["arrivals"],
+  doctor: ["docs", "surgeryFinance"], hospital: ["docs"],
+  instagramleads: ["leads"], websiteintake: ["leads"], consults: ["leads"], adsmanual: ["leads"],
+  "fin-receipts": ["surgeryFinance", "installments"], "fin-review": ["surgeryFinance", "installments"],
 };
+// تصمیم پذیرش: نوبت امروز که بیش از نیم ساعت از وقتش گذشته و حضورش ثبت نشده
+LIVE_BANDS.arrivals = [0, 2];
+liveDecisions = (orig => function (...a) {
+  const out = orig.apply(this, a);
+  try {
+    const manager = internal.me === "manager" || session.user?.role === "manager";
+    if (manager || myUnit() === "reception") {
+      const now = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() - 30 * 60000));
+      const n = demo.state.appointments.filter(x => x.date === todayISO && x.status === "booked" && x.time && x.time < now).length;
+      out.push({ key: "arrivals", n, band: liveBand("arrivals", n), text: n ? `${faDigits(n)} نوبت امروز بدون ثبت حضور` : "حضور نوبت‌های امروز ثبت شده است", owner: "پذیرش", go: () => navigateToView("appointments") });
+      const rank = { red: 0, amber: 1, green: 2 }; out.sort((x, y) => rank[x.band] - rank[y.band] || y.n - x.n);
+    }
+  } catch {}
+  return out;
+})(liveDecisions);
 function liveStrip(view) {
   const keys = LIVE_VIEW_KEYS[view], sec = byId(`view-${view}`);
   sec?.querySelector(":scope > .live-strip")?.remove();
@@ -31,7 +50,7 @@ function liveStrip(view) {
       const txt = el("div", undefined, "live-text"); txt.append(el("b", d.text), el("small", d.owner));
       li.append(flag, txt);
       // اگر همین صفحه مقصد است، دکمه لازم نیست؛ وگرنه «برو سراغش»
-      const here = { leads: ["leads"], support: ["supportvisits"], docs: ["preopcheck"], surgeryFinance: ["surgerycontrol"], installments: ["fin-installments"], auto: ["automation"] }[d.key]?.includes(view);
+      const here = { arrivals: ["appointments"], leads: ["leads"], support: ["supportvisits"], docs: ["preopcheck"], surgeryFinance: ["surgerycontrol"], installments: ["fin-installments"], auto: ["automation"] }[d.key]?.includes(view);
       if (!here) { const go = action("برو سراغش", d.go, "live-go"); go.type = "button"; li.append(go); }
       ol.append(li);
     }
@@ -100,6 +119,7 @@ function liveSpreadPass() {
   const view = document.querySelector(".view.active"); if (!view) return;
   for (const row of view.querySelectorAll(LIVE_MANY)) liveCollapse(row);
   liveCards(view);
+  for (const t of view.querySelectorAll(".tag:not(.live-auto-tag), .agenda-kind:not(.live-auto-tag)")) if (t.textContent.trim() === "خودکار") t.classList.add("live-auto-tag");
   for (const r of [view, document.querySelector(".sidebar"), document.querySelector(".topbar"), ...document.querySelectorAll("dialog[open]")]) if (r) liveRename(r);
 }
 const liveSoon = () => { if (!liveQueued) { liveQueued = true; requestAnimationFrame(liveSpreadPass); } };

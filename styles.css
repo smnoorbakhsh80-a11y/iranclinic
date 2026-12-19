@@ -4340,3 +4340,51 @@ html:root body .p-page-title .live-page-stamp { display: block; }
 html:root body .live-strip { margin-block: 4px 16px; }
 html:root body .control-fix { min-inline-size: 0; max-inline-size: 100%; }
 html:root body .control-fix select { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; text-overflow: ellipsis; }
+
+/* ── یکدست‌سازی همهٔ بخش‌ها با پنل زنده (۱۴۰۵/۰۹/۲۹) ──
+   یک زبان برای همه: سطح سفید با خط مو، سرمه‌ای برای حالت فعال، سه باند برای وضعیت، فیروزه‌ای فقط برای «خودکار».
+   رنگ هر بخش فقط به‌صورت نقطهٔ کوچک می‌ماند، نه زمینه یا نوار. */
+
+/* کارت‌های آمار: نوار فشرده به جای کارت بزرگ با عدد کوچک */
+html:root body .view.active .demo-metrics, html:root body .view.active .ov-cards.fin-sm-cards { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root body .view.active .demo-metrics > .demo-metric, html:root body .view.active .ov-cards.fin-sm-cards > .summary-card { display: grid; grid-template-columns: auto auto; grid-auto-flow: row; align-items: baseline; column-gap: 10px; row-gap: 0; flex: 0 1 auto; min-block-size: 0; min-inline-size: 150px; padding: 10px 14px; border: 1px solid var(--line, #e3e8f0); border-radius: 12px; background: #fff; box-shadow: none; }
+html:root body .view.active .demo-metrics > .demo-metric > :is(span, .card-label), html:root body .view.active .ov-cards.fin-sm-cards > .summary-card > .card-label { grid-column: 1; font-size: 13px; font-weight: 600; color: #3a4860; margin: 0; }
+html:root body .view.active .demo-metrics > .demo-metric > strong, html:root body .view.active .ov-cards.fin-sm-cards > .summary-card > strong { grid-column: 2; grid-row: 1; font-size: 18px; line-height: 1.3; font-weight: 800; color: #13213a; margin: 0; font-variant-numeric: tabular-nums; }
+html:root body .view.active .demo-metrics > .demo-metric > small, html:root body .view.active .ov-cards.fin-sm-cards > .summary-card > .card-foot { grid-column: 1 / -1; font-size: 12px; color: #56647c; margin: 0; }
+html[data-hub] body .view.active :is(.demo-metric, .summary-card) strong { color: #13213a; }
+
+/* کارت‌های «تصمیم امروز» نمای کلی: همان باندهای امروز من */
+html:root body .dec-card { min-block-size: 0; padding: 12px 16px; border-radius: 14px; }
+html:root body .dec-card .dec-n { font-size: 22px; font-variant-numeric: tabular-nums; }
+html:root body .dec-card.is-alert { background: var(--band-amber-soft); border-color: #efd8ad; }
+html:root body .dec-card.is-alert .dec-n { color: var(--band-amber); }
+html:root body .dec-card.is-ok { background: #fff; }
+html:root body .dec-card.is-ok .dec-n { color: var(--band-green); }
+
+/* بدون نوار کناری یا بالایی: عنوان گروه‌ها و کارت فهرست‌ها */
+html:root body .clinic-group-title { padding-inline-start: 0; border-inline-start: 0; display: flex; align-items: center; gap: 8px; }
+html:root body .clinic-group-title::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: #1f3a60; }
+html:root body .clinic-group-postop .clinic-group-title::before { background: var(--ok, #1d6b45); }
+html:root body .clinic-group-ampoule .clinic-group-title::before { background: var(--violet, #6b3fb0); }
+html:root body .clinic-group-therapeutic .clinic-group-title::before { background: var(--amber, #8f5300); }
+html:root body .clinic-group-beauty .clinic-group-title::before { background: #b0477a; }
+html:root .lq-card { border-block-start: 1px solid var(--line, #e3e8f0); }
+
+/* گام‌نمای بخش‌ها (مسیر زیبایی و مشابه): حالت فعال سرمه‌ای مثل همهٔ پنل */
+html:root body .bflow-step.on { background: #1f3a60; color: #fff; }
+html:root body .bflow { border-color: var(--line, #e3e8f0); }
+
+/* تقویم روز جراحی: روز دارای عمل روشن با قاب سرمه‌ای، نه بلوک سیاه */
+html:root body .calendar-day.filled { background: #eef3fa; color: #13213a; border-color: #9fb4d1; }
+html:root body .calendar-day.filled .calendar-num, html:root body .calendar-day.filled small { color: #13213a; }
+html:root body .calendar-day.filled a, html:root body .calendar-day.filled button:not(.calendar-num) { color: #1f3a60; }
+html:root body .calendar-day.filled.selected { outline: 2px solid #1f3a60; outline-offset: 2px; background: #e2ebf7; }
+
+/* هرجا برچسب «خودکار» آمده، رنگ کارهای خودکار */
+html:root body .live-auto-tag { background: var(--live-soft) !important; color: var(--live) !important; border-color: transparent !important; }
+html:root body #surgery-calendar .calendar-day.filled { border: 1px solid #9fb4d1; box-shadow: none; }
+html:root body #surgery-calendar .calendar-day.filled.selected { border-color: #1f3a60; }
+html:root body #surgery-calendar .calendar-day.filled :is(a, span, small, b) { color: #1f3a60; text-decoration-color: rgba(31, 58, 96, .35); }
+html:root body #surgery-calendar .calendar-day.filled::after { display: none; }
+/* رنگ بیمارستان روی قاب کامل روز می‌ماند، نه نوار پایین */
+html:root body #surgery-calendar .calendar-day.filled { box-shadow: none !important; border-width: 2px; }
