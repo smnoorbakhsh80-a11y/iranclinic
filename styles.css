@@ -4155,3 +4155,12 @@ html:root body .room-incomplete-filter { display: inline-flex; align-items: cent
 html:root body .room-incomplete-filter select { min-width: 200px; }
 /* E0: کادر پیام خالی دیده نشود */
 html:root body .data-message:empty { display: none; }
+/* بدون فلش: مثلث پیش‌فرض کادرهای بازشونده برداشته شد */
+html:root body summary { list-style: none; }
+html:root body summary::-webkit-details-marker { display: none; }
+html:root body .p-file > .v2-gaps, html:root body .v2-gaps { grid-column: 1 / -1; background: #fff6e5; border: 1px solid #f0d9a8; color: #6b4300; padding: 12px 16px; border-radius: 14px; }
+html:root body .v2-gaps strong { color: #6b4300; }
+/* پرچم نقص درست زیر سربرگ پرونده؛ ستون کناری یک ردیف پایین‌تر */
+html:root body .p-file > .v2-gaps { grid-row: 2; margin-bottom: 20px; }
+html:root body .p-file:has(> .v2-gaps) > .p-file-aside { grid-row: 3 / span 2; }
+@media (max-width: 900px) { html:root body .p-file:has(> .v2-gaps) > .p-file-aside { grid-row: auto; } }

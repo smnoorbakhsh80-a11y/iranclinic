@@ -48,7 +48,8 @@ renderCases = (orig => function (...a) {
   const out = orig.apply(this, a);
   try {
     const root = byId("view-patientfiles"); root.querySelectorAll(".v2-gaps").forEach(x => x.remove());
-    if (selectedCaseId) { const b = v2GapBanner(selectedCaseId), host = byId("demo-case-list"); if (b && host) host.prepend(b); }
+    // زیر سربرگ پروندهٔ باز (p-head)؛ اگر نمای تازهٔ پرونده نبود، بالای فهرست
+    if (selectedCaseId) { const b = v2GapBanner(selectedCaseId), head = root.querySelector(".p-file .p-head"); if (b && head) head.after(b); else if (b) byId("demo-case-list")?.prepend(b); }
   } catch {}
   return out;
 })(renderCases);
@@ -95,7 +96,7 @@ deskTasks = (orig => function (...a) {
   }
 }
 
-// ── ۵) فاز B: هشدارهای خودکار سرور در «امروز من» و صفحهٔ «اتوماسیون‌ها» (فقط مدیر) ──
+// ── ۵) فاز B: هشدارهای خودکار سرور در «امروز من» و صفحهٔ «کارهای خودکار» (فقط مدیر) ──
 internal.autoAlerts ||= [];
 const AUTO_ROLE_LEAD = { callcenter: "sales_lead", support: "support_lead", finance: "finance_lead" };
 function autoAlertMine(a) {
@@ -119,15 +120,15 @@ deskTasks = (orig => function (...a) {
 {
   const set = ALL_HUBS.find(h => h.id === "settings");
   if (set && !set.v.includes("automation")) { set.v.splice(2, 0, "automation"); for (const g of set.g || []) if (g[1].includes("connections")) g[1].splice(g[1].indexOf("connections") + 1, 0, "automation"); }
-  TAB_LABEL.automation = "اتوماسیون‌ها"; titles.automation = "اتوماسیون‌ها"; permViews.automation = "*";
+  TAB_LABEL.automation = "کارهای خودکار"; titles.automation = "کارهای خودکار"; permViews.automation = "*";
   if (typeof SUB_ICON === "object") SUB_ICON.automation = "activity";
 }
 async function renderAutomation() {
   const root = byId("automation-root"); if (!root) return;
-  let data; try { data = await api("/api/automation"); } catch (e) { root.replaceChildren(el("p", session.demo ? "در نسخهٔ نمایشی زمان‌بند سرور اجرا نمی‌شود." : e.message, "data-message")); return; }
+  let data; try { data = await v2AutoApi("/api/automation"); } catch (e) { root.replaceChildren(el("p", session.demo ? "در نسخهٔ نمایشی زمان‌بند سرور اجرا نمی‌شود." : e.message, "data-message")); return; }
   root.replaceChildren();
   if (data.off) { root.append(el("p", "زمان‌بند روی این سرور خاموش است.", "data-message warning")); return; }
-  const post = async (path, body, okText) => { try { await api(path, body); message("automation-status", okText); renderAutomation(); } catch (e) { message("automation-status", e.message, true); } };
+  const post = async (path, body, okText) => { try { await v2AutoApi(path, body); message("automation-status", okText); renderAutomation(); } catch (e) { message("automation-status", e.message, true); } };
   const body = finTable(root, ["کار", "وضعیت", "حالت", "آخرین اجرا", "تعداد", "۴۸ ساعت اخیر", "خطا", ""], [], ""); body.replaceChildren();
   for (const j of data.jobs) {
     const tr = el("tr"), last = j.last;
@@ -141,3 +142,58 @@ async function renderAutomation() {
   root.append(dataTable(["زمان", "کار", "نوع", "گیرنده", "متن", "وضعیت"], data.outbox.slice(0, 100).map(o => [timestamp(o.at), (data.jobs.find(j => j.job === o.job) || {}).title || o.job, o.kind === "sms" ? "پیامک بیمار" : o.kind === "alert" ? "هشدار داخلی" : "گزارش", o.ref, o.text, o.dry ? "آزمایشی" : o.status === "sent" ? "فرستاده شد" : "ناموفق"]), "هنوز ثبتی نیست."));
 }
 document.addEventListener("clinic:view", e => { if (e.detail === "automation") renderAutomation(); });
+
+// ── ۶) بیماران آزمایشی نسخهٔ ۲ (فقط نسخهٔ نمایشی و فقط با ?v2=1 در نشانی) ──
+// برای هر فاز چند بیمار ساختگی می‌سازد تا تغییرها در پنل محلی دیده شوند. دادهٔ واقعی دست نمی‌خورد.
+function v2SeedDemo() {
+  if (!session.demo || globalThis.v2Seeded) return null;
+  globalThis.v2Seeded = true;
+  const d = demo, st = d.state, out = [], fin = () => ({ equipmentPayments: [], roomPayments: [], noEquipmentPayments: true, noRoomPayments: true, hospitalDebt: "0", hospitalTax: "0", companyShare: "0", recordedBy: "ثبت آزمایشی", cheques: [], receipts: [] });
+  st.financeWorkflow = true; st.surgeryScheduleEnabled = false;
+  const room = (n, phone) => d.registerRoomPatient({ name: `بیمار آزمایشی ${n}`, phone }, "قوتی");
+  const team = { members: [d.doctorCatalog.members[0], d.doctorCatalog.members[1]], items: [{ name: "کارتریج آبی", quantity: 3 }], noEquipment: false };
+  const step = (label, fn) => { try { fn(); out.push(`✓ ${label}`); } catch (e) { out.push(`✗ ${label}: ${e.message}`); } };
+  // دستور مدیر ۲۸ آذر: عمل امروز با نقص مالی و مدارک، کادر ثبت‌شده، آمادهٔ تأیید
+  step("عمل امروز با نقص، آمادهٔ تأیید", () => { const c = room("۱ (عمل امروز، بدون مالی)", "09120000101"); const s = d.planSurgery(c.id, todayISO, "فرهیختگان", "اسلیو", "غفاری"); d.recordDoctor(s.id, team); for (const i of [0, 1, 2]) d.setMizitoTask(c.id, i, true); });
+  step("عمل انجام‌شده با نقص (هشدار پرونده و امروز من)", () => { const c = room("۲ (عمل‌شده با نقص)", "09120000102"); const day = addDays(todayISO, -3); const s = d.planSurgery(c.id, day, "فرهیختگان", "مینی بای‌پس", "خوش‌سرور"); d.recordDoctor(s.id, team); d.completeSurgery(s.id, day); });
+  // آمادگی عمل: سه حالت
+  step("آمادگی عمل: اسلیو با مدارک ناقص و بدون مالی", () => { const c = room("۳ (مدارک ناقص)", "09120000103"); d.planSurgery(c.id, addDays(todayISO, 5), "فرهیختگان", "اسلیو", "ایما"); for (const i of [0, 3, 5]) d.setMizitoTask(c.id, i, true); });
+  step("آمادگی عمل: فتق (درمانی) با مالی ثبت‌شده", () => { const c = room("۴ (درمانی)", "09120000104"); const s = d.planSurgery(c.id, addDays(todayISO, 7), "فرهیختگان", "فتق", "غفاری"); d.saveSurgeryFinance(s.id, fin()); });
+  step("آمادگی عمل: اسلیو کامل", () => { const c = room("۵ (کامل)", "09120000105"); const s = d.planSurgery(c.id, addDays(todayISO, 9), "فرهیختگان", "اسلیو", "خوش‌سرور"); for (let i = 0; i < 8; i++) d.setMizitoTask(c.id, i, true); d.saveSurgeryFinance(s.id, fin()); });
+  // هماهنگی عمل: پروندهٔ ناقص (بدون نوع عمل و تاریخ)
+  step("هماهنگی عمل: پروندهٔ ناقص", () => room("۶ (پروندهٔ ناقص)", "09120000106"));
+  // فاز B: نمونهٔ هشدارهای خودکار سرور در «امروز من»
+  step("هشدارهای خودکار نمونه", () => {
+    const at = new Date().toISOString();
+    internal.autoAlerts.push(
+      { id: "auto-demo-1", to: "role:manager", title: "افت لید", sub: "دیروز ۲ لید؛ میانگین هفتهٔ قبل ۸٫۴", view: "leads", kind: "auto", job: "anomaly", at, status: "open" },
+      { id: "auto-demo-2", to: "role:sales_lead", title: "لید بدون نتیجه بیش از ۴۸ ساعت", sub: "کارشناس: سلمانی", view: "leads", kind: "auto", job: "lead_escalation", at, status: "open" },
+      { id: "auto-demo-3", to: "name:سلمانی", title: "لید بدون نتیجه بیش از ۲۴ ساعت", sub: "حداکثر یک روز بین تماس‌ها", view: "leads", kind: "auto", job: "lead_escalation", at, status: "open" },
+      { id: "auto-demo-4", to: "name:غفاری", title: "جامانده: ویزیت دو هفته", sub: "پنجرهٔ ویزیت گذشت و ثبت نشده", view: "supportvisits", kind: "auto", job: "followup_windows", at, status: "open" });
+  });
+  try { renderAll(); } catch {}
+  return out;
+}
+// نمونهٔ صفحهٔ «کارهای خودکار» در نسخهٔ نمایشی (زمان‌بند فقط روی سرور واقعی اجرا می‌شود)
+const V2_DEMO_JOBS = [["appointment_reminders", "یادآوری نوبت (۲۴ و ۲ ساعت قبل)", true, 3], ["followup_windows", "پیگیری بعد عمل: پیامک ۳ روز پیش از پنجره و هشدار «جامانده»", true, 5], ["lead_escalation", "هشدار پله‌ای لید بدون نتیجه (۲۴، ۴۸، ۷۲ ساعت)", false, 7], ["preop_docs", "مدرک ناقص پیش از عمل: پیامک هر ۲ روز، حداکثر ۳ بار", true, 1], ["happy_call", "هپی‌کال ماه چهارم: کار پشتیبان و لینک نظرسنجی", true, 0], ["installments", "قسط معوق: پیامک روز سررسید و ۳ روز بعد، اعلان به مالی", true, 2], ["letters", "نامهٔ بی‌پاسخ بیش از ۴۸ ساعت: یادآوری به گیرنده", false, 1], ["weekly_report", "گزارش هفتگی جمعه ساعت ۱۰ به بلهٔ مدیر (فقط آمار تجمیعی)", false, 0], ["anomaly", "هشدار ناهنجاری روزانه (عدم حضور، افت لید، پیامک ناموفق)", false, 1]];
+const v2AutoApi = async (path, body) => {
+  if (session.demo && new URLSearchParams(location.search).has("v2") && String(path).startsWith("/api/automation")) {
+    if (path !== "/api/automation") return { status: "ok", count: 0, dry: true };
+    const at = new Date().toISOString();
+    return { jobs: V2_DEMO_JOBS.map(([job, title, patient, n]) => ({ job, title, patient, enabled: true, live: !patient, last: { started: at, finished: at, status: "ok", count: n, dry: patient ? 1 : 0, error: "" }, last48: { total: n, dry: patient ? n : 0 } })),
+      outbox: [{ job: "appointment_reminders", kind: "sms", ref: "person:demo-1", text: "یادآوری نوبت شما در کلینیک دکتر ایرانمنش: ۳۰ آذر ۱۴۰۵ ساعت ۱۰:۰۰. تأیید یا لغو در پنل بیمار: …/patient", at, dry: 1, status: "dry" },
+        { job: "lead_escalation", kind: "alert", ref: "name:سلمانی", text: "لید بدون نتیجه بیش از ۲۴ ساعت", at, dry: 0, status: "sent" }] };
+  }
+  return api(path, body);
+};
+if (new URLSearchParams(location.search).has("v2")) {
+  const tryseed = (n = 0) => { if (typeof session === "object" && session.demo && demo.state.cases) { const r = v2SeedDemo(); if (r) console.info("بیماران آزمایشی نسخهٔ ۲:", r.join(" | ")); } else if (n < 40) setTimeout(() => tryseed(n + 1), 250); };
+  window.addEventListener("load", () => setTimeout(tryseed, 400));
+}
+// «امروز من» مدیر: هشدارهای خودکار سرور هم در «کارهای خودم» (با برچسب «خودکار»)
+if (typeof AG_KINDS === "object") AG_KINDS.auto = ["خودکار", "#8a5a00"];
+r5MyItems = (orig => function (...a) {
+  const items = orig.apply(this, a);
+  try { for (const x of internal.autoAlerts.filter(autoAlertMine)) items.unshift({ kind: "auto", date: todayISO, text: `${x.title}${x.sub ? ` · ${x.sub}` : ""}`, go: x.view ? () => navigateToView(x.view) : null }); } catch {}
+  return items;
+})(r5MyItems);
