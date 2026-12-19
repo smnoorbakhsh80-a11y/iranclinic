@@ -81,7 +81,9 @@ function renderAdsPage() {
     if (!result) { message("adsmanual-status", "خواندن آخرین خروجی شیت ممکن نشد.", true); return; }
     message("adsmanual-status", `${faDigits(result.n)} کمپین از ${result.file} خوانده شد${result.skipped ? `؛ ${faDigits(result.skipped)} ردیف نامعتبر` : ""}. اگر شیت آنلاین تازه‌تر است، خروجی اکسل همگام‌شدهٔ سرور باید به‌روز شود.`);
   }, "text-button"); refresh.disabled = adsState.refreshing; bar.append(refresh);
-  if (adsState.sheetModifiedAt) bar.append(el("small", `زمان خروجی سرور: ${timestamp(adsState.sheetModifiedAt)}`, "muted"));
+  // E0: برچسب تازگی دادهٔ تبلیغات؛ بیش از ۳ روز = رنگ هشدار
+  if (adsState.sheetModifiedAt) { const days = Math.floor((Date.now() - Date.parse(adsState.sheetModifiedAt)) / 864e5), old = days > 3;
+    bar.append(el("span", `آخرین به‌روزرسانی شیت تبلیغات: ${timestamp(adsState.sheetModifiedAt)}${old ? ` · ${faDigits(days)} روز پیش؛ خروجی شیت را تازه کنید` : ""}`, `tag ${old ? "cc-tag-due" : "neutral"} ads-freshness`)); }
   root.append(bar);
   const rows = ads.data.list.slice().sort((a, b) => b.start.localeCompare(a.start)), total = rows.reduce((s, a) => s + a.costRial, 0);
   repCards(root, [["کمپین", rows.length], ["هزینهٔ کل", `${tomanNumber(total)} تومان`]]);

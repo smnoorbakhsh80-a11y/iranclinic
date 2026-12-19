@@ -387,9 +387,9 @@ class PatientPortal:
                 raise PortalError("این درخواست قبلاً بررسی شده یا پیدا نشد.", 409 if expect else 404)
 
 
-def tehran_now():
+def tehran_now(now=None):
     """زمان تهران (بدون ساعت تابستانی از ۱۴۰۱) به‌صورت (YYYY-MM-DD, HH:MM)."""
-    t = time.gmtime(time.time() + 3.5 * 3600)
+    t = time.gmtime((time.time() if now is None else now) + 3.5 * 3600)
     return time.strftime("%Y-%m-%d", t), time.strftime("%H:%M", t)
 
 

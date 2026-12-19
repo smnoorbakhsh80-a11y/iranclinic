@@ -236,7 +236,13 @@ function renderUnifiedRoom(){
       });
       add.append(form); root.append(add);
     }
-    const wrap=dataTable(['بیمار','تاریخ مراجعه','نوع عمل','روز رزرو','بیمارستان','پشتیبان'],cases.map(c=>{const s=demo.state.surgeries.filter(s=>s.caseId===c.id&&s.status!=='cancelled').at(-1);return [action(person(c.personId),()=>openUnifiedRoom(c.id),'row-open'),receptionDay(c)?dayLabel(receptionDay(c)):'',s?.type||c.room?.['نوع عمل'],s?.date?dayLabel(s.date):'',s?.location||c.room?.['بیمارستان'],s?.supportOwner||c.room?.['پشتیبان']];}),'پروندهٔ پذیرش‌شده‌ای وجود ندارد.');root.append(wrap);return;}
+    // E0: ردیف بدون نوع عمل یا روز رزرو «ناقص» است؛ با فیلتر «فقط ناقص‌ها» و دکمهٔ تکمیل (همان باز کردن پرونده).
+    const lastPlan=c=>demo.state.surgeries.filter(s=>s.caseId===c.id&&s.status!=='cancelled').at(-1);
+    const incomplete=c=>{const s=lastPlan(c);return !(s?.type||c.room?.['نوع عمل'])||!s?.date;};
+    const nInc=cases.filter(incomplete).length,onlyInc=globalThis.roomOnlyIncomplete&&nInc>0;
+    if(nInc){const lab=el('label',undefined,'room-incomplete-filter'),sel=el('select');sel.append(new Option('همهٔ پرونده‌ها','all'),new Option(`فقط ناقص‌ها (${faDigits(nInc)})`,'inc'));sel.value=onlyInc?'inc':'all';sel.addEventListener('change',()=>{globalThis.roomOnlyIncomplete=sel.value==='inc';renderUnifiedRoom();});lab.append(el('span','نمایش'),sel);root.append(lab);}
+    const shownCases=onlyInc?cases.filter(incomplete):cases;
+    const wrap=dataTable(['بیمار','تاریخ مراجعه','نوع عمل','روز رزرو','بیمارستان','پشتیبان','وضعیت'],shownCases.map(c=>{const s=lastPlan(c),inc=incomplete(c);return [action(person(c.personId),()=>openUnifiedRoom(c.id),'row-open'),receptionDay(c)?dayLabel(receptionDay(c)):'',s?.type||c.room?.['نوع عمل'],s?.date?dayLabel(s.date):'',s?.location||c.room?.['بیمارستان'],s?.supportOwner||c.room?.['پشتیبان'],inc?action('ناقص · تکمیل کن',()=>openUnifiedRoom(c.id),'tag cc-tag-due room-incomplete'):el('span','کامل','tag success')];}),'پروندهٔ پذیرش‌شده‌ای وجود ندارد.');root.append(wrap);return;}
   root.append(action('بازگشت به فهرست',()=>{roomCaseId=null;renderUnifiedRoom();},'text-button cc-back'));
   const c=cases.find(c=>c.id===roomCaseId);if(!c){root.append(el("p","پس از ثبت پذیرش، پروندهٔ جراحی اینجا نمایش داده می‌شود."));return;}
   const form=roomForm(c),layout=el("div",undefined,"room-reservation-layout");layout.append(roomSurgeryCalendar(c,form),form);root.append(careSummary(c),layout,importedSourceDetails(c));

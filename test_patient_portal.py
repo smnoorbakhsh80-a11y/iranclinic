@@ -228,5 +228,15 @@ class Server(unittest.TestCase):
         self.assertEqual(patient("/api/patient/me")[0], 401)
 
 
+
+class TehranTodayTest(unittest.TestCase):
+    def test_day_boundary(self):
+        import calendar
+        utc = lambda *a: calendar.timegm(a + (0,))
+        self.assertEqual(pp.tehran_now(utc(2026, 12, 19, 20, 29, 0)), ("2026-12-19", "23:59"))
+        self.assertEqual(pp.tehran_now(utc(2026, 12, 19, 20, 31, 0)), ("2026-12-20", "00:01"))
+        self.assertEqual(pp.tehran_now(utc(2026, 6, 1, 6, 0, 0)), ("2026-06-01", "09:30"))  # بدون ساعت تابستانی
+
+
 if __name__ == "__main__":
     unittest.main()

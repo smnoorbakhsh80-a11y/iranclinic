@@ -158,13 +158,13 @@ async function readAbanWorkflow(){
   options(byId('demo-lead-filter'),[{id:'all',name:'همهٔ ورودی‌ها'},...demo.sources.map(name=>({id:name,name}))]);
   for(const view of Object.keys(operatorViews))ccView[view]={preset:'all',from:'',to:'',queue:'all',source:'all',open:null}; // همهٔ لیدهای کارشناس در همهٔ مرحله‌ها
   Object.assign(doctorsState,{preset:'all',from:'',to:'',status:'all',ready:true,open:null});
-  dailySupportDay='2026-11-16';supportLogsAllMonth=true;byId('demo-support-date').value=todayISO;byId('daily-contact-mode').value='free';byId('demo-support-filter').value='all';byId('demo-support-case-filter').value='all';
+  dailySupportDay=todayISO;supportLogsAllMonth=true;byId('demo-support-date').value=todayISO;byId('daily-contact-mode').value='free';byId('demo-support-filter').value='all';byId('demo-support-case-filter').value='all';
   resetForm();
   if(payload.externalImport || payload.salesScoped){
-   const days=demo.state.appointments.filter(a=>a.crmSource&&a.date>='2026-10-23'&&a.date<='2026-11-21').map(a=>a.date).sort(),last=days.at(-1)||'2026-11-21';
-   bookingState.month=jalaliMonthStart('2026-11-01');bookingState.day=last;surgeryCalendarMonth=bookingState.month;roomCalendarMonth=bookingState.month;
-   byId('demo-clinic-day').value=last;byId('demo-doctor-day').value=todayISO;admittedState.day=last;byId('view-appointments').dataset.mode='calendar';
-   Object.assign(repState,{preset:'custom',from:'2026-10-23',to:'2026-11-21'});
+   // E0 (۱۴۰۵/۰۹/۲۸): همهٔ صفحه‌ها با امروز و ماه جاری (جلالی، وقت تهران) باز می‌شوند، نه آخرین روز دادهٔ آبان.
+   bookingState.month=jalaliMonthStart(todayISO);bookingState.day=todayISO;surgeryCalendarMonth=bookingState.month;roomCalendarMonth=bookingState.month;
+   byId('demo-clinic-day').value=todayISO;byId('demo-doctor-day').value=todayISO;admittedState.day=todayISO;byId('view-appointments').dataset.mode='calendar';
+   Object.assign(repState,{preset:'month',...rangeFor('month')});
    Object.assign(billState,{preset:'all',from:'',to:'',status:'all',open:null});
   }
   renderAll();renderAbanSourceWork();document.dispatchEvent(new CustomEvent("clinic:demo-overview"));

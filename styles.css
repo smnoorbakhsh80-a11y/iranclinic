@@ -4148,3 +4148,10 @@ html:root body .v2-gaps { margin-block: 0 12px; }
 html:root body .v2-gaps p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 html:root body .v2-gap-tag { display: inline-block; margin-top: 6px; white-space: normal; }
 html:root body .view .v2-dup-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html:root body .fin-sync-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+html:root body .fin-sync-notice summary { cursor: pointer; font-weight: 600; }
+html:root body .fin-sync-notice ul { margin: 6px 0; padding-inline-start: 18px; font-size: 12px; }
+html:root body .room-incomplete-filter { display: inline-flex; align-items: center; gap: 8px; margin-block: 0 12px; }
+html:root body .room-incomplete-filter select { min-width: 200px; }
+/* E0: کادر پیام خالی دیده نشود */
+html:root body .data-message:empty { display: none; }

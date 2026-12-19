@@ -811,7 +811,17 @@ document.addEventListener("focusin", e => { const k = e.target?.dataset?.key; if
 
 // ── اتصال ─────────────────────────────────────────────────────
 const finRenderers = { "fin-treasury": renderTreasury, "fin-receipts": renderReceipts, "fin-costs": renderCosts, "fin-pettycash": renderPetty, "fin-transfers": renderTransfers, "fin-cheques": renderCheques, "fin-installments": renderInstallments, "fin-deposits": renderDeposits, "fin-vouchers": renderVouchers, "inv-factors": renderFactors, "inv-transfers": renderWhTransfers, "inv-count": renderCount, "inv-products": renderProducts, "fin-setup": renderSetup };
-function rerenderFin() { const v = location.hash.slice(1); if (finRenderers[v]) { fin.sync(); const root = byId(`${v}-root`); root.replaceChildren(); const errs = fin.syncErrors(); if (errs.length && finCanUse()) root.append(el("p", `${faDigits(errs.length)} ثبت خودکار انجام نشد: ${errs.map(e => e.error).join(" · ")}`, "panel data-message warning")); if (v !== "fin-pettycash" && finGuard(root)) return; if (v === "fin-pettycash" && finGuard(root, fin.boxes.filter(b => b.holder).map(b => b.holder))) return; finRenderers[v](root); } }
+// E0/E7: خطاهای ثبت خودکار یک خط کهربایی کوتاه با «ببین»؛ پیام‌های یکسان ادغام و جزئیات فنی فقط در کادر بازشونده.
+function finSyncNotice(errs) {
+  const box = el("div", undefined, "panel data-message warning fin-sync-notice"), groups = new Map();
+  for (const e of errs) groups.set(e.error, (groups.get(e.error) || 0) + 1);
+  const more = el("details", undefined, "fin-sync-details"), sum = el("summary", "ببین");
+  const ul = el("ul"); for (const [msg, n] of groups) ul.append(el("li", `${n > 1 ? `${faDigits(n)} مورد · ` : ""}${msg}`));
+  more.append(sum, ul, action("فهرست اسناد", () => navigateToView("fin-vouchers"), "text-button"));
+  box.append(el("span", `${faDigits(errs.length)} ثبت نیاز به بررسی دارد`), more);
+  return box;
+}
+function rerenderFin() { const v = location.hash.slice(1); if (finRenderers[v]) { fin.sync(); const root = byId(`${v}-root`); root.replaceChildren(); const errs = fin.syncErrors(); if (errs.length && finCanUse()) root.append(finSyncNotice(errs)); if (v !== "fin-pettycash" && finGuard(root)) return; if (v === "fin-pettycash" && finGuard(root, fin.boxes.filter(b => b.holder).map(b => b.holder))) return; finRenderers[v](root); } }
 for (const k of Object.keys(finRenderers)) internalRenderers[k] = rerenderFin;
 document.addEventListener("clinic:view", e => { if (e.detail === "billing") renderBilling(); if (e.detail === "patientaccount") renderPatientAccount(); });
 // مشاورهٔ مالی ← ثبت بیعانه در حساب بیمار

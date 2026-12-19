@@ -43,14 +43,14 @@ function renderSupport() {
   const logs = byId("demo-support-logs"); logs.replaceChildren(el("h3", "سوابق تماس و پیگیری"));
   byId("demo-support-form").hidden=demo.state.importedAban&&!supportEditorOpen;
   if(demo.state.importedAban){
-    const rows=demo.state.supportLogs.filter(r=>(owner==="all"||r.owner===owner)&&(caseFilter==="all"||r.caseId===caseFilter)&&(supportLogsAllMonth?r.date>="2026-10-23"&&r.date<="2026-11-21":r.date===dailySupportDay)).slice().reverse();
+    const rows=demo.state.supportLogs.filter(r=>(owner==="all"||r.owner===owner)&&(caseFilter==="all"||r.caseId===caseFilter)&&(supportLogsAllMonth?r.date>=jalaliMonthStart(todayISO)&&r.date<=todayISO:r.date===dailySupportDay)).slice().reverse();
     const edit=(caseId,who)=>{supportEditorOpen=true;byId("daily-contact-mode").value="free";byId("support-free-case").value=caseId;byId("support-free-owner").value=who;byId("demo-support-form").hidden=false;setContext(journeyForCase(caseId)?.id);syncDailyContactMode();byId("demo-support-form").scrollIntoView({block:"center"});};
     logs.replaceChildren(el("h3",`سوابق تماس و پیگیری · ${faDigits(rows.length)} تماس`),action("ثبت تماس جدید",()=>edit(byId("support-free-case").value,owner==="all"?demo.supportOwners[0]:owner),"refresh-button"));
     const list=el('div',undefined,'support-contact-list');for(const row of rows)list.append(supportContactCard(row));if(!rows.length)list.append(el('p','تماسی با این فیلتر ثبت نشده است.','data-message'));logs.append(list);root.hidden=!followups.length;byId('view-postop').insertBefore(logs,root);return;
   }
   root.hidden=false;
 
-  for (const row of demo.state.supportLogs.filter(r => (owner === "all" || r.owner === owner) && (caseFilter === "all" || r.caseId === caseFilter) && (supportLogsAllMonth?r.date>="2026-10-23"&&r.date<="2026-11-21":r.date===dailySupportDay)).slice().reverse()) {
+  for (const row of demo.state.supportLogs.filter(r => (owner === "all" || r.owner === owner) && (caseFilter === "all" || r.caseId === caseFilter) && (supportLogsAllMonth?r.date>=jalaliMonthStart(todayISO)&&r.date<=todayISO:r.date===dailySupportDay)).slice().reverse()) {
     const c = demo.state.cases.find(c => c.id === row.caseId);
     const count = row.reportedDailyCount || demo.state.supportLogs.filter(r => r.caseId === row.caseId && r.date === row.date).length;
     const card = el("article", undefined, "panel demo-record");
