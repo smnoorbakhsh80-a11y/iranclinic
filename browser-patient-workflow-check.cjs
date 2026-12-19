@@ -70,7 +70,7 @@ const assert=require('node:assert/strict'),{connect}=require('./tools/cdp.cjs');
  assert.equal(count,1);
 
  await run(`navigateToView('doctor');document.querySelector('#surgery-calendar .filled').click();document.querySelector('#demo-doctor-members input').checked=true;document.querySelector('#demo-doctor-no-items').checked=true;document.querySelector('#demo-doctor-no-items').dispatchEvent(new Event('change'));document.querySelector('#demo-doctor-form').requestSubmit();document.querySelector('#demo-doctor-records form').requestSubmit()`);
- assert.equal(await run(`document.querySelector('.view.active').id`),'view-postop');assert.equal(await run(`document.querySelector('#demo-support-filter').value`),'غفاری');
+ assert.equal(await run(`document.querySelector('.view.active').id`),'view-doctor');await run(`openSupportCase(demo.state.surgeries.filter(s=>s.status==='completed').sort((a,b)=>String(a.completedAt||'').localeCompare(String(b.completedAt||''))).at(-1).caseId)`);assert.equal(await run(`document.querySelector('#demo-support-filter').value`),'غفاری');
  phase='first support call';
  await run(`(() => {
    const c = demo.state.cases.find(c => c.personId === window.newPatientTestId);

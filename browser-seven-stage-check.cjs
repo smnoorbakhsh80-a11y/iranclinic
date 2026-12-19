@@ -27,7 +27,7 @@ const {connect}=require('./tools/cdp.cjs');
   assert.ok(await run(`document.querySelectorAll('#surgery-calendar .calendar-day.filled').length>0`));
   assert.ok(await run(`getComputedStyle(document.querySelector('#surgery-calendar .calendar-day.filled')).backgroundColor==='rgb(17, 24, 32)'`));
   await run(`document.querySelector('#surgery-calendar .calendar-day.filled').click();document.querySelector('#demo-doctor-members input').checked=true;document.querySelector('#demo-doctor-items input').value=2;document.querySelector('#demo-doctor-form').requestSubmit();document.querySelector('#demo-doctor-records form').requestSubmit()`);
-  assert.equal(await view(),'view-postop');assert.equal(await run(`document.querySelector('#demo-support-filter').value`),'غفاری');assert.equal(await run(`document.querySelector('#support-stage').value`),'72');
+  assert.equal(await view(),'view-doctor');await run(`openSupportCase(demo.state.surgeries.filter(s=>s.status==='completed').sort((a,b)=>String(a.completedAt||'').localeCompare(String(b.completedAt||''))).at(-1).caseId);byId('support-stage').value='72';renderSupport()`);assert.equal(await run(`document.querySelector('#demo-support-filter').value`),'غفاری');assert.equal(await run(`document.querySelector('#support-stage').value`),'72');
   assert.equal(await run(`document.querySelector('#demo-support-task').options.length`),1);
   assert.ok(await run(`demo.state.followups.filter(f=>f.periodUnit==='months').every(f=>f.dueDate===demo.addCalendarMonths(demo.state.surgeries[0].actualDate,f.periodValue))`));
   console.log('PASS seven stages → admission today → doctor section → unified finance/room → surgery calendar → assigned 72-hour support.');

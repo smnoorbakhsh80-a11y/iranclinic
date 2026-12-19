@@ -4164,3 +4164,31 @@ html:root body .v2-gaps strong { color: #6b4300; }
 html:root body .p-file > .v2-gaps { grid-row: 2; margin-bottom: 20px; }
 html:root body .p-file:has(> .v2-gaps) > .p-file-aside { grid-row: 3 / span 2; }
 @media (max-width: 900px) { html:root body .p-file:has(> .v2-gaps) > .p-file-aside { grid-row: auto; } }
+/* مالی عمل (مدیر، ۱۴۰۵/۰۹/۲۹): هر ردیف پرداخت چندخطی، عنوان بالای هر کادر، عدد و متن کامل بی‌اسکرول افقی */
+html:root body .surgery-finance-form .bt-table-scroll { overflow: visible; }
+html:root body .surgery-finance-form table.finance-editor, html:root body .surgery-finance-form table.finance-editor tbody { display: block; width: 100%; }
+html:root body .surgery-finance-form table.finance-editor thead { display: none; }
+html:root body .surgery-finance-form table.finance-editor tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; padding: 14px 4px; border-bottom: 1px solid var(--line, #e3e8f0); }
+html:root body .surgery-finance-form table.finance-editor td { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; min-width: 0; }
+html:root body .surgery-finance-form table.finance-editor td::before { content: attr(data-label); font-size: 12px; color: var(--muted, #5a6b85); font-weight: 600; }
+html:root body .surgery-finance-form table.finance-editor td:empty::before, html:root body .surgery-finance-form table.finance-editor td[data-label="ردیف"] { display: none; }
+html:root body .surgery-finance-form table.finance-editor input, html:root body .surgery-finance-form table.finance-editor select { width: 100%; min-width: 0; font-size: 15px; }
+html:root body .surgery-finance-form table.finance-editor .party-field { display: flex; gap: 6px; width: 100%; }
+html:root body .surgery-finance-form table.finance-editor .party-field select { flex: 1; }
+html:root body .surgery-finance-form .bt-grid input { font-size: 15px; }
+html:root body .surgery-finance-form .mix-hint { margin: 4px 0 10px; }
+/* تنظیمات حسابداری */
+html:root body .setup-editor { margin-block: 16px; display: grid; gap: 12px; }
+html:root body .setup-editor .checklist-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+html:root body .setup-editor .checklist-add input { flex: 1 1 220px; }
+html:root body .setup-editor table input, html:root body .setup-editor table select { width: 100%; min-width: 140px; }
+html:root body .setup-links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+html:root body .control-fix { display: grid; gap: 12px; margin-block: 16px; }
+html:root body .control-fix .control-team { display: grid; gap: 14px; }
+html:root body .control-fix fieldset { display: flex; flex-wrap: wrap; gap: 8px 18px; border: 1px solid var(--line, #e3e8f0); border-radius: 12px; padding: 12px; }
+html:root body .control-fix fieldset input[data-item] { width: 80px; }
+html:root body .party-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+html:root body .party-list li > input { flex: 1 1 160px; }
+html:root body .surgery-finance-form table.finance-editor input[type="checkbox"] { width: 20px; height: 20px; align-self: flex-start; }
+html:root body .surgery-finance-form table.finance-editor td[data-label="حذف"]::before { display: none; }
+html:root body .surgery-finance-form table.finance-editor td[data-label="حذف"] { justify-content: flex-end; }

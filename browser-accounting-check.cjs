@@ -50,7 +50,7 @@ const assert = require('node:assert/strict');
     await go('fin-vouchers');
     ok(await run(`[...document.querySelectorAll('#fin-vouchers-root .voucher-list thead th')].map(t=>t.textContent).join('|').startsWith('شمارهٔ سند|عطف|روز صدور|تاریخ عمل')`), 'voucher list columns');
     const nos = await run(`[...document.querySelectorAll('#fin-vouchers-root .voucher-list tbody .row-open')].map(b=>Number(normalizeDigits(b.textContent)))`);
-    ok(nos.length > 3 && nos.every((n, i) => i === 0 || nos[i - 1] >= n), 'sorted by voucher number, newest first');
+    ok(nos.length > 3 && nos.every((n, i) => i === 0 || nos[i - 1] <= n), 'sorted by voucher number in registration order (manager 1405/09/29)');
     await run(`document.querySelector('#fin-vouchers-root .voucher-list tbody .row-open').click()`); await wait(60);
     ok(await run(`!!document.querySelector('#fin-vouchers-root tr.voucher-lines .vc-final tr.vc-total')`), 'opening a number shows the final voucher table');
     await run(`finState['fin-vouchers'].q=String(fin.data.vouchers.at(-1).fixedNo);rerenderFin()`); await wait(60);

@@ -976,6 +976,20 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     s.doctorRecord={...record,at:stamp()};s.importedHistorical=false;c.responsible="پزشک";c.history.push({at:stamp(),text:"کادر و اقلام مصرفی ثبت شد"});
   }
 
+  // کنترل اقلام عمل (مدیر، ۱۴۰۵/۰۹/۲۹): برای عملی که کادر و اقلامش اصلاً ثبت نشده، حتی اگر انجام‌شده باشد، از همان صفحه ثبت شود.
+  // فقط وقتی هیچ ثبت قبلی نیست؛ اصلاح ثبتِ موجود از این راه نیست تا مصرف انبار دوبار کم نشود.
+  function fillDoctorRecord(id,data){
+    const s=state.surgeries.find(s=>s.id===id);if(!s||s.status==="cancelled")throw new Error("عمل پیدا نشد.");
+    if(s.doctorRecord)throw new Error("کادر و اقلام این عمل قبلاً ثبت شده است.");
+    if(s.status==="planned")return recordDoctor(id,data);
+    if(!Array.isArray(data.members)||!Array.isArray(data.items)||!data.members.length||new Set(data.members).size!==data.members.length||data.members.some(m=>!doctorCatalog.members.includes(m)))throw new Error("اعضای حاضر در عمل را از فهرست انتخاب کنید.");
+    if(new Set(data.items.map(i=>i.name)).size!==data.items.length||data.items.some(i=>!doctorCatalog.items.includes(i.name)||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>100))throw new Error("تعداد هر قلم مصرفی باید عددی بین ۱ تا ۱۰۰ باشد.");
+    if((!data.items.length&&data.noEquipment!==true)||(data.items.length&&data.noEquipment===true))throw new Error("اقلام مصرفی یا گزینهٔ مصرفی نداشت را مشخص کنید.");
+    const c=caseRecord(s.caseId);
+    s.doctorRecord={members:[...data.members],items:data.items.map(i=>({...i})),noEquipment:data.noEquipment===true,team:data.members.join("، "),equipment:data.items.length?data.items.map(i=>`${i.name}: ${i.quantity}`).join("، "):"مصرفی نداشت",quantity:data.items.reduce((n,i)=>n+i.quantity,0),at:stamp(),late:true};
+    /* عمل تاریخی تاریخی می‌ماند تا سند درآمد یا مصرف گذشته دوباره ساخته نشود */c.history.push({at:stamp(),text:"کادر و اقلام مصرفی بعد از عمل از «کنترل اقلام عمل» ثبت شد"});
+    return s.doctorRecord;
+  }
   function operationQueue(day,scope="due") {
     requireValue(scope,["due","day","all"],"نمای فهرست عمل معتبر نیست.");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw new Error("روز فهرست عمل را انتخاب کنید.");
@@ -1096,7 +1110,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     }
     return out;
   }
-  return { surgeryGaps, retargetWalkIn, targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, registerRoomPatient, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  return { surgeryGaps, retargetWalkIn, targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, fillDoctorRecord, registerRoomPatient, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 

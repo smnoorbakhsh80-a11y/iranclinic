@@ -95,6 +95,21 @@ function createFinance(d, today) {
     if (bal) fail(`«${p.name}» ماندهٔ ${Math.abs(bal).toLocaleString("fa-IR")} ریال دارد؛ اول تسویه کنید.`);
     p.hidden = true; return p;
   }
+  // اصلاح طرف حساب (مدیر، ۱۴۰۵/۰۹/۲۹): نام همیشه اصلاح می‌شود؛ نوع فقط وقتی هنوز سندی به این طرف حساب نخورده است.
+  function updateParty(pid, { name, type } = {}) {
+    const p = parties.find(x => x.id === pid) || fail("طرف حساب معتبر نیست.");
+    if (p.type === "patient") fail("نام بیمار از پرونده و پذیرش اصلاح می‌شود.");
+    name = String(name ?? p.name).trim();
+    if (name.length < 2 || name.length > 100) fail("نام طرف حساب را کامل کنید.");
+    if (parties.some(x => x !== p && norm(x.name) === norm(name)) || banks.some(b => norm(b.name) === norm(name))) fail("این نام قبلاً در تعاریف ثبت شده است.");
+    if (type === "hospital") type = "company";
+    if (type && type !== p.type) {
+      if (!partyTypes[type] || type === "patient") fail("نوع طرف حساب معتبر نیست.");
+      if (journal().some(j => j.tafsili === `party:${pid}`)) fail("این طرف حساب سند دارد؛ فقط نامش اصلاح می‌شود، نوع آن نه.");
+      p.type = type;
+    }
+    p.name = name; return p;
+  }
   const partyAccount = pid => ({ moein: partyTypes[party(pid).type][1], tafsili: `party:${pid}` });
   const tafsiliName = t => { if (!t) return ""; const [k, v] = t.split(":"); return k === "party" ? (parties.find(p => p.id === v)?.name || d.people.find(p => p.id === v)?.name || v) : k === "box" ? boxes.find(b => b.id === v)?.name : k === "bank" ? banks.find(b => b.id === v)?.name : k === "exchange" ? exchanges.find(x => x.id === v)?.name : k === "section" ? (typeof sections !== "undefined" ? sections.find(x => x.id === v)?.name : v) : k === "product" ? products.find(p => p.id === v)?.name : k === "asset" ? F.fixedAssets.find(x=>x.id===v)?.name || v : k === "wh" ? warehouses.find(w => w.id === v)?.name : v; };
 
@@ -489,7 +504,7 @@ function createFinance(d, today) {
     return q > 0 ? Math.max(0, Math.round(value / q)) : product(pid).buyPrice;
   }
   function stockIn({ productId, warehouseId, qty, unitCost, date, source, serials = [] }) { product(productId); warehouseId = wh(warehouseId).id; const m = { id: id("mv"), productId, warehouseId, qty: inventoryQty(qty, productId), unitCost: int(unitCost, "بهای واحد"), date, source, serials }; F.moves.push(m); return m; }
-  function stockOut({ productId, warehouseId, qty, date, source, serials = [], costCenter = "warehouse", post: doPost = true, negativeOk = false }) {
+  function stockOut({ productId, warehouseId, qty, date, source, serials = [], costCenter = "warehouse", post: doPost = true, negativeOk = false, note = "" }) {
     const p = product(productId); warehouseId = wh(warehouseId).id; const q = inventoryQty(qty, productId);
     if (p.serial && source?.kind === "wh-transfer" && serials.length !== q) fail(`کالای سریال‌دار «${p.name}»: ${q} سریال لازم است.`);
     const have = stock(productId, warehouseId); if (have + 1e-9 < q && !F.settings.allowNegative && !negativeOk) fail(`موجودی «${p.name}» در ${wh(warehouseId).name} کافی نیست (موجود ${have}).`);
@@ -498,7 +513,7 @@ function createFinance(d, today) {
     else { const order = method === "fifo" ? ls : ls.slice().reverse(); for (const l of order) { if (!rest) break; const t = Math.min(l.qty, rest); cost += t * l.cost; consumed.push({ cost: l.cost, qty: t }); rest -= t; } if (rest) { cost += rest * p.buyPrice; consumed.push({ cost: p.buyPrice, qty: rest }); } }
     cost = Math.round(cost);
     const m = { id: id("mv"), productId, warehouseId, qty: -q, unitCost: Math.round(cost / q), cost, consumed, date, source, serials }; F.moves.push(m);
-    if (doPost && cost && !["wh-transfer", "factor-sale", "factor-preturn"].includes(source?.kind)) post({ date, desc: `مصرف ${p.name} از ${wh(warehouseId).name}`, source: { kind: "stock-use", id: m.id }, costCenter, lines: [{ moein: expenseCode(p.group.includes("بیمارستان") ? "هزینهٔ تجهیزات عمل" : "کالای پزشکی کلینیک"), debit: cost }, { moein: "010501", tafsili: `product:${productId}`, credit: cost }] });
+    if (doPost && cost && !["wh-transfer", "factor-sale", "factor-preturn"].includes(source?.kind)) post({ date, desc: `مصرف ${p.name} از ${wh(warehouseId).name}${note ? ` · ${note}` : ""}`, source: { kind: "stock-use", id: m.id }, costCenter, lines: [{ moein: expenseCode(p.group.includes("بیمارستان") ? "هزینهٔ تجهیزات عمل" : "کالای پزشکی کلینیک"), debit: cost }, { moein: "010501", tafsili: `product:${productId}`, credit: cost }] });
     return m;
   }
   // فاکتور: پیش‌فاکتور (بی‌اثر)، فروش، خرید، برگشت از فروش، برگشت از خرید (FN-09).
@@ -759,22 +774,32 @@ function createFinance(d, today) {
       // هر ردیف دو اثر دارد (مثل شیت «ثبت واریزی»): هزینه نزد طرف حساب، و واریزی بیمار به «حساب دریافت‌کننده».
       // تجهیزات: هزینه فقط از مصرف انبار اتاق عمل (کارتریج، لیگاشور…) ثبت می‌شود تا دوبار شمرده نشود؛ ردیف تجهیزات فقط واریزی بیمار است.
       // اتاق عمل (اور): خدمت هر عمل است؛ هزینه نزد کادر/بیمارستان + واریزی بیمار.
-      const row = (amount, accText, costName, cpText, fallback, label, withCost = true) => {
+      // چک‌های عمل (مدیر، ۱۴۰۵/۰۹/۲۹): هر ردیف اور یا تجهیزات می‌تواند چک باشد (بخشی نقدی یا طرف حساب، باقی چک).
+      // هر چک در «چک‌های دریافتی» ثبت می‌شود و جمع چک‌ها یک‌جا به «اسناد در جریان وصول» (۰۱۰۴۰۲) می‌رود.
+      const chequeRows = [];
+      const row = (amount, accText, costName, cpText, fallback, label, withCost = true, chq = null) => {
         const cp = resolveAccount(cpText), cpAcc = cp?.key.startsWith("party:") ? cp : { ...partyAccount(fallback) };
         if (withCost) lines.push({ moein: expenseCode(costName), debit: amount, desc: label }, { moein: cpAcc.moein, tafsili: cpAcc.tafsili, credit: amount, desc: cpText || "" });
-        if (norm(accText) === "چک") return; // چک بیمار در بخش چک‌ها جدا ثبت می‌شود
+        if (norm(accText) === "چک") { if (chq?.number) chequeRows.push({ ...chq, amount, label }); return; }
         const r = accText ? resolveAccount(accText) : cpAcc;
         if (!r) unmatched.push(accText);
         // واریزی بیمار به حساب دریافت‌کننده، از بدهی بیمار کم می‌شود (درآمد = قیمت توافق، در تأیید انجام عمل).
         lines.push({ ...(r ? { moein: r.moein, tafsili: r.tafsili } : { moein: "010301", tafsili: `unmatched:${norm(accText)}` }), debit: amount, desc: `واریزی بیمار · ${label}` }, { ...partyAccount(pid), credit: amount });
       };
-      for (const r of fin.equipmentPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ تجهیزات عمل", r.counterparty, "supplier-1", "تجهیزات", false);
-      for (const r of fin.roomPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ اتاق عمل", r.counterparty, "or-team", "اتاق عمل (اور)");
+      const chqOf = r => r.check && String(r.checkNumber || "").trim() ? { number: r.checkNumber, bank: r.checkBank, dueDate: r.checkDate } : null;
+      for (const r of fin.equipmentPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ تجهیزات عمل", r.counterparty, "supplier-1", "تجهیزات", false, chqOf(r));
+      for (const r of fin.roomPayments || []) if (r.amount) row(r.amount, r.check ? "چک" : r.account || r.counterparty, "هزینهٔ اتاق عمل", r.counterparty, "or-team", "اتاق عمل (اور)", true, chqOf(r));
       if (fin.hospitalDebt) lines.push({ moein: expenseCode("هزینهٔ بیمارستان"), debit: fin.hospitalDebt }, { ...partyAccount(hosp), credit: fin.hospitalDebt });
       const v = lines.length ? post({ date: s.date, desc: `مالی عمل ${party(pid).name} · هزینه‌ها و واریزی`, source: { kind: "surgery-finance", id: s.id }, costCenter: "surgery", lines }) : null;
-      for (const ch of fin.cheques || []) { const cq = registerCheque({ direction: "in", no: ch.number, bank: ch.bank, amount: ch.amount, dueDate: ch.dueDate, partyId: pid, origin: "surgery" }); post({ date: s.date, desc: `چک دریافتی عمل ${party(pid).name}`, source: { kind: "surgery-cheque", id: cq.id }, costCenter: "surgery", lines: [{ moein: "010401", tafsili: `cheque:${cq.id}`, debit: ch.amount }, { ...partyAccount(pid), credit: ch.amount }] }); }
+      const allCheques = [...chequeRows, ...(fin.cheques || []).filter(ch => ch.amount).map(ch => ({ ...ch, label: "بخش چک‌ها" }))];
+      if (allCheques.length) {
+        const regs = allCheques.map(ch => { const cq = registerCheque({ direction: "in", no: ch.number, bank: ch.bank, amount: ch.amount, dueDate: ch.dueDate, partyId: pid, origin: "surgery" }); cq.status = "collecting"; cq.section = ch.label; cq.history.push({ from: "received", to: "collecting", at: now(), note: `چک عمل · ${ch.label}` }); return cq; });
+        const total = regs.reduce((n, c) => n + c.amount, 0);
+        post({ date: s.date, desc: `چک‌های دریافتی عمل ${party(pid).name} · ${regs.length.toLocaleString("fa-IR")} چک`, source: { kind: "surgery-cheque", id: regs[0].id }, costCenter: "surgery",
+          lines: [...regs.map(c => ({ moein: "010402", tafsili: `cheque:${c.id}`, debit: c.amount, desc: `چک ${c.no} · ${c.section}` })), { ...partyAccount(pid), credit: total, desc: "جمع چک‌های عمل" }] });
+      }
       for (const r of fin.receipts || []) { const b = resolveAccount(r.bank); if (!b) unmatched.push(r.bank); post({ date: r.date || s.date, desc: `دریافت بانکی عمل ${party(pid).name}`, source: { kind: "surgery-receipt", id: s.id }, costCenter: "surgery", lines: [{ ...(b ? { moein: b.moein, tafsili: b.tafsili } : { moein: "010301", tafsili: `unmatched:${norm(r.bank)}` }), debit: r.amount }, { ...partyAccount(pid), credit: r.amount }] }); }
-      return { voucher: v?.id || "no-cost", unmatched, hasPosting: !!(v || fin.cheques?.length || fin.receipts?.length) };
+      return { voucher: v?.id || "no-cost", unmatched, hasPosting: !!(v || allCheques.length || fin.receipts?.length) };
     })());
     // درآمد عمل = قیمت توافق اتاق قوتی، یک بار در تأیید انجام عمل؛ بیمار به همین مبلغ بدهکار می‌شود.
     // صورتحساب فرم پذیرش (مثل بلوک مالی پذیرش CRM) بی‌واسطهٔ صندوق وارد دفتر می‌شود؛ پذیرش‌های تاریخی واردشده نه.
@@ -783,7 +808,7 @@ function createFinance(d, today) {
       return postReceptionInvoice(r, r.invoice, cases.get(r.caseId), appts.get(r.appointmentId)?.date || String(r.at || now()).slice(0, 10));
     });
     for (const s of st.surgeries.filter(s => s.status === "completed" && !s.importedHistorical)) once(`surgery-revenue:${s.id}`, () => { const c = st.cases.find(x => x.id === s.caseId), price = Number(String(c?.room?.["قیمت"] || "").replace(/\D/g, "")); if (!price) return "no-price"; return post({ date: s.actualDate || s.date, desc: `درآمد عمل ${s.type || ""} · ${party(c.personId).name}`, source: { kind: "surgery-revenue", id: s.id }, costCenter: "surgery", lines: [{ ...partyAccount(c.personId), debit: price }, { moein: "070102", tafsili: `party:${c.personId}`, credit: price }] }).id; });
-    for (const s of st.surgeries.filter(s => s.doctorRecord?.items && !s.importedHistorical)) for (const [i, it] of s.doctorRecord.items.entries()) once(`or-item:${s.id}:${i}`, () => { const p = products.find(p => p.name === it.name); if (!p) return "not-stocked"; return stockOut({ productId: p.id, warehouseId: "wh-or", qty: it.quantity || 1, date: s.actualDate || s.date, source: { kind: "or-use", id: s.id }, costCenter: "surgery", negativeOk: true }).id; });
+    for (const s of st.surgeries.filter(s => s.doctorRecord?.items && !s.importedHistorical)) for (const [i, it] of s.doctorRecord.items.entries()) once(`or-item:${s.id}:${i}`, () => { const p = products.find(p => p.name === it.name); if (!p) return "not-stocked"; return stockOut({ productId: p.id, warehouseId: "wh-or", qty: it.quantity || 1, date: s.actualDate || s.date, source: { kind: "or-use", id: s.id }, costCenter: "surgery", negativeOk: true, note: s.doctorRecord.team ? `کادر: ${s.doctorRecord.team}` : "" }).id; });
     // تزریق: اسپارتینا به میلی‌گرمِ همان دوز از کالای میلی‌گرمی؛ مونجارو یک قلم از کالای همان دوز.
     for (const c of st.cases) for (const dose of c.doses || []) once(`dose:${dose.id}`, () => {
       const mg = Number(dose.dose), sp = /اسپارتینا/.test(dose.medicine);
@@ -815,7 +840,7 @@ function createFinance(d, today) {
     const snap = { seq: F.seq, years: fiscalYears.map(y => y.lastRefNo), fest: festivals.map(f => f.used), data: Object.fromEntries(KEYS.map(k => [k, JSON.parse(JSON.stringify(F[k]))])) };
     try { return fn(...args); } catch (e) { F.seq = snap.seq; fiscalYears.forEach((y, i) => { y.lastRefNo = snap.years[i]; }); festivals.forEach((f, i) => { f.used = snap.fest[i]; }); for (const k of KEYS) { const byId = new Map(F[k].map(o => [o.id, o])); F[k].length = 0; for (const saved of snap.data[k]) { const o = byId.get(saved.id); if (o) { for (const key of Object.keys(o)) delete o[key]; Object.assign(o, saved); F[k].push(o); } else F[k].push(saved); } } throw e; }
   };
-  const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, setPartyActive, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
+  const api0 = { settings: F.settings, data: F, accounts, groups, selectableExpenses, fiscalYears, costCenters, boxes, banks, posList, holderKinds, saveBank, exchanges, coinTypes, exchangeOp, exchangeReceive, exRial, receivingAccounts, resolveAccount, invoiceStatus, companyCalc, saveCompanyInvoice, settleCompanyInvoice, companyBalance, surgeryControl, itemUsage, negativeStock, setWalletHook: h => { F.walletHook = h; }, parties, partyTypes, party, saveParty, updateParty, setPartyActive, tafsiliName, sections, services, insurances, festivals, doctorShares, referrerShares, warehouses, warehouseKey, products, productsAt, saveProduct, lastPurchasePrice, packages, methods, chequeStatus, transitions, factorTypes,
     post, voidVoucher, manualVoucher, balance, journal, saveReceipt, saveCost, reviewPetty, saveTransfer, voidRecord, replaceRecord, voidAny, addChequebook, registerCheque, chequeAction, dueCheques, overdueCheques, depositFree, saveDeposit, requestRefund, decideRefund, saveInstallments,
     saveService, saveFixedAsset, serviceMaterials, computeBill, saveBill, correctReceptionInvoice, stock, avgCost, stockIn, stockOut, saveFactor, saveWhTransfer, saveStockCount, saveIssue, attachChequeFile, setStandardUse, postPayroll, payPayroll, staffParty, sync, syncErrors };
   const writes = ["post", "voidVoucher", "manualVoucher", "saveReceipt", "saveCost", "reviewPetty", "saveTransfer", "voidRecord", "replaceRecord", "voidAny", "addChequebook", "registerCheque", "chequeAction", "saveDeposit", "requestRefund", "decideRefund", "saveInstallments", "saveBill", "correctReceptionInvoice", "saveFixedAsset", "stockIn", "stockOut", "saveFactor", "saveWhTransfer", "saveIssue", "attachChequeFile", "setStandardUse", "postPayroll", "payPayroll", "saveStockCount", "saveCompanyInvoice", "settleCompanyInvoice", "exchangeOp", "exchangeReceive"];
