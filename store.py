@@ -154,6 +154,15 @@ class Store:
             out.append({"c": coll, "id": rid, "v": version, "u": user, **({"del": True} if deleted else {"d": json.loads(data)})})
         return {"version": top, "changes": out, "more": len(rows) == limit}
 
+    def get(self, coll, rid):
+        """دادهٔ فعلی یک رکورد (برای سنجیدن فقط فیلدهای تازه‌واردشده)، یا None."""
+        with self.lock:
+            row = self.db.execute("SELECT data FROM records WHERE coll=? AND id=? AND deleted=0", (coll, rid)).fetchone()
+        try:
+            return json.loads(row[0]) if row and row[0] else None
+        except ValueError:
+            return None
+
     def exists(self, coll, rid):
         with self.lock:
             return self.db.execute("SELECT 1 FROM records WHERE coll=? AND id=? AND deleted=0", (coll, rid)).fetchone() is not None
@@ -167,6 +176,30 @@ class Store:
                 return True
             except sqlite3.IntegrityError:
                 return False
+
+    def person_for_phone(self, phone, norm):
+        """شناسهٔ فردی در demo.people که این موبایل (اول یا دوم) را دارد؛ نقشه با هر تغییر افراد تازه می‌شود."""
+        with self.lock:
+            top = self.db.execute("SELECT COALESCE(MAX(version), 0) FROM records WHERE coll='demo.people'").fetchone()[0]
+            cache = getattr(self, "_phones", None)
+            if not cache or cache[0] != top:
+                index = {}
+                for rid, data in self.db.execute("SELECT id, data FROM records WHERE coll='demo.people' AND deleted=0"):
+                    try:
+                        d = json.loads(data or "{}")
+                    except ValueError:
+                        continue
+                    for key in ("phone", "phone2"):
+                        n = norm(d.get(key) if isinstance(d, dict) else "")
+                        if n:
+                            index.setdefault(n, rid)
+                cache = self._phones = (top, index)
+        return cache[1].get(norm(phone))
+
+    def count_sent(self, prefix):
+        """شمار ارسال‌های ثبت‌شده با این پیشوند (مثلاً سقف روزانهٔ پیامک دستی هر کاربر)."""
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM sent WHERE key LIKE ? ESCAPE '\\'", (str(prefix).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",)).fetchone()[0]
 
     def unmark_sent(self, key):
         """ارسال ناموفق: علامت برداشته می‌شود تا دفعهٔ بعد دوباره امتحان شود."""

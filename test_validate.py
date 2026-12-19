@@ -25,6 +25,23 @@ class ValidateTest(unittest.TestCase):
         self.assertIsNone(validate.invalid_reason("club.members", {"anything": 1}))
 
 
+class FieldRulesTest(unittest.TestCase):
+    def test_mobile_nid_date_amount_only_when_entered(self):
+        v = validate.invalid_reason
+        self.assertIsNone(v("demo.people", {"id": "p", "phone": "۰۹۱۲۱۲۳۴۵۶۷"}))
+        self.assertIsNone(v("demo.people", {"id": "p", "phone": "989121234567"}))
+        self.assertIn("موبایل", v("demo.people", {"id": "p", "phone": "0912123"}))
+        # رکورد قدیمی با شمارهٔ ناقص: ویرایش بخش دیگر رد نمی‌شود
+        self.assertIsNone(v("demo.people", {"id": "p", "phone": "0912123", "name": "x"}, {"id": "p", "phone": "0912123"}))
+        self.assertIsNone(v("demo.state.cases", {"emr": {"identity": {"nationalCode": "0084575948"}}}))
+        self.assertIn("کد ملی", v("demo.state.cases", {"emr": {"identity": {"nationalCode": "0084575949"}}}))
+        self.assertIn("کد ملی", v("demo.people", {"nationalCode": "1111111111"}))
+        self.assertIn("تاریخ", v("demo.state.receptions", {"date": "1405/09/28"}))
+        self.assertIn("منفی", v("demo.state.receptions", {"date": "2026-12-19", "amount": "-5"}))
+        self.assertIsNone(v("demo.state.receptions", {"date": "2026-12-19", "amount": "۱۲٬۰۰۰"}))
+        self.assertIsNone(v("demo.state.leads", {"source": "سایت", "phone": ""}))
+
+
 class HistoryTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

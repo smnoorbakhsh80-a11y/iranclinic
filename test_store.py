@@ -71,5 +71,23 @@ class StoreTest(unittest.TestCase):
         self.assertFalse(self.s.mark_sent("sms:1"))
 
 
+class ManualSmsGuardTest(unittest.TestCase):
+    def test_phone_lookup_and_daily_quota(self):
+        import tempfile, patient_portal
+        with tempfile.TemporaryDirectory() as tmp:
+            s = store.Store(tmp)
+            s.push("t", [{"c": "demo.people", "id": "p1", "d": {"id": "p1", "phone": "۰۹۱۲۰۰۰۰۰۰۱", "phone2": "+989120000002"}}])
+            n = patient_portal.norm_phone
+            self.assertEqual(s.person_for_phone("09120000001", n), "p1")
+            self.assertEqual(s.person_for_phone("989120000002", n), "p1")
+            self.assertIsNone(s.person_for_phone("09120000003", n))
+            s.push("t", [{"c": "demo.people", "id": "p2", "d": {"id": "p2", "phone": "09120000003"}}])
+            self.assertEqual(s.person_for_phone("09120000003", n), "p2")  # نقشه با تغییر افراد تازه می‌شود
+            for i in range(3):
+                s.mark_sent(f"smsq:2026-12-19:ali:{i}")
+            s.mark_sent("smsq:2026-12-19:ali_x:0")
+            self.assertEqual(s.count_sent("smsq:2026-12-19:ali:"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

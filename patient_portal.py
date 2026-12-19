@@ -129,6 +129,15 @@ class PatientPortal:
             self.db.executemany("INSERT OR REPLACE INTO directory VALUES (?,?,?,?,?,?)", rows)
         return {"saved": len(rows), "skipped": skipped}
 
+    def person_for_phone(self, phone):
+        """شناسهٔ پرونده‌ای که این موبایل را دارد (برای پیامک دستی فقط به شماره‌های پرونده‌ها)، یا None."""
+        phone = norm_phone(phone)
+        if not re.fullmatch(r"09\d{9}", phone):
+            return None
+        with self._lock:
+            row = self.db.execute("SELECT person_id FROM directory WHERE phone_h=? LIMIT 1", (self._h("phone", phone),)).fetchone()
+        return row[0] if row else None
+
     # ── نوبت‌های خالی که پنل کارکنان منتشر می‌کند (بیمار خودش زمان را انتخاب می‌کند) ──
     def set_slots(self, items):
         if not isinstance(items, list) or len(items) > MAX_SLOTS:

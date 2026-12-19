@@ -288,6 +288,7 @@ SECURITY_HEADERS = {
 # ── گزارش دسترسی به پرونده‌ها: چه کسی کدام پرونده را دید یا تغییر داد ─────────────
 # فقط شناسهٔ داخلی پرونده (نه نام، موبایل یا کد ملی) و نام کاربری؛ فایل JSONL فقط‌افزودنی با دسترسی ۶۰۰.
 AUDIT_LOCK = threading.Lock()
+SMS_DAILY_CAP = 200  # سقف پیامک دستی هر کاربر در روز (بند فاز A)
 AUDIT_ACTIONS = {"view": "دیدن", "edit": "ثبت تغییر", "export": "خروجی اکسل"}
 
 
@@ -2091,16 +2092,40 @@ class PortalHandler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"status": "sent"}), js)
             return
 
+        if path == "/api/integrations/sms/send":
+            # پیامک دستی: فقط به شماره‌های موجود در پرونده‌ها، سقف روزانه برای هر کاربر، گیرنده (شناسهٔ پرونده) در گزارش دسترسی.
+            js = "application/json; charset=utf-8"
+            u = self._user()
+            who = (u or {}).get("username") or "manager"
+            to = (payload or {}).get("to", "") if isinstance(payload, dict) else ""
+            pid = getattr(self, "store", None) and self.store.person_for_phone(to, patient_portal.norm_phone)
+            pid = pid or (self.patients.person_for_phone(to) if self.patients else None)
+            if not pid:
+                self._send(400, json.dumps({"error": "این شماره در پرونده‌های بیماران نیست؛ پیامک فقط به شمارهٔ پرونده‌ها فرستاده می‌شود."}, ensure_ascii=False), js)
+                return
+            day = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3, minutes=30))).date().isoformat()
+            quota = f"smsq:{day}:{who}:"
+            if getattr(self, "store", None) and self.store.count_sent(quota) >= SMS_DAILY_CAP:
+                self._send(429, json.dumps({"error": f"سقف روزانهٔ پیامک دستی ({SMS_DAILY_CAP}) برای شما پر شده است."}, ensure_ascii=False), js)
+                return
+            payload = dict(payload, auditRef=f"person:{pid}"[:64])
         if path in ("/api/integrations/sms/send", "/api/integrations/bale/send"):
             key = payload.get("id") if isinstance(payload, dict) else None
             if key and getattr(self, "store", None) and not self.store.mark_sent(f"{path}:{key}"):
                 self._send(200, json.dumps({"status": "duplicate", "reason": "این پیام قبلاً فرستاده شده است."}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
             try:
-                result = (integrations.send_sms if path.endswith("sms/send") else integrations.bale_send)(payload)
+                result = (integrations.send_sms if path.endswith("sms/send") else integrations.bale_send)({k: v for k, v in payload.items() if k != "auditRef"})
             except integrations.IntegrationError as exc:
+                if key and getattr(self, "store", None):
+                    self.store.unmark_sent(f"{path}:{key}")
                 self._send(502, json.dumps({"error": str(exc)}, ensure_ascii=False), "application/json; charset=utf-8")
                 return
+            if path.endswith("sms/send"):
+                # «ارسال شد» فقط بعد از پاسخ درگاه؛ همین‌جا سهم روزانه و گیرنده ثبت می‌شود.
+                if getattr(self, "store", None):
+                    self.store.mark_sent(f"{quota}{secrets.token_hex(6)}")
+                audit_append(who, [{"a": "edit", "r": payload["auditRef"], "v": "sms"}])
             self._send(200, json.dumps(result, ensure_ascii=False), "application/json; charset=utf-8")
             return
 
@@ -2137,7 +2162,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             # اعتبارسنجی سمت سرور (بند ۳ دوئت): ثبت نامعتبر با دلیل رد می‌شود و بقیهٔ بسته ثبت می‌شود.
             invalid = {}
             for c in ok:
-                why = None if c.get("del") else portal_validate.invalid_reason(str(c.get("c", "")), c.get("d"))
+                why = None if c.get("del") else portal_validate.invalid_reason(str(c.get("c", "")), c.get("d"), self.store.get(str(c.get("c", "")), str(c.get("id", ""))) if str(c.get("c", "")) in portal_validate.FIELD_RULE_COLLS else None)
                 if why:
                     invalid[(c.get("c"), c.get("id"))] = why
             ok = [c for c in ok if (c.get("c"), c.get("id")) not in invalid]
