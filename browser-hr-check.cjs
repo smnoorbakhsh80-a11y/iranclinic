@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
 (async () => { const c = await connect(), run = c.evaluate, wait = ms => new Promise(r => setTimeout(r, ms)); let stage = 'load';
   const pass = t => console.log(`PASS ${t}`);
   // فیلدها با برچسبشان پیدا می‌شوند (ابزار عمومی کنار فهرست‌های بلند جست‌وجو اضافه می‌کند)
-  const submit = async (sec, values) => run(`(()=>{const f=byId('hr-sec-${sec}').querySelector('form');const v=${JSON.stringify(values)};for(const [l,x] of Object.entries(v)){const lab=[...f.querySelectorAll('.bt-field')].find(b=>b.querySelector('span')?.textContent.startsWith(l));const i=lab.querySelector('input:not([type=search]),select,textarea');i.value=x;}f.requestSubmit();return 1})()`);
+  const submit = async (sec, values) => run(`(()=>{hrState.tab=hrTabOf('${sec}');if('${sec}'==='resume')hrState.edit=true;renderHrdesk();const f=byId('hr-sec-${sec}').querySelector('form');const v=${JSON.stringify(values)};for(const [l,x] of Object.entries(v)){const lab=[...f.querySelectorAll('.bt-field')].find(b=>b.querySelector('span')?.textContent.startsWith(l));const i=lab.querySelector('input:not([type=search]),select,textarea');i.value=x;}f.requestSubmit();return 1})()`);
   try {
     await c.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await c.send('Page.navigate', { url: `${process.env.CLINIC_BASE_URL || 'http://localhost:8000'}/#mydesk` });
@@ -22,8 +22,11 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     stage = 'file';
     const id = await run(`staff.find(s=>s.unit==='support').id`);
     await run(`[...document.querySelectorAll('#hrdesk-root .hr-open')].find(b=>b.textContent===staffName(${JSON.stringify(id)})).click()`); await wait(300);
-    const secs = await run(`[...document.querySelectorAll('#hrdesk-root .hr-sec')].map(s=>s.id.slice(7))`);
-    assert.deepEqual(secs, ['summary', 'resume', 'history', 'activity', 'kpi', 'variable', 'pay', 'attendance', 'discipline', 'review']); pass('one vertical file with all ten sections');
+    assert.deepEqual(await run(`[...document.querySelectorAll('#hrdesk-root .hr-tab')].map(b=>b.textContent)`), ['کارنامه', 'جایگاه و سابقه', 'دریافتی', 'نظم و ارزیابی']);
+    const secs = []; for (const t of ['perf', 'role', 'pay', 'conduct']) { await run(`hrState.tab='${t}';renderHrdesk()`); await wait(100); secs.push(...await run(`[...document.querySelectorAll('#hrdesk-root .hr-tabpanel .hr-sec')].map(s=>s.id.slice(7))`)); }
+    assert.deepEqual(secs, ['trend', 'kpi', 'activity', 'resume', 'history', 'variable', 'pay', 'attendance', 'discipline', 'review']); pass('profile card plus four tabs holding all sections');
+    assert.ok(await run(`!!document.querySelector('#hrdesk-root .hr-profile .hr-avatar') && document.querySelectorAll('#hrdesk-root .hr-stats > div').length===6 && !!document.querySelector('#hrdesk-root .hr-insight')`)); pass('profile header with six-item scorecard and an analysis box');
+    assert.ok(await run(`getComputedStyle(document.querySelector('#view-hrdesk > .data-tools')||document.body).display==='none'||!document.querySelector('#view-hrdesk > .data-tools')`)); pass('list search bar is hidden on a person file');
     assert.ok(await run(`!!document.querySelector('#hrdesk-root .cc-back')`)); pass('«بازگشت به فهرست» is there');
 
     stage = 'resume';
@@ -35,7 +38,12 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await submit('resume', { 'تاریخ شروع': '۱۴۰۴/۱۳/۰۱' }); await wait(200);
     assert.match(await run(`byId('hrdesk-status').textContent`), /تاریخ شروع/); pass('invalid Persian date is rejected');
 
+    stage = 'resume view';
+    await run(`hrState.tab='role';hrState.edit=false;renderHrdesk()`); await wait(150);
+    assert.ok(await run(`byId('hr-sec-resume').textContent.includes('کارشناس پشتیبانی') && !byId('hr-sec-resume').querySelector('form') && !!byId('hr-sec-resume').querySelector('.hr-edit')`)); pass('resume shows as a read view with an edit button');
+
     stage = 'kpi';
+    await run(`hrState.tab='perf';renderHrdesk()`); await wait(150);
     await run(`document.querySelector('#hr-sec-kpi .hr-actions .text-button').click()`); await wait(250);
     await run(`document.querySelector('.pc-dialog .refresh-button').click()`); await wait(300);
     const kpis = await run(`hr.data.kpis[${JSON.stringify(id)}].map(k=>[k.title,k.source,k.duty])`);
@@ -43,7 +51,7 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
 
     stage = 'score';
     // شاخص‌ها را با یک شاخص دستی جایگزین می‌کنیم تا امتیاز قطعی باشد
-    await run(`hr.data.kpis[${JSON.stringify(id)}]=[{id:'t1',title:'شاخص آزمایشی',source:'manual',target:10,weight:100,dir:'up',duty:''}];renderHrdesk();1`); await wait(200);
+    await run(`hr.data.kpis[${JSON.stringify(id)}]=[{id:'t1',title:'شاخص آزمایشی',source:'manual',target:10,weight:100,dir:'up',duty:''}];hrState.tab='perf';renderHrdesk();1`); await wait(200);
     await run(`(()=>{const i=document.querySelector('#hr-sec-kpi .hr-kpi-val');i.value='۹';[...document.querySelectorAll('#hr-sec-kpi .hr-actions button')].find(b=>b.textContent.startsWith('ثبت مقدار')).click();return 1})()`); await wait(300);
     assert.equal(await run(`hrScore(${JSON.stringify(id)},hrMonthNow()).score`), 90); pass('manual monthly value gives a weighted score');
 
@@ -51,7 +59,7 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await submit('variable', { 'سقف ماهانه': '۱۰۰۰۰۰۰۰۰', 'حداقل امتیاز': '۷۰', 'سقف ضریب': '۱۲۰' }); await wait(300);
     const v = await run(`hrVariable(${JSON.stringify(id)},hrMonthNow())`);
     assert.equal(v.amount, 90000000); pass('performance share = ceiling × score factor');
-    await run(`fin.data.payrollConfig=fin.data.payrollConfig||{};fin.data.payrollConfig[${JSON.stringify(id)}]={name:staffName(${JSON.stringify(id)}),active:true,base:50000000};renderHrdesk();document.querySelector('#hr-sec-variable .hr-to-pay').click();1`); await wait(250);
+    await run(`fin.data.payrollConfig=fin.data.payrollConfig||{};fin.data.payrollConfig[${JSON.stringify(id)}]={name:staffName(${JSON.stringify(id)}),active:true,base:50000000};hrState.tab='pay';renderHrdesk();document.querySelector('#hr-sec-variable .hr-to-pay').click();1`); await wait(250);
     await run(`document.querySelector('.pc-dialog .refresh-button').click()`); await wait(300);
     assert.equal(await run(`pyRow(pyPeople().find(p=>p.id===${JSON.stringify(id)}),hrMonthNow()).parts.kpi`), 90000000); pass('share lands in the month\'s payroll as «سهم عملکرد»');
     assert.ok(await run(`[...document.querySelectorAll('#hr-sec-pay tbody tr')].length===1`)); pass('pay table shows only months with payroll, not invented history');
@@ -67,6 +75,14 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     assert.ok(await run(`!!document.querySelector('#hr-sec-discipline .hr-timeline li.is-minus')`)); pass('disciplinary note appears in the timeline');
     await submit('review', { 'امتیاز کلی': '4', 'خلاصه': 'جمع‌بندی آزمایشی ماه' }); await wait(300);
     assert.equal(await run(`hr.data.reviews[${JSON.stringify(id)}+'|'+hrMonthNow()].rating`), 4); pass('monthly qualitative review is saved');
+
+    stage = 'insight';
+    await run(`hr.data.kpiValues[${JSON.stringify(id)}+'|'+hrMonthNow()].t1=5;renderHrdesk();1`); await wait(150);
+    const ins = await run(`hrInsights(${JSON.stringify(id)},hrMonthNow()).map(x=>[x.level,x.title])`);
+    assert.ok(ins.some(([l, t]) => l === 'high' && t.includes('امتیاز کارنامه')), 'low score is a decision'); assert.ok(ins.some(([, t]) => t.includes('تأخیر')), 'lateness is a decision');
+    assert.ok(await run(`!/ریال|تومان|حقوق|دستمزد/.test(hrInsights(${JSON.stringify(id)},hrMonthNow()).map(x=>x.title+x.why).join(' '))`)); pass('analysis turns numbers into decisions and never uses pay as evidence');
+    await run(`hrState.open='';renderHrdesk()`); await wait(200);
+    assert.ok(await run(`[...document.querySelectorAll('#hrdesk-root .hr-list thead th')].map(t=>t.textContent).includes('نیاز به تصمیم') && document.querySelector('#hrdesk-root .hr-list tbody tr .hr-open').textContent===staffName(${JSON.stringify(id)})`)); pass('people scorecard lives in the HR list; people needing a decision come first');
 
     stage = 'mobile';
     await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });

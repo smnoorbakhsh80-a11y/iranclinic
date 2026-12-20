@@ -5,16 +5,16 @@
 // فقط مدیر: مجموعه‌های hr.* را سرور فقط به مدیر می‌دهد و فقط از مدیر می‌پذیرد (server._store_allowed و access.pull_allowed).
 
 const hr = { data: { profiles: {}, events: {}, attendance: {}, kpis: {}, kpiValues: {}, reviews: {}, payPolicy: {} } };
-const hrState = { open: "", unit: "", status: "", q: "", month: "" };
+const hrState = { open: "", unit: "", status: "", q: "", month: "", tab: "perf", edit: false };
 storeRoots = (orig => function () { const out = orig(); for (const [k, v] of Object.entries(hr.data)) out.push([`hr.${k}`, v]); return out; })(storeRoots);
 
 LUCIDE["id-card"] ||= '<path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/>';
 {
   if (!ALL_HUBS.some(h => h.id === "hr")) {
     const i = ALL_HUBS.findIndex(h => h.id === "settings");
-    ALL_HUBS.splice(i < 0 ? ALL_HUBS.length : i, 0, { id: "hr", t: "منابع انسانی", ic: "id-card", v: ["hrdesk", "performance"] });
+    ALL_HUBS.splice(i < 0 ? ALL_HUBS.length : i, 0, { id: "hr", t: "منابع انسانی", ic: "id-card", v: ["hrdesk"] });
   }
-  TAB_LABEL.hrdesk = "کارتابل پرسنل"; titles.hrdesk = "کارتابل پرسنل"; permViews.hrdesk = "*";
+  TAB_LABEL.hrdesk = "کارتابل و کارنامهٔ پرسنل"; titles.hrdesk = "کارتابل و کارنامهٔ پرسنل"; permViews.hrdesk = "*";
   if (typeof SUB_ICON === "object") SUB_ICON.hrdesk = "id-card";
 }
 
@@ -123,50 +123,137 @@ function renderHrList(root) {
     const p = hrProfile(s.id); if (hrState.unit && s.unit !== hrState.unit) return false; if (hrState.status && (p.status || "فعال") !== hrState.status) return false;
     return !hrState.q || `${s.name} ${p.title || ""}`.includes(hrState.q);
   });
+  // کارنامهٔ افراد (منتقل‌شده از «کارنامهٔ عملکرد»): کار ثبت‌شده در پنل، امتیاز شاخص‌ها و موضوع‌های فوری هر نفر
+  const labels = ["نام", "جایگاه", "بخش", "کار ثبت‌شده در ماه", "امتیاز شاخص‌ها", "وضعیت", "حضور این ماه", "نیاز به تصمیم"];
+  const rank = { red: 0, amber: 1, "": 3, green: 2 };
   const rows = people.map(s => {
-    const p = hrProfile(s.id), sc = hrScore(s.id, month).score, att = hr.data.attendance[`${s.id}|${month}`];
-    const ev = Object.values(hr.data.events).filter(e => e.staffId === s.id).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-    const name = action(s.name, () => { hrState.open = s.id; renderHrdesk(); window.scrollTo(0, 0); }, "row-open hr-open");
-    return hrRow([name, p.title || "—", units[s.unit] || "—", hrTenure(p.hireDate) || "—", p.status || "فعال", hrFlag(sc), att ? `${faDigits(att.lateCount || 0)} تأخیر · ${faDigits(att.absences || 0)} غیبت` : "ثبت نشده", ev ? `${ev.kind} · ${faDigits(ev.date)}` : "—"],
-      ["نام", "جایگاه", "بخش", "سابقه", "وضعیت", `کارنامهٔ ${faDigits(month)}`, "حضور این ماه", "آخرین رویداد"], hrBand(sc) ? `band-${hrBand(sc)}` : "");
-  });
-  root.append(hrTable(["نام", "جایگاه", "بخش", "سابقه", "وضعیت", `کارنامهٔ ${faDigits(month)}`, "حضور این ماه", "آخرین رویداد"], rows, "hr-list"));
+    const p = hrProfile(s.id), sc = hrScore(s.id, month).score, att = hr.data.attendance[`${s.id}|${month}`], w = hrWork(s.id, month);
+    const parts = typeof perfParts === "function" ? perfParts(w) : [], band = sc != null ? hrBand(sc) : perfBand(typeof perfPersonRatio === "function" ? perfPersonRatio(w) : null);
+    const ins = hrInsights(s.id, month), urgent = ins.filter(x => x.level === "high"), mid = ins.filter(x => x.level === "mid");
+    const name = action(s.name, () => { hrState.open = s.id; hrState.tab = "perf"; renderHrdesk(); window.scrollTo(0, 0); }, "row-open hr-open");
+    const need = urgent.length ? perfFlag("red", `${faDigits(urgent.length)} فوری: ${urgent[0].title}`) : mid.length ? perfFlag("amber", mid[0].title) : perfFlag("", "—");
+    const tr = hrRow([name, p.title || "—", units[s.unit] || "—", parts.join("؛ ") || "داده ندارد", sc == null ? "—" : `${faDigits(sc)} از ۱۰۰`,
+      band ? perfFlag(band, LIVE_BAND_TEXT[band]) : perfFlag("", parts.length ? "نمونه کم" : "داده ندارد"), att ? `${faDigits(att.lateCount || 0)} تأخیر · ${faDigits(att.absences || 0)} غیبت` : "ثبت نشده", need], labels, band ? `band-${band}` : "");
+    tr.dataset.rank = urgent.length ? 0 : mid.length ? 1 : (rank[band] ?? 3) + 1;
+    return tr;
+  }).sort((a, b) => a.dataset.rank - b.dataset.rank);
+  root.append(el("p", `کارنامهٔ افراد در ${faDigits(month)}: فقط کار ثبت‌شده در پنل و شاخص‌های شرح وظایف. با کمتر از ۵ مورد داوری نمی‌شود. کسانی که تصمیم فوری لازم دارند بالای فهرست‌اند.`, "muted hr-list-note"));
+  root.append(hrTable(labels, rows, "hr-list"));
   if (!rows.length) root.append(el("p", "کسی با این فیلترها نیست.", "data-message"));
 }
 
-// ───── کارتابل یک نفر
+// ───── کارتابل یک نفر: سربرگ پروفایل با نوار کارنامه، جمع‌بندی و پیشنهاد، و چهار زبانه
+const HR_TABS = [["perf", "کارنامه", ["trend", "kpi", "activity"]], ["role", "جایگاه و سابقه", ["resume", "history"]], ["pay", "دریافتی", ["variable", "pay"]], ["conduct", "نظم و ارزیابی", ["attendance", "discipline", "review"]]];
+const hrTabOf = sec => HR_TABS.find(t => t[2].includes(sec))?.[0] || "perf";
 function renderHrFile(root, id) {
-  const s = hrPerson(id), p = hrProfile(id), month = hrState.month ||= hrMonthNow(), sc = hrScore(id, month);
-  const back = action("بازگشت به فهرست", () => { hrState.open = ""; renderHrdesk(); }, "text-button cc-back hr-back");
-  const head = el("header", undefined, "hr-head"), who = el("div");
-  who.append(el("h2", s.name), el("p", [p.title || "جایگاه ثبت نشده", units[s.unit] || "", p.contract || "", hrTenure(p.hireDate) ? `${hrTenure(p.hireDate)} سابقه` : ""].filter(Boolean).join(" · "), "muted"));
-  head.append(who, hrFlag(sc.score)); root.append(back, head);
-  const nav = el("nav", undefined, "hr-index"); nav.setAttribute("aria-label", "بخش‌های کارتابل");
-  const secs = [["summary", "خلاصه"], ["resume", "رزومه و جایگاه"], ["history", "سابقه در سازمان"], ["activity", "فعالیت ماه‌به‌ماه"], ["kpi", "شاخص‌ها"], ["variable", "سهم عملکرد"], ["pay", "پرداختی‌ها"], ["attendance", "حضور و نظم"], ["discipline", "تشویقی و انضباطی"], ["review", "گزارش کیفی"]];
-  for (const [k, t] of secs) { const a = el("button", t, "hr-chip"); a.type = "button"; a.addEventListener("click", () => byId(`hr-sec-${k}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); nav.append(a); }
-  root.append(nav);
-  for (const f of [hrSummary, hrResume, hrHistory, hrActivity, hrKpi, hrVariableBox, hrPay, hrAttendance, hrDiscipline, hrReview]) { try { root.append(f(id, month)); } catch (e) { root.append(el("p", `بخشی ساخته نشد: ${e.message}`, "data-message warning")); } }
+  const month = hrState.month ||= hrMonthNow(), sc = hrScore(id, month), tab = HR_TABS.some(t => t[0] === hrState.tab) ? hrState.tab : (hrState.tab = "perf");
+  const wrap = el("div", undefined, "hr-file"); root.append(wrap);
+  wrap.append(action("بازگشت به فهرست", () => { hrState.open = ""; hrState.edit = false; renderHrdesk(); }, "text-button cc-back hr-back"));
+  wrap.append(hrProfileCard(id, month, sc));
+  try { wrap.append(hrInsightBox(id, month)); } catch (e) { wrap.append(el("p", `جمع‌بندی ساخته نشد: ${e.message}`, "data-message warning")); }
+  const nav = el("nav", undefined, "hr-tabs"); nav.setAttribute("role", "tablist"); nav.setAttribute("aria-label", "بخش‌های کارتابل");
+  for (const [k, t] of HR_TABS) { const b = el("button", t, "hr-tab"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === tab)); b.dataset.tab = k; b.addEventListener("click", () => { hrState.tab = k; renderHrdesk(); }); nav.append(b); }
+  wrap.append(nav);
+  const panel = el("div", undefined, "hr-tabpanel"); panel.setAttribute("role", "tabpanel"); wrap.append(panel);
+  const make = { trend: hrTrend, kpi: hrKpi, activity: hrActivity, resume: hrResume, history: hrHistory, variable: hrVariableBox, pay: hrPay, attendance: hrAttendance, discipline: hrDiscipline, review: hrReview };
+  for (const sec of HR_TABS.find(t => t[0] === tab)[2]) { try { panel.append(make[sec](id, month)); } catch (e) { panel.append(el("p", `بخشی ساخته نشد: ${e.message}`, "data-message warning")); } }
 }
 
-function hrSummary(id, month) {
-  const box = hrSectionBox("summary", `خلاصهٔ ${faDigits(month)}`), sc = hrScore(id, month), att = hr.data.attendance[`${id}|${month}`], rev = hr.data.reviews[`${id}|${month}`], v = hrVariable(id, month);
+function hrProfileCard(id, month, sc) {
+  const s = hrPerson(id), p = hrProfile(id), card = el("section", undefined, "hr-profile"); card.id = "hr-sec-summary";
+  const top = el("div", undefined, "hr-profile-top"), who = el("div", undefined, "hr-who");
+  const av = el("span", String(s.name || "؟").trim().charAt(0), "hr-avatar"); av.setAttribute("aria-hidden", "true");
+  const txt = el("div", undefined, "hr-who-text"); txt.append(el("h2", s.name), el("p", [p.title || "جایگاه ثبت نشده", units[s.unit] || ""].filter(Boolean).join(" · "), "hr-role"));
+  const chips = el("ul", undefined, "hr-meta"), sup = p.supervisor ? staffName(p.supervisor) : "";
+  for (const [t, cls] of [[p.status || "فعال", (p.status || "فعال") === "فعال" ? "is-ok" : "is-warn"], [p.contract, ""], [hrTenure(p.hireDate) ? `${hrTenure(p.hireDate)} سابقه` : "", ""], [p.hireDate ? `از ${faDigits(p.hireDate)}` : "", ""], [sup ? `سرپرست: ${sup}` : "", ""]]) if (t) chips.append(el("li", t, cls));
+  txt.append(chips); who.append(av, txt);
+  const side = el("div", undefined, "hr-profile-side"), ms = hrMonthSelect(month, m => { hrState.month = m; renderHrdesk(); }); ms.id = "hr-month"; ms.setAttribute("aria-label", "ماه کارتابل");
+  side.append(hrFlag(sc.score), ms);
+  top.append(who, side); card.append(top);
+  // نوار کارنامهٔ ماه: کار ثبت‌شده در پنل، نظم و ارزیابی (بدون مبلغ)
+  const w = hrWork(id, month), att = hr.data.attendance[`${id}|${month}`], rev = hr.data.reviews[`${id}|${month}`], pct = (a, b) => b ? `${faDigits(Math.round(100 * a / b))}٪` : "—";
   const evs = Object.values(hr.data.events).filter(e => e.staffId === id && String(e.date).startsWith(month) && HR_DISCIPLINE[e.kind]);
-  const tiles = el("div", undefined, "demo-metrics");
-  const tile = (label, value, foot) => { const d = el("div", undefined, "demo-metric"); d.append(el("span", label), el("strong", value)); if (foot) d.append(el("small", foot)); tiles.append(d); };
-  tile("امتیاز کارنامه", sc.score == null ? "—" : faDigits(sc.score), sc.total ? `${faDigits(sc.covered)} از ${faDigits(sc.total)} وزن داده دارد` : "شاخص تعریف نشده");
-  tile("حضور", att ? `${faDigits(att.lateCount || 0)} تأخیر` : "—", att ? `${faDigits(att.absences || 0)} غیبت · ${faDigits(att.leaveDays || 0)} مرخصی` : "ثبت نشده");
-  tile("تشویقی / انضباطی", `${faDigits(evs.filter(e => HR_DISCIPLINE[e.kind] === "plus").length)} / ${faDigits(evs.filter(e => HR_DISCIPLINE[e.kind] === "minus").length)}`, "همین ماه");
-  tile("ارزیابی کیفی", rev?.rating ? `${faDigits(rev.rating)} از ۵` : "—", rev ? "ثبت شده" : "ثبت نشده");
-  tile("سهم عملکرد", v.ceil ? frMoneyHr(v.amount) : "—", v.ceil ? `از سقف ${frMoneyHr(v.ceil)}` : "سقف تعیین نشده");
-  box.append(tiles);
-  const ms = hrMonthSelect(month, m => { hrState.month = m; renderHrdesk(); }); ms.id = "hr-month";
-  box.append(labelled("ماه کارتابل", ms));
+  const dl = el("dl", undefined, "hr-stats");
+  for (const [k, v, sub] of [
+    ["امتیاز شاخص‌ها", sc.score == null ? "—" : faDigits(sc.score), sc.total ? `${faDigits(sc.covered)} از ${faDigits(sc.total)} وزن داده دارد` : "شاخص تعریف نشده"],
+    ["لید", faDigits(w.leads || 0), w.leads ? `${pct(w.result, w.leads)} دارای نتیجه` : "در این ماه"],
+    ["نوبت", faDigits(w.booked || 0), w.past ? `حضور ${pct(w.came, w.past)}` : "در این ماه"],
+    ["پیگیری", w.due ? `${faDigits(w.fuDone)} از ${faDigits(w.due)}` : "—", w.late ? `${faDigits(w.late)} عقب` : "سررسیدهٔ ماه"],
+    ["نظم", att ? `${faDigits(att.lateCount || 0)} تأخیر` : "—", att ? `${faDigits(att.absences || 0)} غیبت` : "ثبت نشده"],
+    ["ارزیابی", rev?.rating ? `${faDigits(rev.rating)} از ۵` : "—", `${faDigits(evs.filter(e => HR_DISCIPLINE[e.kind] === "plus").length)} تشویقی · ${faDigits(evs.filter(e => HR_DISCIPLINE[e.kind] === "minus").length)} انضباطی`],
+  ]) { const d = el("div"); d.append(el("dt", k), el("dd", v), el("small", sub)); dl.append(d); }
+  card.append(dl);
+  return card;
+}
+
+// روند شش ماه (همان شمارش کارنامهٔ عملکرد)
+function hrTrend(id) {
+  const box = hrSectionBox("trend", "روند شش ماه", "کار ثبت‌شده در پنل و امتیاز شاخص‌ها در هر ماه. داوری هر ماه جدا و با دست‌کم ۵ مورد است.");
+  const labels = ["ماه", "لید / دارای نتیجه", "نوبت / حضور", "پیگیری انجام / سررسید", "امتیاز شاخص‌ها", "وضعیت"], pct = (a, b) => b ? `${faDigits(Math.round(100 * a / b))}٪` : "—";
+  const rows = hrMonths(6).map(m => {
+    const w = hrWork(id, m), sc = hrScore(id, m).score, r = typeof perfPersonRatio === "function" ? perfPersonRatio(w) : null, b = sc != null ? hrBand(sc) : perfBand(r);
+    return hrRow([faDigits(m), `${faDigits(w.leads || 0)} / ${pct(w.result, w.leads)}`, `${faDigits(w.booked || 0)} / ${pct(w.came, w.past)}`, `${faDigits(w.fuDone || 0)} / ${faDigits(w.due || 0)}`, sc == null ? "—" : `${faDigits(sc)} از ۱۰۰`,
+      b ? perfFlag(b, LIVE_BAND_TEXT[b]) : perfFlag("", (w.leads || w.booked || w.due) ? "نمونه کم" : "داده ندارد")], labels, b ? `band-${b}` : "");
+  });
+  box.append(hrTable(labels, rows, "hr-trend")); return box;
+}
+
+// ───── جمع‌بندی و پیشنهاد تصمیم برای هر نفر: از عددها به نتیجه و اقدام (حقوق و دریافتی در تحلیل نمی‌آید)
+function hrInsights(id, month) {
+  const out = [], s = hrPerson(id), p = hrProfile(id), w = hrWork(id, month), sc = hrScore(id, month), att = hr.data.attendance[`${id}|${month}`];
+  const prev = hrMonths(4).slice(1).map(m => hrScore(id, m).score), pct = (a, b) => Math.round(100 * a / b);
+  const add = (level, title, why, act) => out.push({ level, title, why, act });
+  if (!(hr.data.kpis[id] || []).length) add("mid", "شاخص‌های این نفر تعریف نشده است", "بدون شاخص، امتیاز کارنامه و سهم عملکرد ساخته نمی‌شود و داوری فقط به کار ثبت‌شده در پنل محدود می‌ماند.", `از زبانهٔ «کارنامه» الگوی شاخص ${units[s.unit] || "بخش"} را اضافه کنید و هدف و وزن را با شرح وظایف همین نفر تطبیق دهید.`);
+  if (sc.score != null && sc.score < 80) {
+    const weak = sc.rows.filter(r => r.ach != null && r.k.weight > 0).sort((a, b) => a.ach - b.ach).slice(0, 2);
+    const names = weak.map(r => `«${r.k.title}» ${faDigits(Math.round(r.ach * 100))}٪`).join(" و ");
+    add(sc.score < 70 ? "high" : "mid", sc.score < 70 ? "امتیاز کارنامه زیر حد قابل قبول است" : "امتیاز کارنامه زیر نظر است", `امتیاز ${faDigits(sc.score)} از ۱۰۰ است${names ? `؛ بیشترین عقب‌ماندگی در ${names} تحقق است` : ""}.${sc.covered < sc.total ? ` فقط ${faDigits(sc.covered)} از ${faDigits(sc.total)} وزن شاخص‌ها داده دارد؛ مقدارهای خالی را هم پر کنید.` : ""}`,
+      sc.score < 70 ? `روی ${weak[0] ? `«${weak[0].k.title}»` : "شاخص ضعیف"} یک هدف هفتگی مشخص با او بگذارید و هفتهٔ بعد مرور کنید. زیر ${faDigits(hrVariable(id, month).min)} سهم عملکرد این ماه صفر می‌شود؛ این را شفاف به او بگویید.` : `دلیل عقب‌ماندگی ${weak[0] ? `«${weak[0].k.title}»` : ""} را با او بررسی کنید تا ماه بعد به محدودهٔ مرتب برسد.`);
+  }
+  if (!String(p.duties || "").trim()) add("low", "شرح وظایف ثبت نشده است", "شاخص‌ها باید به خط‌های شرح وظایف وصل باشند تا روشن باشد هر عدد از کدام کار می‌آید.", "در زبانهٔ «جایگاه و سابقه» شرح وظایف را خط‌به‌خط بنویسید.");
+  if (w.leads >= PERF_MIN_N && w.result / w.leads < 0.8) add(w.result / w.leads < 0.63 ? "high" : "mid", "ثبت نتیجهٔ تماس عقب است", `از ${faDigits(w.leads)} لید این ماه فقط ${faDigits(pct(w.result, w.leads))}٪ نتیجهٔ تماس دارد؛ هدف ۹۰٪ است. لید بی‌نتیجه یعنی پیگیری بعدی گم می‌شود.`, "هر صبح صف «بدون نتیجه» با او مرور شود و قاعدهٔ تماس اول تا ۲۴ ساعت سخت‌گیرانه اجرا شود. اگر حجم لید بیش از ظرفیت است، بخشی به کارشناس دیگر برود.");
+  if (w.past >= PERF_MIN_N && w.came / w.past < 0.45) add("mid", "نوبت‌هایش کم به حضور می‌رسد", `حضور نوبت‌های او ${faDigits(pct(w.came, w.past))}٪ است؛ نرخ سند ۵۵٪ است.`, "تماس تأیید یک روز پیش از نوبت را از او بخواهید و ده تماس اخیرش را بشنوید تا ببینید بیمار با تعهد کافی نوبت می‌گیرد یا نه.");
+  if (w.due >= PERF_MIN_N && w.late >= 3) add(w.fuDone / w.due < 0.7 ? "high" : "mid", "پیگیری‌های سررسیده عقب مانده است", `${faDigits(w.late)} پیگیری از ${faDigits(w.due)} پیگیری سررسیدهٔ ماه انجام نشده است.`, "اول ببینید بار کار بیش از ظرفیت است یا ترتیب کارها؛ اگر بار زیاد است، تقسیم پرونده‌ها را تغییر دهید، وگرنه برنامهٔ روزانه با او بچینید.");
+  if (att && (att.lateCount || 0) > 2) add((att.lateCount || 0) > 5 ? "high" : "mid", "تأخیر بیش از حد مجاز", `${faDigits(att.lateCount)} بار تأخیر در این ماه ثبت شده است؛ حد مجاز ۲ بار است.`, "گفت‌وگوی رودررو و ثبت «تذکر شفاهی» در زبانهٔ «نظم و ارزیابی»؛ اگر ماه بعد تکرار شد، مطابق آیین‌نامه اخطار کتبی.");
+  if (att && (att.absences || 0) >= 2) add("mid", "غیبت ثبت شده است", `${faDigits(att.absences)} روز غیبت در این ماه.`, "علت را بپرسید و اگر موجه نیست، در موارد انضباطی ثبت کنید.");
+  const last = [sc.score, ...prev].filter(x => x != null);
+  if (last.length >= 3 && last[0] < last[1] && last[1] < last[2]) add("high", "سه ماه پیاپی افت امتیاز", `امتیاز از ${faDigits(last[2])} به ${faDigits(last[0])} رسیده است.`, "جلسهٔ مربیگری با هدف مشخص برای ماه بعد بگذارید و نتیجه را در گزارش کیفی همین ماه بنویسید.");
+  if (sc.score != null && sc.score >= 100 && prev[0] != null && prev[0] >= 100) add("good", "دو ماه پیاپی بالاتر از هدف", `امتیاز این ماه ${faDigits(sc.score)} و ماه قبل ${faDigits(prev[0])} است.`, "تشویق کتبی ثبت کنید و او را برای آموزش همکاران یا مسئولیت بیشتر در نظر بگیرید.");
+  else if (sc.score != null && sc.score >= 80 && !out.some(x => x.level === "high")) add("good", "در مسیر هدف", `امتیاز ${faDigits(sc.score)} از ۱۰۰ است.`, "روال فعلی را حفظ کنید؛ نیاز به اقدام ویژه نیست.");
+  if (!w.leads && !w.booked && !w.due && !(hr.data.kpiValues[`${id}|${month}`] && Object.keys(hr.data.kpiValues[`${id}|${month}`]).length)) add("low", "کار این نفر در پنل دیده نمی‌شود", "این ماه هیچ لید، نوبت، پیگیری یا مقدار شاخص دستی برای او ثبت نشده است. این یعنی نبود داده، نه لزوماً نبود کار.", "یا کار او در پنل ثبت شود، یا شاخص دستی ماهانه تعریف و هر ماه پر شود.");
+  const order = { high: 0, mid: 1, low: 2, good: 3 };
+  return out.sort((a, b) => order[a.level] - order[b.level]);
+}
+const HR_LEVEL = { high: ["red", "فوری"], mid: ["amber", "مهم"], low: ["", "پیشنهاد"], good: ["green", "خوب"] };
+function hrInsightBox(id, month) {
+  const box = el("section", undefined, "hr-insight"); box.id = "hr-sec-insight";
+  const list = hrInsights(id, month), urgent = list.filter(x => x.level === "high").length;
+  box.append(el("h3", "جمع‌بندی و پیشنهاد"));
+  box.append(el("p", urgent ? `${faDigits(urgent)} موضوع فوری برای ${faDigits(month)} هست؛ اول همین‌ها را تصمیم بگیرید.` : list.some(x => x.level === "mid") ? "موضوع فوری نیست، اما چند مورد برای بهتر شدن کار هست." : "کار این ماه در مسیر است.", "hr-insight-lead"));
+  const ol = el("ol", undefined, "hr-insight-list");
+  for (const x of list) {
+    const [band, label] = HR_LEVEL[x.level], li = el("li", undefined, `lvl-${x.level}`);
+    const head = el("div", undefined, "hr-insight-head"); head.append(perfFlag(band, label), el("strong", x.title));
+    li.append(head, el("p", x.why, "hr-insight-why")); const a = el("p", undefined, "hr-insight-act"); a.append(el("b", "پیشنهاد: "), document.createTextNode(x.act)); li.append(a); ol.append(li);
+  }
+  box.append(ol);
   return box;
 }
+
 const frMoneyHr = v => typeof frMoney === "function" ? `${frMoney(v)} ریال` : `${faDigits(v)} ریال`;
 
 function hrResume(id) {
-  const p = hrProfile(id), box = hrSectionBox("resume", "رزومه و جایگاه"), form = el("form", undefined, "bt-form hr-form"), g = el("div", undefined, "bt-grid");
+  const p0 = hrProfile(id);
+  if (!hrState.edit && p0.staffId) {
+    const box = hrSectionBox("resume", "رزومه و جایگاه"), dl = el("dl", undefined, "hr-dl");
+    const lines = v => { const ul = el("ul", undefined, "hr-lines"); for (const x of String(v || "").split("\n").map(y => y.trim()).filter(Boolean)) ul.append(el("li", x)); return ul.children.length ? ul : el("span", "—", "muted"); };
+    for (const [k, v, multi] of [["جایگاه سازمانی", p0.title], ["سرپرست مستقیم", p0.supervisor ? staffName(p0.supervisor) : ""], ["نوع همکاری", p0.contract], ["شروع همکاری", p0.hireDate ? faDigits(p0.hireDate) : ""], ["تحصیلات", p0.education], ["شرح وظایف", p0.duties, true], ["مهارت‌ها و گواهی‌ها", p0.skills, true], ["سوابق کاری پیشین", p0.prevJobs, true], ["خلاصهٔ رزومه", p0.resume, true]]) {
+      const d = el("div", undefined, multi ? "hr-dl-wide" : ""); const dd = el("dd"); dd.append(multi ? lines(v) : document.createTextNode(v || "—")); d.append(el("dt", k), dd); dl.append(d);
+    }
+    box.append(dl, action("ویرایش رزومه و جایگاه", () => { hrState.edit = true; renderHrdesk(); }, "text-button hr-edit"));
+    return box;
+  }
+  const p = p0, box = hrSectionBox("resume", "رزومه و جایگاه"), form = el("form", undefined, "bt-form hr-form"), g = el("div", undefined, "bt-grid");
   const f = {
     title: textInput(p.title, 80), supervisor: staffSelect(p.supervisor || "", "بدون سرپرست"), contract: hrSelect(["", ...HR_CONTRACT].map(x => ({ id: x, name: x || "انتخاب کنید" })), p.contract || ""),
     hireDate: textInput(p.hireDate ? faDigits(p.hireDate) : "", 10), status: hrSelect(HR_STATUS, p.status || "فعال"), education: textInput(p.education, 120),
@@ -176,15 +263,18 @@ function hrResume(id) {
   field(g, "جایگاه سازمانی", f.title); field(g, "سرپرست مستقیم", f.supervisor); field(g, "نوع همکاری", f.contract); field(g, "تاریخ شروع همکاری", f.hireDate); field(g, "وضعیت", f.status); field(g, "تحصیلات", f.education);
   field(g, "شرح وظایف (هر وظیفه یک خط؛ شاخص‌ها به همین خط‌ها وصل می‌شوند)", f.duties, true); field(g, "مهارت‌ها و گواهی‌ها", f.skills, true); field(g, "سوابق کاری پیشین (هر مورد یک خط: سازمان، نقش، مدت)", f.prevJobs, true); field(g, "خلاصهٔ رزومه", f.resume, true);
   form.append(g, submitButton("ثبت رزومه و جایگاه"));
+  if (p0.staffId) form.append(action("انصراف", () => { hrState.edit = false; renderHrdesk(); }, "text-button hr-cancel"));
   form.addEventListener("submit", e => { e.preventDefault(); hrGuard(() => {
     const hire = normalizeDigits(f.hireDate.value).trim(); if (hire && !hrDateOk(hire)) throw new Error("تاریخ شروع را مثل ۱۴۰۳/۰۲/۱۰ بنویسید.");
     const old = hr.data.profiles[id]; hr.data.profiles[id] = { ...(old || {}), staffId: id, title: f.title.value.trim(), supervisor: f.supervisor.value, contract: f.contract.value, hireDate: hire, status: f.status.value, education: f.education.value.trim(), skills: f.skills.value.trim(), prevJobs: f.prevJobs.value.trim(), duties: f.duties.value.trim(), resume: f.resume.value.trim(), by: hrMe(), at: new Date().toISOString() };
     if (!old && hire && !Object.values(hr.data.events).some(x => x.staffId === id && x.kind === "استخدام")) { const eid = hrId("hr-ev"); hr.data.events[eid] = { id: eid, staffId: id, date: hire, kind: "استخدام", text: f.title.value.trim(), by: hrMe() }; }
-    hrSave(); renderHrdesk(); message("hrdesk-status", "رزومه و جایگاه ثبت شد.");
+    hrState.edit = false; hrSave(); renderHrdesk(); message("hrdesk-status", "رزومه و جایگاه ثبت شد.");
   }); });
   box.append(form); return box;
 }
 
+// فرم‌های افزودن بسته می‌مانند تا کارتابل خلوت باشد؛ بعد از خطا یا برای آزمون باز می‌شوند.
+function hrFold(title, node) { const d = el("details", undefined, "hr-fold"); d.append(el("summary", title), node); return d; }
 function hrEventForm(id, kinds, label) {
   const form = el("form", undefined, "bt-form hr-inline"), g = el("div", undefined, "bt-grid"), kind = hrSelect(kinds, kinds[0]), date = textInput(faDigits(hrToday()), 10), text = textInput("", 300);
   field(g, "نوع", kind); field(g, "تاریخ", date); field(g, "شرح", text, true); form.append(g, submitButton(label));
@@ -204,7 +294,7 @@ function hrEventList(id, pred, empty) {
 }
 function hrHistory(id) {
   const box = hrSectionBox("history", "سابقه در سازمان", "استخدام، تغییر جایگاه، ترفیع، دوره‌های آموزشی و ترک همکاری.");
-  box.append(hrEventList(id, e => HR_HISTORY.includes(e.kind), "هنوز رویدادی ثبت نشده است."), hrEventForm(id, HR_HISTORY, "افزودن به سابقه")); return box;
+  box.append(hrEventList(id, e => HR_HISTORY.includes(e.kind), "هنوز رویدادی ثبت نشده است."), hrFold("افزودن رویداد به سابقه", hrEventForm(id, HR_HISTORY, "افزودن به سابقه"))); return box;
 }
 
 function hrActivity(id) {
@@ -251,7 +341,7 @@ function hrKpi(id, month) {
     const t = hrNum(target.value), w = hrNum(weight.value); if (title.value.trim().length < 2) throw new Error("نام شاخص را بنویسید."); if (!Number.isFinite(t) || t < 0) throw new Error("هدف باید عدد نامنفی باشد."); if (!Number.isFinite(w) || w <= 0 || w > 100) throw new Error("وزن بین ۱ تا ۱۰۰ است.");
     list.push({ id: hrId("kpi"), title: title.value.trim(), source: src.value, target: t, weight: w, dir: HR_SOURCES[src.value][1], duty: duty.value }); hrSave(); renderHrdesk(); message("hrdesk-status", "شاخص اضافه شد.");
   }); });
-  box.append(form); return box;
+  box.append(hrFold("افزودن شاخص تازه", form)); return box;
 }
 
 function hrVariableBox(id, month) {
@@ -318,7 +408,7 @@ function hrAttendance(id, month) {
 function hrDiscipline(id) {
   const box = hrSectionBox("discipline", "تشویقی و انضباطی");
   const kinds = Object.keys(HR_DISCIPLINE), pick = e => !!HR_DISCIPLINE[e.kind];
-  box.append(hrEventList(id, pick, "موردی ثبت نشده است."), hrEventForm(id, kinds, "ثبت مورد")); return box;
+  box.append(hrEventList(id, pick, "موردی ثبت نشده است."), hrFold("ثبت مورد تشویقی یا انضباطی", hrEventForm(id, kinds, "ثبت مورد"))); return box;
 }
 
 function hrReview(id, month) {

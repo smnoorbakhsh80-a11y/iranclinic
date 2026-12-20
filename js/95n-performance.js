@@ -23,7 +23,7 @@ const perfState = { month: "", open: "" };
 {
   const rep = ALL_HUBS.find(h => h.id === "reports");
   if (rep && !rep.v.includes("performance")) { rep.v.splice(rep.v.indexOf("targets") + 1, 0, "performance"); for (const g of rep.g || []) if (g[1].includes("targets")) g[1].splice(g[1].indexOf("targets") + 1, 0, "performance"); }
-  TAB_LABEL.performance = "کارنامهٔ عملکرد"; titles.performance = "کارنامهٔ عملکرد"; permViews.performance = "*";
+  TAB_LABEL.performance = "کارنامهٔ بخش‌ها"; titles.performance = "کارنامهٔ بخش‌ها"; permViews.performance = "*";
   if (typeof SUB_ICON === "object") SUB_ICON.performance = "users";
 }
 
@@ -102,7 +102,6 @@ function renderPerformance() {
   const root = byId("performance-root"); if (!root) return;
   const months = perfMonths(), month = perfState.month = months.includes(perfState.month) ? perfState.month : months[0], boss = targetsIsManager();
   root.replaceChildren();
-  if (perfState.open) { perfPersonCard(root, perfState.open, month); return; }
 
   const bar = el("div", undefined, "perf-bar"), lab = el("label", undefined, "perf-month"), sel = el("select"); sel.id = "perf-month";
   for (const m of months) { const o = el("option", faDigits(m)); o.value = m; o.selected = m === month; sel.append(o); }
@@ -151,23 +150,10 @@ function renderPerformance() {
     root.append(box);
   }
 
-  // ۳) کارنامهٔ افراد
+  // ۳) کارنامهٔ افراد به «منابع انسانی ← کارتابل و کارنامهٔ پرسنل» رفت (درخواست مدیر ۱۴۰۵/۰۹/۲۹)
   const pBox = el("section", undefined, "perf-block"); pBox.id = "perf-people";
-  pBox.append(el("h3", "کارنامهٔ افراد"), el("p", "فقط کار ثبت‌شده در پنل. «داده ندارد» یعنی کار این فرد هنوز در پنل ثبت نمی‌شود، نه اینکه کاری نکرده است. با کمتر از ۵ مورد داوری نمی‌شود.", "muted"));
-  const unitName = { callcenter: "کال‌سنتر", reception: "پذیرش", room: "هماهنگی عمل", support: "پشتیبانی", nutrition: "تغذیه", marketing: "بازاریابی", finance: "مالی", beauty: "زیبایی" };
-  const pct = (a, b) => b ? `${faDigits(Math.round(100 * a / b))}٪` : "—";
-  const ptrs = perfPeople(month).map(p => {
-    const parts = perfParts(p);
-    // داوری فقط با دست‌کم PERF_MIN_N مورد؛ هدف فردی تماس دارای نتیجه ۹۰٪ (همان کارت تصمیم امروز)
-    const ratio = perfPersonRatio(p), band = perfBand(ratio);
-    const tr = el("tr", undefined, band ? `perf-row band-${band}` : parts.length ? "perf-row" : "perf-row is-empty");
-    const st = el("td"); st.dataset.label = "وضعیت"; st.append(band ? perfFlag(band, LIVE_BAND_TEXT[band]) : perfFlag("", parts.length ? "نمونه کم برای داوری" : "داده ندارد"));
-    const open = action(p.name, () => { perfState.open = p.id || p.name; renderPerformance(); window.scrollTo(0, 0); }, "row-open perf-open");
-    const nameTd = el("td", undefined, "perf-metric"); nameTd.dataset.label = "نام"; nameTd.append(open);
-    tr.append(nameTd, perfCell(unitName[p.unitId] || "—", "بخش"), perfCell(p.stage || "—", "مرحله در استراتژی"), perfCell(parts.join("؛ ") || "داده ندارد", "کار ثبت‌شده در پنل"), st);
-    return tr;
-  }).sort((a, b) => perfRank(a) - perfRank(b));
-  pBox.append(perfTable(["نام", "بخش", "مرحله در استراتژی", "کار ثبت‌شده در پنل", "وضعیت"], ptrs, "perf-people"));
+  pBox.append(el("h3", "کارنامهٔ افراد"), el("p", "کارنامهٔ هر نفر، با جمع‌بندی و پیشنهاد تصمیم، در «منابع انسانی» است.", "muted"),
+    action("رفتن به کارنامهٔ افراد", () => { if (typeof hrState === "object") hrState.open = ""; navigateToView("hrdesk"); }, "refresh-button perf-to-hr"));
   root.append(pBox);
 
   // ۴) شاخص‌های سند که هنوز از پنل شمرده نمی‌شوند
@@ -197,39 +183,4 @@ function perfParts(p) {
   if (p.booked) parts.push(`${faDigits(p.booked)} نوبت${p.past ? ` · حضور ${pct(p.came, p.past)}` : ""}`);
   if (p.due) parts.push(`${faDigits(p.fuDone)} از ${faDigits(p.due)} پیگیری سررسیده انجام شد${p.late ? ` · ${faDigits(p.late)} عقب` : ""}`);
   return parts;
-}
-function perfLastMonths(month, n = 6) {
-  let [y, m] = month.split("/").map(Number); const out = [];
-  for (let i = 0; i < n; i++) { out.push(`${y}/${String(m).padStart(2, "0")}`); if (--m < 1) { m = 12; y--; } }
-  return out;
-}
-function perfPersonCard(root, key, month) {
-  const find = mm => perfPeople(mm).find(p => p.id === key || p.name === key);
-  const me = find(month) || { name: staffName(key) || key, leads: 0, booked: 0, due: 0 };
-  root.append(action("بازگشت به فهرست", () => { perfState.open = ""; renderPerformance(); }, "text-button cc-back perf-back"));
-  const band = perfBand(perfPersonRatio(me)), head = el("header", undefined, "perf-person-head"), who = el("div");
-  who.append(el("h2", me.name), el("p", [PERF_UNIT_NAME[me.unitId] || "", me.stage ? `مرحله در استراتژی: ${me.stage}` : ""].filter(Boolean).join(" · ") || "بخش ثبت نشده", "muted"));
-  head.append(who, band ? perfFlag(band, LIVE_BAND_TEXT[band]) : perfFlag("", perfParts(me).length ? "نمونه کم برای داوری" : "داده ندارد"));
-  root.append(head);
-  const box = el("section", undefined, "perf-block"); box.id = "perf-person-trend";
-  box.append(el("h3", "روند شش ماه"), el("p", "کار ثبت‌شده در پنل در هر ماه. داوری هر ماه جدا و با دست‌کم ۵ مورد است.", "muted"));
-  const hasHr = typeof hrScore === "function" && targetsIsManager() && me.id && staff.some(s => s.id === me.id);
-  const labels = ["ماه", "لید", "دارای نتیجه", "نوبت", "حضور", "پیگیری انجام / سررسید", ...(hasHr ? ["امتیاز شاخص‌ها"] : []), "وضعیت"];
-  const pct = (a, b) => b ? `${faDigits(Math.round(100 * a / b))}٪` : "—";
-  const trs = perfLastMonths(month).map(mm => {
-    const p = find(mm) || { leads: 0, result: 0, booked: 0, came: 0, past: 0, due: 0, fuDone: 0 }, b = perfBand(perfPersonRatio(p)), tr = el("tr", undefined, b ? `perf-row band-${b}` : "perf-row");
-    const cells = [faDigits(mm), faDigits(p.leads || 0), pct(p.result, p.leads), faDigits(p.booked || 0), pct(p.came, p.past), `${faDigits(p.fuDone || 0)} / ${faDigits(p.due || 0)}`];
-    if (hasHr) { const sc = hrScore(me.id, mm).score; cells.push(sc == null ? "—" : `${faDigits(sc)} از ۱۰۰`); }
-    cells.forEach((c, i) => tr.append(perfCell(c, labels[i])));
-    const st = el("td"); st.dataset.label = "وضعیت"; st.append(b ? perfFlag(b, LIVE_BAND_TEXT[b]) : perfFlag("", (p.leads || p.booked || p.due) ? "نمونه کم" : "داده ندارد")); tr.append(st);
-    return tr;
-  });
-  box.append(perfTable(labels, trs, "perf-person")); root.append(box);
-  if (hasHr) {
-    const k = el("section", undefined, "perf-block"); k.id = "perf-person-kpi";
-    const sc = hrScore(me.id, month);
-    k.append(el("h3", "شاخص‌های شرح وظایف"), el("p", sc.rows.length ? `امتیاز ${faDigits(month)}: ${sc.score == null ? "هنوز داده‌ای نیست" : `${faDigits(sc.score)} از ۱۰۰`} · ${faDigits(sc.rows.length)} شاخص تعریف شده` : "هنوز شاخصی برای این نفر در کارتابل پرسنل تعریف نشده است.", "muted"));
-    k.append(action("باز کردن کارتابل پرسنل", () => { hrState.open = me.id; hrState.month = month; navigateToView("hrdesk"); }, "refresh-button perf-to-hr"));
-    root.append(k);
-  }
 }

@@ -9,7 +9,7 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await run(`window.__e=[];addEventListener('error',e=>__e.push(e.message));1`);
 
     stage = 'register';
-    assert.ok(await run(`ALL_HUBS.find(h=>h.id==='reports').v.includes('performance')&&permViews.performance==='*'&&TAB_LABEL.performance==='کارنامهٔ عملکرد'`)); pass('page sits in the reports hub and is manager-only');
+    assert.ok(await run(`ALL_HUBS.find(h=>h.id==='reports').v.includes('performance')&&permViews.performance==='*'&&TAB_LABEL.performance==='کارنامهٔ بخش‌ها'`)); pass('page sits in the reports hub and is manager-only');
 
     stage = 'units';
     // شش لید ساختگی بی‌نتیجه برای یک کارشناس این ماه
@@ -25,7 +25,9 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     assert.match(await run(`document.querySelector('#perf-units tr[data-key="کال‌سنتر|درصد تماس دارای نتیجه"]').className`), /band-red/); pass('rate far below target shows «فوری»');
 
     stage = 'people';
-    const ppl = await run(`[...document.querySelectorAll('#perf-people tbody tr')].map(r=>({cls:r.className,txt:r.textContent}))`);
+    await run(`hrState.open='';navigateToView('hrdesk')`); await wait(300);
+    const ppl = await run(`[...document.querySelectorAll('#hrdesk-root .hr-list tbody tr')].map(r=>({cls:r.className,txt:r.textContent}))`);
+    await run(`navigateToView('performance')`); await wait(200);
     assert.ok(/band-red/.test(ppl[0].cls) && ppl[0].txt.includes('لید')); pass('person with many result-less leads is listed first as «فوری»');
     assert.ok(ppl.some(p => /داده ندارد/.test(p.txt))); pass('people without panel data say so instead of being judged');
 
@@ -45,16 +47,11 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     assert.ok(await run(`!/حقوق|دستمزد|پاداش/.test(byId('performance-root').textContent.replace('این صفحه هیچ دادهٔ حقوق، دستمزد یا پاداشی ندارد.',''))`)); pass('no pay or bonus wording on the page');
     assert.ok(await run(`!byId('performance-root').textContent.includes('0912000097')`)); pass('no phone numbers on the page');
 
-    stage = 'person card';
+    stage = 'people moved';
     await run(`navigateToView('performance')`); await wait(300);
-    await run(`document.querySelector('#perf-people .perf-open').click()`); await wait(300);
-    assert.ok(await run(`!!byId('perf-person-trend') && !byId('perf-people') && byId('perf-person-trend').querySelectorAll('tbody tr').length===6`)); pass('clicking a name opens the person card with six months');
-    assert.ok(await run(`!!document.querySelector('#performance-root .perf-back') && !!byId('perf-person-kpi')`)); pass('person card has back link and personnel-file link for manager');
-    await run(`document.querySelector('#perf-person-kpi .perf-to-hr').click()`); await wait(400);
-    assert.ok(await run(`document.querySelector('.view.active').id==='view-hrdesk' && !!document.querySelector('#hrdesk-root .hr-back')`)); pass('link opens that person in the personnel cartable');
-    await run(`hrState.open='';navigateToView('performance')`); await wait(300);
-    await run(`document.querySelector('#performance-root .perf-back').click()`); await wait(300);
-    assert.ok(await run(`!!byId('perf-people')`)); pass('back returns to the list');
+    assert.ok(await run(`!byId('perf-people').querySelector('table') && !!byId('perf-people').querySelector('.perf-to-hr')`)); pass('people scorecard moved to HR; link from the units page');
+    await run(`byId('perf-people').querySelector('.perf-to-hr').click()`); await wait(300);
+    assert.ok(await run(`document.querySelector('.view.active').id==='view-hrdesk'`)); pass('link opens the HR scorecard');
 
     stage = 'mobile';
     await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
