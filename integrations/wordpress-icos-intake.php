@@ -2,7 +2,10 @@
 /**
  * Plugin Name: ICOS – بارگذاری مدارک بیمار
  * Description: فرم بارگذاری مدارک قبل از عمل با لینک اختصاصی هر بیمار (?t=…) و سرویس خصوصی برای پرتال کلینیک.
- * Version: 1.0.0
+ * Version: 1.1.0
+ *
+ * نوبت‌گیری: کد کوتاه [icos_booking] نوبت‌های خالی پرتال را داخل برگه نشان می‌دهد (قاب به /book پرتال)؛ درخواست‌ها به صورت نگه‌داشتن موقت ۴۸ ساعته در پرتال می‌نشینند و پذیرش تأیید می‌کند.
+ *   نشانی پرتال را با فیلتر icos_booking_origin عوض کنید؛ پیش‌فرض https://portal.doctoriranmanesh.com
  *
  * نصب: این فایل را در wp-content/plugins/icos-intake/ بگذارید و فعال کنید؛ برگه‌ای با کد کوتاه [icos_upload] بسازید
  * (نشانی آن را در پرتال «مدارک دریافتی از سایت ← تنظیمات» وارد کنید).
@@ -20,6 +23,13 @@ const ICOS_MAX = 10485760;
 function icos_dir() { $u = wp_upload_dir(); $d = trailingslashit($u['basedir']) . 'icos-intake-private'; if (!is_dir($d)) { wp_mkdir_p($d); file_put_contents("$d/.htaccess", "Require all denied\nDeny from all\n"); file_put_contents("$d/index.html", ''); } return $d; }
 function icos_digits($v) { return preg_replace('/\D/', '', strtr((string) wp_unslash($v), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9'])); }
 function icos_valid_token($t) { return is_string($t) && preg_match('/^[A-Za-z0-9_-]{24,64}$/', $t); }
+
+add_shortcode('icos_booking', function () {
+  $origin = esc_url(apply_filters('icos_booking_origin', 'https://portal.doctoriranmanesh.com'));
+  $id = 'icos-book-' . wp_unique_id();
+  $js = 'window.addEventListener("message",function(e){if(e.origin!==' . wp_json_encode(untrailingslashit($origin)) . ')return;var h=e.data&&e.data.icosBookHeight;if(h>0){var f=document.getElementById(' . wp_json_encode($id) . ');if(f)f.style.height=Math.min(h+8,2000)+"px";}});';
+  return '<iframe id="' . esc_attr($id) . '" src="' . esc_url(trailingslashit($origin) . 'book') . '" title="نوبت‌گیری" loading="lazy" style="width:100%;height:560px;border:0;display:block" referrerpolicy="no-referrer"></iframe><script>' . $js . '</script>';
+});
 
 add_shortcode('icos_upload', function () {
   // دو حالت: با لینک اختصاصی (?t=...) یا بدون لینک با شمارهٔ موبایل و کد ملی؛ پرتال مدرک را با همین دو به پروندهٔ بیمار وصل می‌کند.

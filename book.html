@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>نوبت‌گیری · کلینیک دکتر ایرانمنش</title>
+  <link rel="stylesheet" href="book.css">
+</head>
+<body>
+  <main class="bk" id="bk">
+    <section id="bk-pick">
+      <h1>نوبت خالی را ببینید و رزرو کنید</h1>
+      <p class="bk-muted">خدمت، روز و ساعت را انتخاب کنید. بعد از ثبت، پذیرش کلینیک برای تأیید نهایی با شما تماس می‌گیرد.</p>
+      <h2>۱. خدمت</h2>
+      <div id="bk-services" class="bk-chips" role="group" aria-label="خدمت"></div>
+      <div id="bk-daybox" hidden>
+        <h2>۲. روز</h2>
+        <div id="bk-days" class="bk-chips" role="group" aria-label="روز"></div>
+      </div>
+      <div id="bk-timebox" hidden>
+        <h2>۳. ساعت</h2>
+        <div id="bk-times" class="bk-chips" role="group" aria-label="ساعت"></div>
+      </div>
+      <p id="bk-empty" class="bk-note" hidden>برای این خدمت نوبت خالی آنلاین نیست. لطفاً با کلینیک تماس بگیرید.</p>
+      <p id="bk-load" class="bk-muted">در حال دریافت نوبت‌های خالی…</p>
+    </section>
+
+    <form id="bk-form" novalidate hidden>
+      <h2>۴. مشخصات شما</h2>
+      <p id="bk-sel" class="bk-sel"></p>
+      <label>نام و نام خانوادگی
+        <input id="bk-name" name="name" autocomplete="name" maxlength="60" required>
+      </label>
+      <label>شمارهٔ موبایل
+        <input id="bk-phone" name="phone" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="۰۹۱۲۱۲۳۴۵۶۷" required>
+      </label>
+      <label>توضیح (اختیاری)
+        <textarea id="bk-note" name="note" rows="2" maxlength="200"></textarea>
+      </label>
+      <label class="bk-trap" aria-hidden="true">وب‌سایت
+        <input id="bk-trap" name="website" tabindex="-1" autocomplete="off">
+      </label>
+      <button class="bk-go" type="submit">ثبت درخواست نوبت</button>
+      <button id="bk-back" class="bk-link" type="button">تغییر زمان</button>
+      <p id="bk-msg" class="bk-msg" role="alert"></p>
+    </form>
+
+    <section id="bk-done" class="bk-okbox" hidden>
+      <h2>درخواست شما ثبت شد</h2>
+      <p id="bk-done-text"></p>
+      <p class="bk-muted">این زمان تا ۴۸ ساعت برای شما نگه داشته می‌شود. پذیرش برای تأیید نهایی با شما تماس می‌گیرد.</p>
+    </section>
+  </main>
+  <script src="book.js"></script>
+</body>
+</html>

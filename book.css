@@ -1,0 +1,28 @@
+@font-face { font-family: Vazirmatn; src: url("fonts/Vazirmatn-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Vazirmatn; src: url("fonts/Vazirmatn-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+:root { --navy: #1f3a60; --navy-dark: #172c49; --soft: #eaf0f7; --line: #dfe4ec; --ink: #1c2330; --muted: #4b5363; --ok: #1f7a4d; --danger: #b42318; }
+* { box-sizing: border-box; }
+body { margin: 0; background: transparent; color: var(--ink); font: 15px/1.9 Vazirmatn, Tahoma, sans-serif; }
+[hidden] { display: none !important; }
+.bk { max-width: 640px; margin: 0 auto; padding: 12px 8px 20px; }
+h1 { margin: 0 0 6px; font-size: 21px; color: var(--navy); }
+h2 { margin: 18px 0 8px; font-size: 16px; color: var(--navy); }
+.bk-muted { color: var(--muted); margin: 0 0 8px; }
+.bk-note { background: var(--soft); border-radius: 8px; padding: 10px 12px; }
+.bk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bk-chip { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.bk-chip:hover { border-color: var(--navy); }
+.bk-chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; }
+form { display: grid; gap: 12px; }
+label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+input, textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+input:focus, textarea:focus, .bk-chip:focus-visible, .bk-go:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.bk-trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.bk-sel { margin: 0; padding: 10px 12px; background: var(--soft); border-radius: 8px; font-weight: 700; color: var(--navy); }
+.bk-go { min-height: 46px; border: 0; border-radius: 8px; background: var(--navy); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.bk-go:hover { background: var(--navy-dark); }
+.bk-go:disabled { opacity: .6; cursor: progress; }
+.bk-link { border: 0; background: none; color: var(--navy); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.bk-msg { margin: 0; min-height: 1.6em; color: var(--danger); }
+.bk-okbox { border: 1px solid var(--ok); border-radius: 12px; padding: 14px 18px; background: #f1faf5; }
+.bk-okbox h2 { margin-top: 0; color: var(--ok); }

@@ -87,6 +87,9 @@ ASSET_TYPES = {
     "/patient": ("patient.html", "text/html; charset=utf-8"),
     "/patient.js": ("patient.js", "text/javascript; charset=utf-8"),
     "/patient.css": ("patient.css", "text/css; charset=utf-8"),
+    "/book": ("book.html", "text/html; charset=utf-8"),
+    "/book.js": ("book.js", "text/javascript; charset=utf-8"),
+    "/book.css": ("book.css", "text/css; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/icons/icon-192.png": ("icons/icon-192.png", "image/png"),
@@ -180,7 +183,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95j-v2.js", "js/95k-fin-fixes.js", "js/95l-live.js", "js/95m-live-spread.js", "js/95n-performance.js", "js/96-hr.js", "js/96b-strategy.js",
+    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95i2-site-booking.js", "js/95j-v2.js", "js/95k-fin-fixes.js", "js/95l-live.js", "js/95m-live-spread.js", "js/95n-performance.js", "js/96-hr.js", "js/96b-strategy.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -203,9 +206,18 @@ def _asset_version(name):
     return digest
 
 
+SITE_ORIGIN_RE = re.compile(r"https://[a-z0-9.-]+(?::\d{1,5})?")
+
+
+def _book_csp():
+    """صفحهٔ /book فقط داخل سایت‌های کلینیک (CLINIC_SITE_ORIGINS؛ پیش‌فرض doctoriranmanesh.com) در قاب باز می‌شود؛ بقیهٔ سیاست‌ها همان پیش‌فرض است."""
+    origins = [o for o in os.environ.get("CLINIC_SITE_ORIGINS", "https://doctoriranmanesh.com https://www.doctoriranmanesh.com").split() if SITE_ORIGIN_RE.fullmatch(o)]
+    return SECURITY_HEADERS["Content-Security-Policy"].replace("frame-ancestors 'none'", "frame-ancestors " + (" ".join(origins) or "'none'"))
+
+
 def _versioned_index(body):
     text = body.decode("utf-8")
-    text = re.sub(r'(src|href)="((?:js/[\w.-]+\.js)|styles\.css|patient\.(?:js|css))"', lambda m: f'{m.group(1)}="{m.group(2)}?v={_asset_version(m.group(2))}"', text)
+    text = re.sub(r'(src|href)="((?:js/[\w.-]+\.js)|styles\.css|patient\.(?:js|css)|book\.(?:js|css))"', lambda m: f'{m.group(1)}="{m.group(2)}?v={_asset_version(m.group(2))}"', text)
     return text.encode("utf-8")
 
 
@@ -1553,7 +1565,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(payload)))
         for name, value in SECURITY_HEADERS.items():
-            if name == "Cache-Control" and extra_headers and "Cache-Control" in extra_headers:
+            if extra_headers and name in extra_headers:
                 continue
             if name == "Content-Security-Policy" and _nb_origin():
                 value = value + f"; frame-src {_nb_origin()}"
@@ -2023,6 +2035,9 @@ class PortalHandler(BaseHTTPRequestHandler):
         except OSError:
             self._send(500, "فایل رابط کاربری خوانده نشد.", "text/plain; charset=utf-8")
             return
+        if name == "book.html":
+            self._send(200, _versioned_index(body), content_type, {"Content-Security-Policy": _book_csp(), "X-Frame-Options": []})
+            return
         if name in ("index.html", "patient.html"):
             self._send(200, _versioned_index(body), content_type)
             return
@@ -2049,6 +2064,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
             "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload", "/api/patient/book", "/api/patient/cancel", "/api/patient/journey", "/api/patient/message",
             "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots", "/api/patient/surveys",
+            "/api/patient/site-book", "/api/patient/site-requests/update",
             "/api/audit", "/api/brief/send",
         }
         if path not in allowed_paths:
@@ -2482,6 +2498,9 @@ class PortalHandler(BaseHTTPRequestHandler):
         if portal is None:
             self._send(503, json.dumps({"error": "پنل بیماران فعال نیست."}, ensure_ascii=False), js)
             return
+        if path == "/api/patient/site-slots":  # عمومی و بدون دادهٔ شخصی؛ برای صفحهٔ /book داخل سایت
+            self._send(200, json.dumps(portal.site_slots(), ensure_ascii=False), js)
+            return
         if path == "/api/patient/me":
             pid = portal.session(self._cookie(PATIENT_COOKIE))
             if not pid:
@@ -2492,7 +2511,10 @@ class PortalHandler(BaseHTTPRequestHandler):
         if not self._patient_staff():
             self._send(403, json.dumps({"error": "دسترسی ندارید."}, ensure_ascii=False), js)
             return
-        if path == "/api/patient/sync-state":
+        if path == "/api/patient/site-requests":
+            status = dict(parse_qsl(urlsplit(self.path).query)).get("status", "new")
+            self._send(200, json.dumps(portal.site_requests(status), ensure_ascii=False), js)
+        elif path == "/api/patient/sync-state":
             self._send(200, json.dumps(portal.sync_state()), js)
         elif path == "/api/patient/surveys":
             self._send(200, json.dumps(portal.surveys(), ensure_ascii=False), js)
@@ -2561,6 +2583,15 @@ class PortalHandler(BaseHTTPRequestHandler):
                     rid = portal.add_request(pid, "doc", {"fileId": saved["id"], "mime": saved["mime"], "size": saved["size"], "fileName": saved["name"], "docType": payload.get("docType")})
                 self._send(200, json.dumps({"id": rid}), js)
                 return
+            if path == "/api/patient/site-book":  # عمومی: صفحهٔ /book داخل سایت؛ نگه‌داشتن موقت نوبت تا تأیید پذیرش
+                out = portal.site_book(self._client(), payload.get("name"), payload.get("phone"), payload.get("service"), payload.get("day"), payload.get("time"), payload.get("note", ""), payload.get("website", ""))
+                if getattr(self, "store", None) and out["id"] != "ok":
+                    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    alert = {"id": f"site-alert-{out['id']}", "to": "role:reception", "title": "درخواست نوبت از سایت", "sub": f"{out['service']} · {out['day']} ساعت {out['time']}",
+                             "view": "appointments", "kind": "auto", "job": "site_booking", "at": at, "status": "open"}
+                    self.store.push("site-booking", [{"c": "internal.autoAlerts", "id": alert["id"], "d": alert}])
+                self._send(200, json.dumps(out, ensure_ascii=False), js)
+                return
             if not self._patient_staff():
                 raise patient_portal.PortalError("دسترسی ندارید.", 403)
             if path == "/api/patient/sync":
@@ -2571,6 +2602,10 @@ class PortalHandler(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(portal.set_surveys(payload.get("items") or {}), ensure_ascii=False), js)
             elif path == "/api/patient/slots":
                 self._send(200, json.dumps(portal.set_slots(payload.get("items") or [])), js)
+            elif path == "/api/patient/site-requests/update":
+                u = self._user()
+                portal.site_update(payload.get("id"), payload.get("status"), (u or {}).get("username", "manager"))
+                self._send(200, json.dumps({"ok": True}), js)
             elif path == "/api/patient/requests/update":
                 u = self._user()
                 portal.update_request(payload.get("id"), payload.get("status"), (u or {}).get("username", "manager"), payload.get("reply", ""), payload.get("expect"))

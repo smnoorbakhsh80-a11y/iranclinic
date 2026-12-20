@@ -257,6 +257,43 @@ class Model(unittest.TestCase):
         self.assertFalse(pp.cancellable("2026-01-02", "09:59", now))
         self.assertFalse(pp.cancellable("bad", "10:00", now))
 
+    def test_site_booking_hold_limits_cancel_and_expiry(self):
+        """نوبت‌گیری از سایت: ساعت خالی دیده می‌شود، درخواست ساعت را نگه می‌دارد، تله و سقف‌ها کار می‌کنند، لغو ساعت را آزاد می‌کند و بعد از ۴۸ ساعت خودکار آزاد می‌شود."""
+        import datetime
+        day = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        self.p.set_slots([{"service": "surgery", "day": day, "time": t, "place": "مطب"} for t in ("10:00", "10:30", "11:00", "11:30")] + [{"service": "postop", "day": day, "time": "09:00"}])
+        shown = self.p.site_slots()
+        self.assertEqual({x["service"] for x in shown["items"]}, {"surgery"})  # ویزیت بعد از عمل در سایت نیست
+        self.assertEqual(len(shown["items"]), 4)
+        self.assertNotIn("person", json.dumps(shown))
+        bad = [("", PHONE, "surgery"), ("علی رضایی", "123", "surgery"), ("علی رضایی", PHONE, "postop")]
+        for name, phone, svc in bad:
+            with self.assertRaises(pp.PortalError):
+                self.p.site_book("1.1.1.1", name, phone, svc, day, "10:00")
+        trap = self.p.site_book("1.1.1.1", "ربات", PHONE, "surgery", day, "10:00", "", "http://x")
+        self.assertEqual(trap["id"], "ok")
+        self.assertEqual(len(self.p.site_slots()["items"]), 4)  # تله چیزی نگه نمی‌دارد
+        out = self.p.site_book("1.1.1.1", "علی رضایی", PHONE, "surgery", day, "10:00", "تماس عصر")
+        self.assertEqual(len(self.p.site_slots()["items"]), 3)
+        with self.assertRaises(pp.PortalError) as c:
+            self.p.site_book("2.2.2.2", "نفر دیگر", "09120000009", "surgery", day, "10:00")
+        self.assertEqual(c.exception.status, 409)
+        self.p.site_book("1.1.1.1", "علی رضایی", PHONE, "surgery", day, "10:30")
+        with self.assertRaises(pp.PortalError) as c:  # سقف دو درخواست باز برای یک شماره
+            self.p.site_book("3.3.3.3", "علی رضایی", PHONE, "surgery", day, "11:00")
+        self.assertEqual(c.exception.status, 429)
+        rows = self.p.site_requests()
+        self.assertEqual(len(rows), 2)
+        self.p.site_update(out["id"], "cancelled", "reception")
+        self.assertEqual(len(self.p.site_slots()["items"]), 3)  # ساعت آزاد شد
+        with self.assertRaises(pp.PortalError):
+            self.p.site_update(out["id"], "confirmed")
+        other = [r for r in rows if r["id"] != out["id"]][0]
+        self.p.db.execute("UPDATE site_bookings SET created=? WHERE id=?", (time.time() - 49 * 3600, other["id"]))
+        self.p.db.commit()
+        self.assertEqual(len(self.p.site_slots()["items"]), 4)  # بعد از ۴۸ ساعت خودکار آزاد شد
+        self.assertEqual(self.p.site_requests("expired")[0]["id"], other["id"])
+
     def test_patient_picks_published_slot_once(self):
         """دور هشتم: بیمار از زمان‌های خالیِ منتشرشده انتخاب می‌کند؛ یک زمان به دو نفر نمی‌رسد و تأیید فقط یک بار ثبت می‌شود."""
         import datetime

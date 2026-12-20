@@ -32,6 +32,14 @@ MAX_OTP_SENDS = 4  # در هر ۱۵ دقیقه برای هر شماره
 MAX_OPEN_REQUESTS = 10
 MAX_SLOTS = 4000
 REQUEST_KINDS = {"booking", "doc", "message"}
+# نوبت‌گیری عمومی از سایت (بدون ورود): خدمت‌های قابل رزرو، مدت رزرو موقت تا تأیید تلفنی پذیرش و سقف‌ها.
+SITE_SERVICES = ("surgery", "therapy", "ampoule", "nutrition", "beauty")
+SITE_HOLD_SECONDS = 48 * 3600
+SITE_MAX_OPEN = 60          # درخواست تأییدنشدهٔ هم‌زمان در کل
+SITE_PER_IP_HOUR = 5
+SITE_PER_PHONE_OPEN = 2
+SITE_PER_PHONE_DAY = 3
+SITE_DAYS_AHEAD = 21
 # مسیر من (فاز C): وزن و چک‌لیست روزانه که خود بیمار ثبت می‌کند؛ فقط برای خود او نمایش داده می‌شود.
 HABITS = {"water": "۸ لیوان آب", "protein": "پروتئین هر وعده", "vitamin": "مکمل و ویتامین", "walk": "۳۰ دقیقه پیاده‌روی", "slow": "آرام غذا خوردن و جدا نوشیدن"}
 # نظرسنجی‌های پرس‌لاین: نشانی را مدیر در پنل کارکنان تعیین می‌کند؛ هیچ شناسه‌ای از بیمار به نشانی اضافه نمی‌شود.
@@ -106,6 +114,8 @@ class PatientPortal:
             CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, person_id TEXT NOT NULL, service TEXT NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, place TEXT, status TEXT NOT NULL, created REAL NOT NULL, cancelled REAL);
             CREATE TABLE IF NOT EXISTS journey (person_id TEXT NOT NULL, day TEXT NOT NULL, weight REAL, habits TEXT NOT NULL DEFAULT '[]', updated REAL NOT NULL, PRIMARY KEY (person_id, day));
             CREATE UNIQUE INDEX IF NOT EXISTS bookings_slot ON bookings(service, day, time) WHERE status='booked';
+            CREATE TABLE IF NOT EXISTS site_bookings (id TEXT PRIMARY KEY, booking_id TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, service TEXT NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, place TEXT, note TEXT, status TEXT NOT NULL, created REAL NOT NULL, handled_by TEXT, handled_at REAL, ip_h TEXT);
+            CREATE INDEX IF NOT EXISTS site_bookings_status ON site_bookings(status, created);
             """
         )
 
@@ -511,6 +521,87 @@ class PatientPortal:
     def check_quota(self, person_id, kind="doc"):
         with self._lock:
             self._quota(person_id, kind)
+
+    # ── نوبت‌گیری عمومی از سایت (بدون ورود) ─────────────────────
+    # بیمار از صفحهٔ /book (داخل سایت) نوبت خالی را می‌بیند و با نام و موبایل درخواست می‌دهد. ساعت همان لحظه برای دیگران بسته می‌شود
+    # (رزرو موقت)، ولی نوبتِ قطعی وقتی است که پذیرش تلفنی تأیید و در پنل اصلی ثبت کند. تأییدنشده بعد از ۴۸ ساعت آزاد می‌شود.
+    def _site_expire(self):
+        """زیر قفل صدا زده شود."""
+        now = time.time()
+        with self.db:
+            for sid, bid in self.db.execute("SELECT id, booking_id FROM site_bookings WHERE status='new' AND created<?", (now - SITE_HOLD_SECONDS,)).fetchall():
+                self.db.execute("UPDATE bookings SET status='cancelled' WHERE id=?", (bid,))
+                self.db.execute("UPDATE site_bookings SET status='expired', handled_at=? WHERE id=?", (now, sid))
+            self.db.execute("DELETE FROM site_bookings WHERE status!='new' AND created<?", (now - 90 * 86400,))
+
+    def site_slots(self):
+        """نوبت‌های خالی ۲۱ روز آینده برای بازدیدکنندهٔ سایت: فقط خدمت، روز، ساعت و محل؛ هیچ دادهٔ شخصی نیست."""
+        with self._lock:
+            self._site_expire()
+        data = self.open_slots("")
+        today = datetime.date.fromisoformat(tehran_now()[0])
+        last = (today + datetime.timedelta(days=SITE_DAYS_AHEAD)).isoformat()
+        items = [{"service": x["service"], "day": x["day"], "time": x["time"], "place": x.get("place", "")} for x in data["items"] if x["service"] in SITE_SERVICES and x["day"] <= last]
+        return {"updated": data["updated"], "services": {k: SERVICES[k] for k in SITE_SERVICES}, "items": items}
+
+    def site_book(self, ip, name, phone, service, day, at, note="", trap=""):
+        if str(trap or "").strip():  # فیلد تلهٔ ربات‌ها: انسان آن را نمی‌بیند؛ بی‌صدا موفق وانمود می‌شود و چیزی ثبت نمی‌شود
+            return {"id": "ok", "service": "", "day": str(day or ""), "time": str(at or "")}
+        name = re.sub(r"\s+", " ", _text(name, 80))
+        phone = norm_phone(phone)
+        service, day, at = str(service or ""), str(day or ""), str(at or "")
+        if not 2 <= len(name) <= 60 or re.search(r"[<>/\\{}\[\]@:;=\d]", name):
+            raise PortalError("نام و نام خانوادگی را درست بنویسید.")
+        if not PHONE.match(phone):
+            raise PortalError("شمارهٔ موبایل را با ۰۹ و ۱۱ رقم بنویسید.")
+        if service not in SITE_SERVICES or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not re.fullmatch(r"\d{2}:\d{2}", at):
+            raise PortalError("خدمت، روز و ساعت را انتخاب کنید.")
+        if _past(day, at):
+            raise PortalError("زمان انتخاب‌شده گذشته است؛ زمان آینده را انتخاب کنید.")
+        note = _text(note, 200)
+        slot = next((x for x in self.site_slots()["items"] if x["service"] == service and x["day"] == day and x["time"] == at), None)
+        if not slot:
+            raise PortalError("این زمان دیگر خالی نیست؛ زمان دیگری انتخاب کنید.", 409)
+        ip_h, now = self._h("siteip", ip), time.time()
+        with self._lock:
+            if self.db.execute("SELECT count(*) FROM site_bookings WHERE ip_h=? AND created>?", (ip_h, now - 3600)).fetchone()[0] >= SITE_PER_IP_HOUR:
+                raise PortalError("تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.", 429)
+            if self.db.execute("SELECT count(*) FROM site_bookings WHERE phone=? AND status='new'", (phone,)).fetchone()[0] >= SITE_PER_PHONE_OPEN:
+                raise PortalError("برای این شماره دو درخواست در انتظار تأیید دارید؛ پذیرش با شما تماس می‌گیرد.", 429)
+            if self.db.execute("SELECT count(*) FROM site_bookings WHERE phone=? AND created>?", (phone, now - 86400)).fetchone()[0] >= SITE_PER_PHONE_DAY:
+                raise PortalError("برای این شماره امروز چند درخواست ثبت شده است؛ با پذیرش تماس بگیرید.", 429)
+            if self.db.execute("SELECT count(*) FROM site_bookings WHERE status='new'").fetchone()[0] >= SITE_MAX_OPEN:
+                raise PortalError("ظرفیت نوبت‌گیری آنلاین فعلاً پر است؛ با کلینیک تماس بگیرید.", 429)
+            sid, bid = secrets.token_hex(8), secrets.token_hex(8)
+            try:
+                with self.db:
+                    self.db.execute("INSERT INTO bookings (id, person_id, service, day, time, place, status, created) VALUES (?,?,?,?,?,?,?,?)", (bid, f"site:{sid}", service, day, at, slot.get("place", ""), "booked", now))
+                    self.db.execute("INSERT INTO site_bookings (id, booking_id, name, phone, service, day, time, place, note, status, created, ip_h) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (sid, bid, name, phone, service, day, at, slot.get("place", ""), note, "new", now, ip_h))
+            except sqlite3.IntegrityError:
+                raise PortalError("همین حالا کس دیگری این ساعت را گرفت؛ زمان دیگری انتخاب کنید.", 409)
+        return {"id": sid, "service": SERVICES[service], "day": day, "time": at}
+
+    def site_requests(self, status="new"):
+        with self._lock:
+            self._site_expire()
+            where, args = ("WHERE status=?", (status,)) if status in ("new", "confirmed", "cancelled", "expired") else ("", ())
+            rows = self.db.execute(f"SELECT id, name, phone, service, day, time, place, note, status, created FROM site_bookings {where} ORDER BY created DESC LIMIT 300", args).fetchall()
+        return [{"id": r[0], "name": r[1], "phone": r[2], "service": r[3], "day": r[4], "time": r[5], "place": r[6] or "", "note": r[7] or "", "status": r[8], "created": r[9]} for r in rows]
+
+    def site_update(self, sid, status, by=""):
+        """تأیید (نوبت در پنل اصلی ثبت شد) یا لغو (ساعت دوباره برای همه آزاد می‌شود)؛ فقط از وضعیت «تازه»."""
+        if status not in ("confirmed", "cancelled"):
+            raise PortalError("وضعیت معتبر نیست.")
+        with self._lock, self.db:
+            row = self.db.execute("SELECT booking_id, status FROM site_bookings WHERE id=?", (str(sid or ""),)).fetchone()
+            if not row:
+                raise PortalError("درخواست پیدا نشد.", 404)
+            if row[1] != "new":
+                raise PortalError("این درخواست قبلاً رسیدگی شده است.", 409)
+            if status == "cancelled":
+                self.db.execute("UPDATE bookings SET status='cancelled' WHERE id=?", (row[0],))
+            self.db.execute("UPDATE site_bookings SET status=?, handled_by=?, handled_at=? WHERE id=?", (status, _text(by, 60), time.time(), sid))
+        return {"status": status}
 
     # ── سمت کارکنان ──────────────────────────────────────────
     def requests(self, status="new", limit=500):
