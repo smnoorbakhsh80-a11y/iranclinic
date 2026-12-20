@@ -255,6 +255,7 @@ function r8FreeSlots(days = 21) {
 }
 async function r8PublishSlots(force) {
   if (!r8CanBook() || r8Pub.busy || (!force && Date.now() - r8Pub.at < 600000)) return;
+  if (!(typeof storeState === "object" && storeState.ready)) return; // دادهٔ ذخیره‌شده هنوز نیامده: فهرست خالی نفرستیم تا نوبت‌های خالیِ منتشرشده پاک نشود
   r8Pub.busy = true;
   try { const items = r8FreeSlots(), sig = JSON.stringify(items); if (force || sig !== r8Pub.sig) { await ppPost("/api/patient/slots", { items }); r8Pub.sig = sig; } }
   catch (e) { console.warn("انتشار نوبت‌های خالی:", e.message); } finally { r8Pub.busy = false; r8Pub.at = Date.now(); }

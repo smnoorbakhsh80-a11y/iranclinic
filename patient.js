@@ -42,9 +42,7 @@
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
     if (!me.postop) for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
     postopUi(me); journeyUi(me); careUi(me);
-    const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
-    const docs = $("pp-docs"); docs.replaceChildren();
-    for (const d of me.docs || []) docs.append(li(`${d.type} · ${d.status}`, d.note ? `علت: ${d.note}` : ""));
+    docsUi(me);
     const club = $("pp-club"); club.replaceChildren();
     if (me.club) {
       const g = document.createElement("dl"); g.className = "pp-club";
@@ -259,18 +257,39 @@
   });
 
 
-  $("pp-upload").addEventListener("submit", async e => {
-    e.preventDefault(); const file = $("pp-file").files[0], btn = e.submitter;
-    if (!file) return say("pp-upload-msg", "فایل را انتخاب کنید.", true);
-    btn.disabled = true; say("pp-upload-msg", "در حال آماده‌سازی و ارسال…");
+  // مدارک: همهٔ انواع در یک صفحه؛ هر ردیف وضعیت خودش را دارد و با انتخاب فایل همان‌جا ارسال می‌شود.
+  const DOC_STATE = { "تأییدشده": "ok", "ردشده": "bad", "منتظر بررسی": "wait", "بدون پرونده": "wait" };
+  function docsUi(me) {
+    const list = $("pp-doclist"), busy = new Set([...list.querySelectorAll("li.busy")].map(x => x.dataset.type));
+    list.replaceChildren();
+    for (const [key, name] of Object.entries(me.docTypes || {})) {
+      const sent = (me.docs || []).filter(d => d.type === name).at(-1);                                   // آخرین مدرک همین نوع که کارکنان دیده‌اند
+      const queued = (me.requests || []).some(r => r.kind === "doc" && r.docType === key && r.status === "new"); // رسیده، هنوز وارد پروندهٔ کارکنان نشده
+      const st = queued && !sent ? "wait" : sent ? DOC_STATE[sent.status] || "wait" : "none";
+      const label = queued && !sent ? "ارسال شد؛ در صف بررسی" : sent ? (sent.status === "ردشده" ? "رد شد" + (sent.note ? ` · علت: ${sent.note}` : "") : sent.status === "تأییدشده" ? "تأیید شد" : "ارسال شد؛ در انتظار بررسی") : "هنوز ارسال نشده";
+      const li = document.createElement("li"); li.className = `pp-doc pp-doc-${st}`; li.dataset.type = key;
+      const head = document.createElement("div"), t = document.createElement("strong"), small = document.createElement("small");
+      t.textContent = name; small.textContent = label; head.append(t, small);
+      const pick = document.createElement("label"), input = document.createElement("input"), btn = document.createElement("span");
+      pick.className = "pp-pick"; input.type = "file"; input.hidden = true; input.accept = "application/pdf,image/jpeg,image/png,image/webp";
+      input.setAttribute("aria-label", `انتخاب فایل ${name}`); btn.textContent = st === "none" ? "انتخاب فایل" : st === "bad" ? "ارسال دوباره" : "ارسال فایل دیگر";
+      pick.append(btn, input);
+      input.addEventListener("change", () => uploadDoc(key, name, input, li, small));
+      li.append(head, pick); if (busy.has(key)) li.classList.add("busy");
+      list.append(li);
+    }
+  }
+  async function uploadDoc(key, name, input, li, small) {
+    const file = input.files[0]; if (!file) return;
+    li.classList.add("busy"); input.disabled = true; small.textContent = "در حال ارسال…"; say("pp-upload-msg", "");
     try {
       const ready = await ppCompress(file);
       if (ready.size > 10 * 1024 * 1024) throw Error("حجم فایل بیشتر از ۱۰ مگابایت است.");
-      await api("/api/patient/upload", { docType: $("pp-doctype").value, mime: ready.type, fileName: ready.name, contentBase64: ready.b64 });
-      $("pp-file").value = ""; say("pp-upload-msg", "مدرک رسید و در صف بررسی است."); await refresh();
-    } catch (err) { say("pp-upload-msg", err.message, true); }
-    finally { btn.disabled = false; }
-  });
+      await api("/api/patient/upload", { docType: key, mime: ready.type, fileName: ready.name, contentBase64: ready.b64 });
+      say("pp-upload-msg", `«${name}» رسید و در صف بررسی است.`);
+    } catch (err) { say("pp-upload-msg", `«${name}»: ${err.message}`, true); }
+    finally { li.classList.remove("busy"); await refresh(); }
+  }
 
   $("pp-logout").addEventListener("click", logout);
   refresh();

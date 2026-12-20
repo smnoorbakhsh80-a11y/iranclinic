@@ -92,18 +92,33 @@ async function patientSync() {
   const wait = setInterval(() => { if (!ready()) return; clearInterval(wait); patientSync(); setInterval(patientSync, 10 * 60 * 1000); }, 3000);
 })();
 
+// مدرکی که بیمار در پنل بیمار بارگذاری کرده، به پروندهٔ خودش در پنل اصلی می‌نشیند (منتظر بررسی) و درخواستش بسته می‌شود.
+// تکراری نمی‌شود: receive با شناسهٔ pp-<درخواست> رد می‌کند.
+async function ppMoveDocs(rows) {
+  let moved = 0;
+  for (const x of rows.filter(x => x.kind === "doc" && x.status === "new")) {
+    try { if (intake.receive({ id: `pp-${x.id}`, portalPerson: x.personId, fileId: x.fileId, docType: x.docType, mime: x.mime, size: x.size, fileName: x.fileName, receivedAt: new Date(x.created * 1000).toISOString() })) moved++; await ppPost("/api/patient/requests/update", { id: x.id, status: "done", reply: "رسید؛ پس از بررسی نتیجه همین‌جا دیده می‌شود." }); x.status = "done"; }
+    catch (e) { x.error = e.message; }
+  }
+  if (moved) document.dispatchEvent(new Event("change"));
+  return moved;
+}
+// بدون اینکه کسی صفحهٔ «مدارک» را باز کند، هر دو دقیقه مدارک تازهٔ بیماران وارد پرونده‌ها می‌شود (فقط مرورگر کارکنان پذیرش، نوبت‌دهی و پشتیبانی).
+let ppPulling = false;
+async function ppPullDocs() {
+  if (!ppStaff() || ppPulling || !(typeof storeState === "object" && storeState.ready)) return 0;
+  ppPulling = true;
+  try { const r = await fetch("/api/patient/requests?status=new", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return 0; const j = await r.json().catch(() => []); return Array.isArray(j) ? await ppMoveDocs(j) : 0; }
+  catch { return 0; } finally { ppPulling = false; }
+}
+setInterval(ppPullDocs, 2 * 60 * 1000); setTimeout(ppPullDocs, 8000);
+
 async function ppLoad() {
   if (session.demo) { patientPortal.rows = []; patientPortal.error = "در اجرای دمو پنل بیمار به سرور وصل نیست."; return; }
   try {
     const r = await fetch(`/api/patient/requests?status=${patientPortal.status}`, { credentials: "same-origin", cache: "no-store" }), j = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(j.error || "خواندن درخواست‌ها ناموفق بود.");
-    // مدرک تازه مستقیم به صف «مدارک» می‌رود و درخواستش بسته می‌شود.
-    let moved = 0;
-    for (const x of j.filter(x => x.kind === "doc" && x.status === "new")) {
-      try { if (intake.receive({ id: `pp-${x.id}`, portalPerson: x.personId, fileId: x.fileId, docType: x.docType, mime: x.mime, size: x.size, fileName: x.fileName, receivedAt: new Date(x.created * 1000).toISOString() })) moved++; await ppPost("/api/patient/requests/update", { id: x.id, status: "done", reply: "رسید؛ پس از بررسی نتیجه همین‌جا دیده می‌شود." }); x.status = "done"; }
-      catch (e) { x.error = e.message; }
-    }
-    if (moved) document.dispatchEvent(new Event("change"));
+    const moved = await ppMoveDocs(j);
     patientPortal.rows = j; patientPortal.error = moved ? `${faDigits(moved)} مدرک تازه به صف «مدارک سایت» رفت.` : "";
   } catch (e) { patientPortal.rows = []; patientPortal.error = session.demo ? "در اجرای دمو پنل بیمار به سرور وصل نیست." : e.message; }
   if (intakeState.tab === "portal") renderIntake();

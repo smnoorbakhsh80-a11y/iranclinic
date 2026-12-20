@@ -47,6 +47,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--navy); outl
 .pp-list small { color: var(--muted); font-size: 13px; }
 .pp-list .pp-empty { color: var(--muted); }
 
+.pp-doclist li.pp-doc { grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.pp-doc > div { display: grid; gap: 2px; min-width: 0; }
+.pp-doc small { overflow-wrap: anywhere; }
+.pp-doc-ok small { color: var(--ok); }
+.pp-doc-bad small { color: var(--danger); }
+.pp-doc-wait small { color: #8a5a00; }
+.pp-pick { display: inline-grid; place-items: center; min-height: 44px; min-width: 120px; padding: 0 14px; border: 1px solid var(--navy); border-radius: 8px; background: #fff; color: var(--navy); font-weight: 700; cursor: pointer; }
+.pp-doc-none .pp-pick, .pp-doc-bad .pp-pick { background: var(--navy); color: #fff; }
+.pp-pick:hover { background: var(--navy-soft); color: var(--navy); }
+.pp-pick:focus-within { outline: 2px solid var(--navy); outline-offset: 2px; }
+.pp-doc.busy .pp-pick { opacity: .55; cursor: progress; pointer-events: none; }
+
 .pp-club { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 8px; }
 .pp-club div { background: var(--navy-soft); border-radius: 8px; padding: 10px 12px; min-width: 0; }
 .pp-club dd { overflow-wrap: anywhere; }
@@ -56,6 +68,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--navy); outl
 @media (max-width: 480px) {
   .pp-form { grid-template-columns: 1fr; }
   .pp-card { padding: 16px; }
+  .pp-doclist li.pp-doc { grid-template-columns: 1fr; }
+  .pp-pick { width: 100%; }
 }
 
 .pp-top { color: #edf4ff; background: #111d33; }

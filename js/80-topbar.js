@@ -11,6 +11,13 @@ function myNotifications() {
     if (r.status === "done" && r.from === unit && r.doneAt) out.push({ id: `rd:${r.id}`, at: r.doneAt, text: `ارجاع شما به ${units[r.to]} انجام شد: ${person(r.personId)}${r.result ? ` · ${r.result}` : ""}`, go: () => { refState.open = r.id; refState.to = "sent"; navigateToView("referrals"); } }); }
   for (const l of typeof myInbox === "function" ? myInbox().filter(letterUnread) : []) out.push({ id: `l:${l.id}:${letterLastAt(l)}`, at: letterLastAt(l), text: `نامه: ${l.subject} · از ${staffName(l.thread.at(-1)?.from || l.from)}`, go: () => { lettersState.box = "inbox"; lettersState.open = l.id; navigateToView("letters"); } });
   for (const t of typeof tasks === "object" ? tasks : []) if (t.status !== "done" && t.assignees.includes(me) && t.createdBy !== me) out.push({ id: `t:${t.id}`, at: t.createdAt, text: `کار تازه از ${staffName(t.createdBy)}: ${t.title}`, go: () => openTask(t.id) });
+  // مدرک تازه‌ای که بیمار از پنل بیمار فرستاده: فقط برای کارشناس کال‌سنترِ مسئول همان بیمار (مالک آخرین لیدش).
+  for (const x of typeof intake === "object" ? intake.data.docs : []) {
+    if (x.source !== "portal" || !x.personId || (x.status !== "pending" && x.status !== "unmatched")) continue;
+    const lead = demo.state.leads.filter(l => l.personId === x.personId).at(-1), mine = typeof leadsMyOwner === "function" ? leadsMyOwner() : "";
+    if (!lead?.owner || mine !== lead.owner) continue;
+    out.push({ id: `d:${x.id}`, at: x.receivedAt, text: `مدرک تازه از پنل بیمار: ${person(x.personId)} · ${intake.docTypes.find(t => t.id === x.docType)?.name || "مدرک"}`, go: () => { const c = x.caseId && demo.state.cases.find(k => k.id === x.caseId); if (c && typeof openCase === "function") openCase(c.id); else navigateToView(x.status === "unmatched" ? "intake" : "patientfiles"); } });
+  }
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 {
