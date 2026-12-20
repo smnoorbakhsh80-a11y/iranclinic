@@ -46,6 +46,9 @@ function storeFind(coll, id) {
   return map.get(id) ?? -1;
 }
 function storeApply(ch, roots) {
+  // «برنامهٔ نوبت‌دهی» تا کسی در همین مرورگر آن را نساخته در مدل نیست؛ بدون ساختنش رکورد سرور هیچ‌وقت در مرورگرهای دیگر نمی‌نشست
+  // (نوبت‌های خالی پنل بیمار صفر منتشر می‌شد). فقط وقتی سرور رکوردی دارد ساخته می‌شود، پس چیزی خالی به سرور برنمی‌گردد.
+  if (ch.c === "demo.state.bookingSchedule" && !demo.state.bookingSchedule) { demo.state.bookingSchedule = { rows: [], closed: [] }; roots?.set(ch.c, demo.state.bookingSchedule); }
   const coll = roots ? roots.get(ch.c) : storeRoots().find(([n]) => n === ch.c)?.[1]; if (!coll) return false;
   if (Array.isArray(coll)) {
     if (ch.id === "__all__") { if (!ch.del && Array.isArray(ch.d)) coll.splice(0, coll.length, ...ch.d); storeIndex?.delete(coll); return true; }
