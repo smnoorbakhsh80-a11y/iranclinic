@@ -4388,3 +4388,78 @@ html:root body #surgery-calendar .calendar-day.filled :is(a, span, small, b) { c
 html:root body #surgery-calendar .calendar-day.filled::after { display: none; }
 /* رنگ بیمارستان روی قاب کامل روز می‌ماند، نه نوار پایین */
 html:root body #surgery-calendar .calendar-day.filled { box-shadow: none !important; border-width: 2px; }
+
+/* ── صفحه‌های پراطلاعات (پرونده، پشتیبانی، هماهنگی عمل، مشاوره): چینش منسجم ── */
+/* پرونده: ردیف آخر فضای اضافه را می‌گیرد تا بین تب‌ها و محتوا فاصلهٔ خالی نیفتد؛ تب‌ها و محتوا یک کارت‌اند */
+#demo-case-detail .patient-overview.p-file:has(> .v2-gaps) { grid-template-rows: auto auto auto 1fr; }
+#demo-case-detail .patient-overview.p-file:not(:has(> .v2-gaps)) { grid-template-rows: auto auto 1fr; }
+html:root body .p-file > .bt-tab-row { margin-block-end: 0; border: 1px solid var(--line, #e3e8f0); border-block-end: 0; border-radius: 18px 18px 0 0; background: #fff; padding: 6px 14px 0; }
+html:root body .p-file > .p-file-content { margin-block-start: 0; border: 1px solid var(--line, #e3e8f0); border-block-start: 1px solid #edf1f6; border-radius: 0 0 18px 18px; background: #fff; }
+html:root body .p-file > .p-file-content > .p-card, html:root body .p-file > .p-file-content > .panel { border: 0; box-shadow: none; border-radius: 0; }
+/* کنار پرونده هنگام پیمایش ثابت می‌ماند */
+@media (min-width: 1000px) { html:root body .p-file > .p-file-aside { position: sticky; inset-block-start: 16px; align-self: start; max-block-size: calc(100vh - 32px); overflow: auto; scrollbar-width: thin; } }
+/* «قدم بعدی»: کارت روشن با عنوان سرمه‌ای، نه بلوک تیره */
+html:root body .p-card.p-next { background: #f3f7fc; color: #13213a; border: 1px solid #c9d8ea; box-shadow: none; }
+html:root body .p-card.p-next :is(h2, h3, p, small, span, strong) { color: inherit; }
+html:root body .p-card.p-next > h2 { font-size: 13px; font-weight: 700; color: #56647c; }
+html:root body .p-card.p-next strong, html:root body .p-card.p-next h3 { font-size: 18px; color: #1f3a60; }
+/* بخش‌های جمع‌شونده («ثبت مستقیم…»، «پذیرش بدون نوبت») مثل یک ردیف ابزار، نه کارت بزرگ خالی */
+html:root body .view.active details.panel:not([open]), html:root body .view.active details.collapsible:not([open]) { padding-block: 12px; }
+html:root body .view.active details:not([open]) > summary { cursor: pointer; font-weight: 700; color: #1f3a60; }
+/* پشتیبانی: فهرست و سابقهٔ بیمار کنار فرم ثبت، فرم هنگام پیمایش ثابت؛ ارجاع‌ها پایین */
+@media (min-width: 1200px) {
+  html:root body #view-postop.active { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); column-gap: 20px; align-items: start; }
+  html:root body #view-postop.active > * { grid-column: 1 / -1; }
+  html:root body #view-postop.active > .p-page-title { order: 0; }
+  html:root body #view-postop.active > .live-strip { order: 1; }
+  html:root body #view-postop.active > #daily-contact-filters { order: 2; }
+  html:root body #view-postop.active > #support-owner-tabs { order: 3; }
+  html:root body #view-postop.active > .demo-filters { order: 4; }
+  html:root body #view-postop.active > #demo-support-context { order: 5; grid-column: 1; grid-row: span 3; }
+  html:root body #view-postop.active > #demo-support-form { order: 6; grid-column: 2; position: sticky; inset-block-start: 16px; max-block-size: calc(100vh - 32px); overflow: auto; scrollbar-width: thin; }
+  html:root body #view-postop.active > #demo-support-status { order: 7; grid-column: 2; }
+  html:root body #view-postop.active > #demo-support-logs { order: 8; grid-column: 1; }
+  html:root body #view-postop.active > #referrals-support { order: 9; }
+  html:root body #view-postop.active > #demo-support-form :is(.form-grid, .demo-fields, fieldset > div) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* کارنامهٔ عملکرد — ۱۴۰۵/۰۹/۲۹ */
+html:root body #performance-root { display: grid; gap: 18px; }
+html:root body .perf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+html:root body .perf-bar p { margin: 0; flex: 1 1 320px; font-size: 13px; }
+html:root body .perf-month { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+html:root body .perf-month select { min-inline-size: 120px; }
+html:root body .perf-block { display: grid; gap: 10px; padding: 16px; border: 1px solid #dfe6ef; border-radius: 14px; background: #fff; }
+html:root body .perf-block > h3 { margin: 0; font-size: 16px; color: #1f3a60; }
+html:root body .perf-block > p { margin: 0; font-size: 13px; }
+html:root body .perf-row.band-red { background: var(--band-red-soft); }
+html:root body .perf-row.band-amber { background: var(--band-amber-soft); }
+html:root body .perf-row.band-red .perf-flag { --band: var(--band-red); }
+html:root body .perf-row.band-amber .perf-flag { --band: var(--band-amber); }
+html:root body .perf-row.band-green .perf-flag { --band: var(--band-green); }
+html:root body .perf-flag.band-none { color: #66768a; font-weight: 600; }
+html:root body .perf-row.is-empty td { color: #66768a; }
+html:root body .perf-metric { font-weight: 700; color: #1f3a60; }
+html:root body .perf-plan, html:root body .perf-gap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+html:root body .perf-plan li, html:root body .perf-gap-list li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #e3e9f1; border-radius: 10px; background: #f7f9fc; font-size: 13px; }
+html:root body .perf-plan li strong { font-size: 15px; color: #1f3a60; }
+html:root body .perf-plan li.is-set { background: #fff; }
+html:root body .perf-plan li small { font-size: 12px; }
+html:root body .perf-import { justify-self: start; }
+html:root body .perf-foot { font-size: 12px; }
+@media (max-width: 700px) {
+  html:root body #performance-root table.m-cards tbody tr { grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 6px; }
+  html:root body #performance-root table.m-cards tbody td { flex-direction: column; align-items: flex-start; gap: 0; }
+  html:root body #performance-root table.m-cards tbody td::before { max-inline-size: none; }
+  html:root body #performance-root table.m-cards tbody td:is(:first-child, .perf-metric, :last-child) { grid-column: 1 / -1; }
+  html:root body #performance-root table.m-cards tbody td.perf-metric::before { display: none; }
+  html:root body #performance-root table.m-cards tbody td:last-child { flex-direction: row; justify-content: space-between; align-items: center; padding-block-start: 6px; border-block-start: 1px solid var(--line, #e3e8f0); }
+}
+/* هماهنگی عمل: ثبت مستقیم و فیلتر «نمایش» در یک ردیف ابزار */
+@media (min-width: 900px) {
+  html:root body #unified-room-root { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: start; }
+  html:root body #unified-room-root > :not(details, .room-incomplete-filter) { grid-column: 1 / -1; }
+  html:root body #unified-room-root > details { margin: 0; }
+}
+html:root body #unified-room-root > .room-incomplete-filter { display: flex; align-items: center; gap: 10px; margin-block-end: 12px; font-weight: 700; }
+html:root body #unified-room-root > .room-incomplete-filter select { inline-size: auto; min-inline-size: 180px; }
