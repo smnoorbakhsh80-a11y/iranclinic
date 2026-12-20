@@ -45,6 +45,17 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     assert.ok(await run(`!/حقوق|دستمزد|پاداش/.test(byId('performance-root').textContent.replace('این صفحه هیچ دادهٔ حقوق، دستمزد یا پاداشی ندارد.',''))`)); pass('no pay or bonus wording on the page');
     assert.ok(await run(`!byId('performance-root').textContent.includes('0912000097')`)); pass('no phone numbers on the page');
 
+    stage = 'person card';
+    await run(`navigateToView('performance')`); await wait(300);
+    await run(`document.querySelector('#perf-people .perf-open').click()`); await wait(300);
+    assert.ok(await run(`!!byId('perf-person-trend') && !byId('perf-people') && byId('perf-person-trend').querySelectorAll('tbody tr').length===6`)); pass('clicking a name opens the person card with six months');
+    assert.ok(await run(`!!document.querySelector('#performance-root .perf-back') && !!byId('perf-person-kpi')`)); pass('person card has back link and personnel-file link for manager');
+    await run(`document.querySelector('#perf-person-kpi .perf-to-hr').click()`); await wait(400);
+    assert.ok(await run(`document.querySelector('.view.active').id==='view-hrdesk' && !!document.querySelector('#hrdesk-root .hr-back')`)); pass('link opens that person in the personnel cartable');
+    await run(`hrState.open='';navigateToView('performance')`); await wait(300);
+    await run(`document.querySelector('#performance-root .perf-back').click()`); await wait(300);
+    assert.ok(await run(`!!byId('perf-people')`)); pass('back returns to the list');
+
     stage = 'mobile';
     await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
     await run(`navigateToView('mydesk');navigateToView('performance')`); await wait(500);
