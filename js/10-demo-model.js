@@ -1052,12 +1052,12 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
   // ---------- هدف‌گذاری ماهانه (بند ۲ دوئت): هدف را فقط مدیر می‌دهد؛ خالی = «هدف ثبت نشده»؛ هیچ عدد پیش‌فرض ساخته نمی‌شود ----------
   const targetStatuses = ["پیشنهادی", "تأییدشده"];
   const targetMetrics = [
-    ["کلینیک", "تعداد عمل چاقی", "عمل"], ["کلینیک", "تعداد عمل درمانی", "عمل"], ["کلینیک", "جمع عمل", "عمل"], ["کلینیک", "درآمد کل", "ریال"], ["کلینیک", "سود خالص", "ریال"], ["کلینیک", "بودجهٔ تبلیغات", "ریال"],
+    ["کلینیک", "تعداد عمل چاقی", "عمل"], ["کلینیک", "تعداد عمل درمانی", "عمل"], ["کلینیک", "جمع عمل", "عمل"], ["کلینیک", "هدف کنترلی عمل چاقی", "عمل"], ["کلینیک", "درآمد کل", "ریال"], ["کلینیک", "سود خالص", "ریال"], ["کلینیک", "بودجهٔ تبلیغات", "ریال"],
     ["کال‌سنتر", "تعداد لید", "لید"], ["کال‌سنتر", "نوبت مطب", "نوبت"], ["کال‌سنتر", "تعداد حضور در مطب", "نفر"], ["کال‌سنتر", "نرخ نوبت به لید", "درصد"], ["کال‌سنتر", "نرخ حضور", "درصد"], ["کال‌سنتر", "درصد تماس دارای نتیجه", "درصد"],
     ["اتاق قوتی", "تعداد مراجعه", "نفر"], ["اتاق قوتی", "تعیین وقت عمل", "نفر"],
     ["پشتیبانی", "درصد تماس‌های به‌موقع", "درصد"], ["پشتیبانی", "امتیاز رضایت", "امتیاز"],
     ["زیبایی", "درآمد", "ریال"], ["زیبایی", "تعداد خدمت‌گیرنده", "نفر"], ["زیبایی", "نرخ بازگشت", "درصد"],
-    ["آمپول", "درآمد", "ریال"], ["آمپول", "تعداد خدمت‌گیرنده", "نفر"], ["آمپول", "نرخ بازگشت", "درصد"],
+    ["آمپول", "تعداد دوز", "دوز"], ["آمپول", "درآمد", "ریال"], ["آمپول", "تعداد خدمت‌گیرنده", "نفر"], ["آمپول", "نرخ بازگشت", "درصد"],
   ].map(([unit, metric, measure]) => ({ unit, metric, measure }));
   const targetUnits = () => [...new Set(allTargetMetrics().map(m => m.unit))];
   const allTargetMetrics = () => [...targetMetrics, ...(state.targetMetrics || [])];
@@ -1074,7 +1074,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if (raw === "") { if (old) { list.splice(list.indexOf(old), 1); (state.targetHistory ||= []).push({ id: nextId("target-change"), target: old.id, before: old.value, after: null, by, at: stamp() }); } return null; }
     const n = Number(raw); if (!Number.isFinite(n) || n < 0) throw new Error("هدف باید عدد نامنفی باشد.");
     if (m.measure === "درصد" && n > 100) throw new Error("درصد حداکثر ۱۰۰ است.");
-    if (["عمل", "لید", "نوبت", "نفر"].includes(m.measure) && !Number.isInteger(n)) throw new Error("این هدف عدد صحیح است.");
+    if (["عمل", "لید", "نوبت", "نفر", "دوز"].includes(m.measure) && !Number.isInteger(n)) throw new Error("این هدف عدد صحیح است.");
     const t = old || { id: targetId(month, unit, metric), month, unit, metric, measure: m.measure };
     const before = old ? { value: old.value, status: old.status } : null;
     Object.assign(t, { value: n, status, note: note.trim(), by: String(by).trim(), at: stamp() }); if (!old) list.push(t);
@@ -1085,7 +1085,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
   function addTargetMetric(unit, metric, measure, by) {
     const u = String(unit || "").trim(), name = String(metric || "").trim().replace(/^هدف\s+/, "");
     if (!u || !name || name.length > 60) throw new Error("بخش و نام شاخص را درست بنویسید.");
-    requireValue(measure, ["عمل", "لید", "نوبت", "نفر", "درصد", "ریال", "امتیاز"], "واحد شاخص معتبر نیست.");
+    requireValue(measure, ["عمل", "لید", "نوبت", "نفر", "دوز", "درصد", "ریال", "امتیاز"], "واحد شاخص معتبر نیست.");
     if (!String(by).trim()) throw new Error("ثبت‌کننده مشخص نیست.");
     if (allTargetMetrics().some(x => x.unit === u && x.metric === name)) throw new Error("این شاخص در فهرست هست.");
     const m = { id: nextId("target-metric"), unit: u, metric: name, measure, by, at: stamp() }; (state.targetMetrics ||= []).push(m); return m;

@@ -4503,3 +4503,11 @@ html:root body .hr-kpis .qty-input { max-inline-size: 110px; }
   html:root body #hrdesk-root table.m-cards tbody td::before { max-inline-size: none; }
   html:root body #hrdesk-root table.m-cards tbody td:first-child, html:root body #hrdesk-root table.m-cards tbody td:has(> details) { grid-column: 1 / -1; }
 }
+html:root body #strategyplan-root { display: grid; gap: 16px; }
+@media (max-width: 700px) {
+  html:root body #strategyplan-root table.m-cards tbody tr { grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 6px; }
+  html:root body #strategyplan-root table.m-cards tbody td { flex-direction: column; align-items: flex-start; gap: 0; }
+  html:root body #strategyplan-root table.m-cards tbody td::before { max-inline-size: none; }
+  html:root body #strategyplan-root table.m-cards tbody td:first-child, html:root body #strategyplan-root table.m-cards tbody td:last-child { grid-column: 1 / -1; }
+}
+html:root body .sp-bar:not(:has(select:not([hidden]))) { display: none; }

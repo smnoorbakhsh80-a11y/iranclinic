@@ -36,7 +36,7 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await run(`demo.setTarget('1405/10','کلینیک','تعداد عمل چاقی',{value:47,status:'تأییدشده'},'آزمون');renderPerformance();document.querySelector('.perf-import').click();1`); await wait(300);
     await run(`document.querySelector('.pc-dialog .refresh-button').click();1`); await wait(400);
     const t = await run(`(demo.state.targets||[]).filter(t=>t.month==='1405/10').map(t=>[t.unit+'|'+t.metric,t.value,t.status])`);
-    assert.equal(t.length, 9);
+    assert.equal(t.length, 11);
     assert.deepEqual(t.find(x => x[0] === 'کلینیک|تعداد عمل چاقی'), ['کلینیک|تعداد عمل چاقی', 47, 'تأییدشده']); pass('existing target is not overwritten');
     assert.ok(t.filter(x => x[0] !== 'کلینیک|تعداد عمل چاقی').every(x => x[2] === 'پیشنهادی')); pass('imported targets are only «پیشنهادی»');
     assert.equal(t.find(x => x[0] === 'زیبایی|درآمد')[1], 6e9); pass('money targets are stored in rial');
