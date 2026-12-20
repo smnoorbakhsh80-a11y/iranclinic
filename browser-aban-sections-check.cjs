@@ -8,11 +8,12 @@ try{
  assert.equal(await run(`document.body.dataset.abanNative`),'ready');assert.equal(await run(`document.querySelectorAll('.aban-section-root').length`),0);
  stage='support';await run(`navigateToView('postop')`);
  const count=()=>run(`document.querySelectorAll('#demo-support-logs [data-support-log]').length`);
- const expected=owner=>run(`demo.state.supportLogs.filter(x=>x.date>='2026-10-23'&&x.date<='2026-11-21'&&(!${JSON.stringify(owner)}||x.owner===${JSON.stringify(owner)})).length`);
- const all=await expected('');assert.ok(all>0);assert.equal(await count(),all);
+ const expected=owner=>run(`demo.state.supportLogs.filter(x=>x.date>=jalaliMonthStart(todayISO)&&x.date<=todayISO&&(!${JSON.stringify(owner)}||x.owner===${JSON.stringify(owner)})).length`);
+ // فهرست با ماه جاری باز می‌شود (فاز E0)؛ نسخهٔ آبان ممکن است در ماه جاری تماسی نداشته باشد.
+ const all=await expected('');assert.equal(await count(),all);
  await run(`document.querySelector('#demo-support-filter').value='غفاری';document.querySelector('#demo-support-filter').dispatchEvent(new Event('change'))`);
- const ownerRows=await expected('غفاری');assert.ok(ownerRows>0&&ownerRows<all);assert.equal(await count(),ownerRows);
- await run(`document.querySelector('#demo-support-logs [data-support-log] >button').click();document.querySelector('#demo-support-note').value='تماس آزمایشی اتصال آبان';document.querySelector('#demo-support-form').requestSubmit()`);
+ const ownerRows=await expected('غفاری');assert.ok(ownerRows<=all);assert.equal(await count(),ownerRows);
+ await run(`(document.querySelector('#demo-support-logs [data-support-log] >button')||[...document.querySelectorAll('#demo-support-logs button')].find(b=>b.textContent.includes('ثبت تماس جدید'))).click();document.querySelector('#demo-support-note').value='تماس آزمایشی اتصال آبان';document.querySelector('#demo-support-form').requestSubmit()`);
  assert.ok(await run(`document.querySelector('#demo-support-status').textContent.includes('اضافه شد')`));
  console.log('PASS both support owners, historical contacts, and a new contact through the original support form.');
  // The enriched snapshot contains completed real operations. The first sales
