@@ -1586,6 +1586,26 @@ class PortalHandler(BaseHTTPRequestHandler):
         # نشانی مرورگر (نه نشانی اینترنت): کوکی دزدیده‌شده در مرورگر دیگری کار نمی‌کند، ولی عوض شدن اینترنت کاربر را بیرون نمی‌اندازد.
         return hashlib.sha256((self.headers.get("User-Agent") or "").encode("utf-8", "ignore")).hexdigest()[:24]
 
+    def _agent_api(self, path):
+        """لایهٔ ایجنت (فاز D): فقط‌خواندنی، فقط تجمیعی، با توکن جدا، IP مجاز و سقف درخواست؛ بدون کوکی کارکنان."""
+        import agent
+        if not isinstance(PortalHandler.__dict__.get("agent_gate"), agent.Gate):
+            PortalHandler.agent_gate = agent.Gate()
+        gate = PortalHandler.agent_gate
+        code, why = gate.check(self._client(), self.headers.get("Authorization", ""))
+        if code != 200:
+            self._send(code, json.dumps({"error": why}, ensure_ascii=False), "application/json; charset=utf-8")
+            return
+        store = getattr(self, "store", None)
+        snap = Path(store.folder) / "agent.sqlite3" if store else ROOT / ".local" / "agent.sqlite3"
+        q = dict(parse_qsl(urlsplit(self.path).query))
+        try:
+            body = agent.metrics(snap) if path.endswith("metrics") else agent.query(snap, q.get("kpi", ""), q.get("from", ""), q.get("to", ""), q.get("group", ""))
+        except ValueError as exc:
+            self._send(400, json.dumps({"error": str(exc)}, ensure_ascii=False), "application/json; charset=utf-8")
+            return
+        self._send(200, json.dumps(body, ensure_ascii=False), "application/json; charset=utf-8")
+
     def _client(self):
         if os.environ.get("CLINIC_BEHIND_PROXY") == "1" and self.client_address[0] in ("127.0.0.1", "::1"):
             fwd = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
@@ -1976,6 +1996,9 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/version":
             self._send(200, json.dumps({"version": deployed_version()}, ensure_ascii=False), "application/json; charset=utf-8")
+            return
+        if path in ("/api/agent/metrics", "/api/agent/query"):
+            self._agent_api(path)
             return
         if path == "/api/auth/me":
             u = self._user()

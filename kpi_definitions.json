@@ -1,0 +1,15 @@
+{
+  "_note": "تعریف مشترک شاخص‌ها برای لایهٔ ایجنت (فاز D). هر شاخص فقط شمارش تجمیعی است؛ هیچ نام، شماره یا شناسهٔ بیمار در کپی تجمیعی نمی‌ماند.",
+  "minGroup": 5,
+  "kpis": [
+    {"id": "leads", "title": "لید دریافتی", "coll": "demo.state.leads", "date": "receivedDate", "groups": ["source", "service", "owner"]},
+    {"id": "leads_with_result", "title": "لید دارای نتیجهٔ تماس", "coll": "demo.state.leads", "date": "receivedDate", "where": {"hasResult": true}, "groups": ["source", "owner"]},
+    {"id": "appointments", "title": "نوبت مطب (بدون لغو)", "coll": "demo.state.appointments", "date": "date", "where": {"status!": "cancelled"}, "groups": ["source", "service", "owner"]},
+    {"id": "arrivals", "title": "حضور در مطب", "coll": "demo.state.appointments", "date": "date", "where": {"status": "arrived"}, "groups": ["source", "service", "owner"]},
+    {"id": "no_shows", "title": "عدم حضور", "coll": "demo.state.appointments", "date": "date", "where": {"status": "no_show"}, "groups": ["source", "service"]},
+    {"id": "surgeries_done", "title": "عمل انجام‌شده", "coll": "demo.state.surgeries", "date": "actualDate|date", "where": {"status": "completed"}, "groups": ["type", "location"]},
+    {"id": "surgeries_planned", "title": "عمل برنامه‌ریزی‌شده", "coll": "demo.state.surgeries", "date": "date", "where": {"status": "planned"}, "groups": ["type", "location"]},
+    {"id": "followups_done", "title": "پیگیری پشتیبانی انجام‌شده", "coll": "demo.state.followups", "date": "dueDate", "where": {"status": "done"}, "groups": ["owner"]},
+    {"id": "followups_open", "title": "پیگیری پشتیبانی باز", "coll": "demo.state.followups", "date": "dueDate", "where": {"status": "open"}, "groups": ["owner"]}
+  ]
+}

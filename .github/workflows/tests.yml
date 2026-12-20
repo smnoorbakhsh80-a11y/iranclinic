@@ -31,4 +31,4 @@ jobs:
       # test_auth، test_patient_portal و test_finance_uploads سرور کامل را بالا می‌آورند و پوشهٔ scripts کلینیک را لازم دارند
       # که در این مخزن نیست؛ آن‌ها پیش از هر استقرار روی مک با run-checks.sh اجرا می‌شوند.
       - name: آزمون‌های پایتون
-        run: python3 -W ignore -m unittest -v test_store test_access test_validate test_sms test_scheduler
+        run: python3 -W ignore -m unittest -v test_store test_access test_validate test_sms test_scheduler test_agent

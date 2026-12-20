@@ -39,6 +39,7 @@ JOBS = [
     ("letters", "نامهٔ بی‌پاسخ بیش از ۴۸ ساعت: یادآوری به گیرنده", 3600, False),
     ("weekly_report", "گزارش هفتگی جمعه ساعت ۱۰ به بلهٔ مدیر (فقط آمار تجمیعی)", 600, False),
     ("anomaly", "هشدار ناهنجاری روزانه (عدم حضور، افت لید، پیامک ناموفق)", 3600, False),
+    ("agent_snapshot", "کپی تجمیعی شبانه برای ایجنت (ساعت ۳، بدون نام و شماره)", 3600, False),
 ]
 JOB_INFO = {n: {"title": t, "every": e, "patient": p} for n, t, e, p in JOBS}
 
@@ -236,7 +237,7 @@ class Scheduler:
         if job not in JOB_INFO:
             raise ValueError("کار ناشناخته")
         cfg = self.config(job)
-        ctx = {"job": job, "dry": not cfg["live"], "count": 0, "failed": 0, "data": Data(self.store)}
+        ctx = {"job": job, "dry": not cfg["live"], "count": 0, "failed": 0, "data": Data(self.store), "manual": manual}
         started = self.clock().isoformat(timespec="seconds")
         status, error = "ok", ""
         try:
@@ -465,6 +466,19 @@ class Scheduler:
             self.store.unmark_sent(f"report:{key}")
             self._log(ctx["job"], key, "report", "manager", text, False, f"failed:{type(exc).__name__}")
             ctx["failed"] += 1
+
+    def job_agent_snapshot(self, ctx):
+        """هر شب یک بار، از ساعت ۳ به وقت تهران: agent.build_snapshot در agent.sqlite3 کنار دادهٔ پرتال."""
+        now = self.clock()
+        if now.hour < 3 and not ctx.get("manual"):
+            return
+        path = self.folder / "agent.sqlite3"
+        if path.exists() and not ctx.get("manual"):
+            built = datetime.datetime.fromtimestamp(path.stat().st_mtime, now.tzinfo)
+            if built.date() == now.date() and built.hour >= 3:
+                return
+        import agent
+        ctx["count"] += agent.build_snapshot(self.store, path)
 
     def job_anomaly(self, ctx):
         now, d, rule = self.clock(), ctx["data"], RULES["anomaly"]
