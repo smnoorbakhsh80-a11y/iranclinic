@@ -31,9 +31,16 @@
       const title = [a.service, a.department].filter((value, index, items) => value && items.indexOf(value) === index).join(" · ");
       appts.append(li(title || "نوبت کلینیک", date, "pp-appointment"));
     }
+    for (const b of me.bookings || []) {
+      const row = li(`${me.services?.[b.service] || "نوبت"}${b.place ? ` · ${b.place}` : ""}`, `${dayLabel(b.day)} · ساعت ${fa(b.time)}`, "pp-appointment pp-booking");
+      if (b.canCancel) { const x = document.createElement("button"); x.type = "button"; x.className = "pp-link pp-cancel"; x.textContent = "لغو یا جابه‌جایی";
+        x.addEventListener("click", async () => { if (!confirm("این نوبت لغو شود؟ برای جابه‌جایی، بعد از لغو زمان تازه را انتخاب کنید.")) return; x.disabled = true;
+          try { await api("/api/patient/cancel", { id: b.id }); await refresh(); location.hash = "#book"; } catch (err) { alert(err.message); x.disabled = false; } }); row.append(x); }
+      else { const n = document.createElement("small"); n.className = "pp-muted pp-small"; n.textContent = "برای لغو با پذیرش تماس بگیرید (کمتر از ۲۴ ساعت مانده)."; row.append(n); }
+      appts.append(row);
+    }
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
     for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
-    const svc = $("pp-service"); if (!svc.options.length) for (const [k, v] of Object.entries(me.services || {})) svc.append(new Option(v, k));
     const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
     const docs = $("pp-docs"); docs.replaceChildren();
     for (const d of me.docs || []) docs.append(li(`${d.type} · ${d.status}`, d.note ? `علت: ${d.note}` : ""));
@@ -74,7 +81,9 @@
     const sc = $("pp-svc-chips"); sc.replaceChildren();
     for (const [k, v] of Object.entries(services)) { if (k === "postop") continue; sc.append(chip(v, has(k) ? "زمان خالی دارد" : "با درخواست", pick.service === k, () => { pick.service = k; pick.day = ""; pick.time = ""; say("pp-slot-msg", ""); slotsUi(); })); }
     const mine = slots.filter(x => x.service === pick.service), days = [...new Set(mine.map(x => x.day))].sort();
-    $("pp-book").hidden = !pick.service || days.length > 0; if (!$("pp-book").hidden) $("pp-service").value = pick.service;
+    // ساعت خالی نیست: فرم درخواست حذف شد (فاز C)؛ فقط تماس با پذیرش
+    $("pp-noslot").hidden = !pick.service || days.length > 0;
+    const call = $("pp-call"), tel = String(lastMe.clinicPhone || ""); call.hidden = !tel; if (tel) call.href = `tel:${tel}`;
     $("pp-day-step").hidden = !days.length;
     const dc = $("pp-day-chips"); dc.replaceChildren();
     for (const d of days.slice(0, 21)) { const n = mine.filter(x => x.day === d).length; dc.append(chip(dayLabel(d), `${fa(n)} ساعت خالی`, pick.day === d, () => { pick.day = d; pick.time = ""; slotsUi(); })); }
@@ -88,7 +97,7 @@
   }
   $("pp-slot-go").addEventListener("click", async e => {
     const btn = e.currentTarget; btn.disabled = true; say("pp-slot-msg", "");
-    try { await api("/api/patient/request", { service: pick.service, day: pick.day, time: pick.time, note: $("pp-slot-note").value }); $("pp-slot-note").value = ""; pick.day = ""; pick.time = ""; say("pp-slot-msg", "نوبت شما رزرو شد؛ تا چند دقیقهٔ دیگر در «نوبت‌های پیش رو» دیده می‌شود."); await refresh(); }
+    try { await api("/api/patient/book", { service: pick.service, day: pick.day, time: pick.time }); pick.day = ""; pick.time = ""; say("pp-slot-msg", "نوبت شما ثبت شد. تا ۲۴ ساعت پیش از نوبت می‌توانید آن را لغو یا جابه‌جا کنید."); await refresh(); }
     catch (err) { say("pp-slot-msg", err.message, true); await refresh(); }
     finally { btn.disabled = false; }
   });
@@ -96,10 +105,6 @@
   const refresh = () => api("/api/patient/me").then(show).catch(() => show(null));
   async function logout() { clearTimeout(idle); try { await api("/api/patient/logout", {}); } catch { /* نشست از قبل بسته است */ } show(null); }
 
-  // روزهای پیشنهادی: ۲۱ روز آینده به‌جز جمعه، به تقویم شمسی.
-  const tehranToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(new Date());
-  const days = $("pp-day"); days.append(new Option("نزدیک‌ترین روز خالی", ""));
-  for (let i = 1, t = new Date(`${tehranToday}T12:00:00Z`); i <= 21; i++) { t.setUTCDate(t.getUTCDate() + 1); if (t.getUTCDay() === 5) continue; const iso = t.toISOString().slice(0, 10); days.append(new Option(dayLabel(iso), iso)); }
 
   $("pp-login-form").addEventListener("submit", async e => {
     e.preventDefault();
@@ -126,12 +131,6 @@
     finally { btn.disabled = false; }
   });
 
-  $("pp-book").addEventListener("submit", async e => {
-    e.preventDefault(); const btn = e.submitter; btn.disabled = true;
-    try { await api("/api/patient/request", { service: $("pp-service").value, day: $("pp-day").value, part: $("pp-part").value, note: $("pp-note").value }); $("pp-note").value = ""; say("pp-book-msg", "درخواست ثبت شد. پذیرش با شما تماس می‌گیرد."); await refresh(); }
-    catch (err) { say("pp-book-msg", err.message, true); }
-    finally { btn.disabled = false; }
-  });
 
   $("pp-upload").addEventListener("submit", async e => {
     e.preventDefault(); const file = $("pp-file").files[0], btn = e.submitter;

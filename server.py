@@ -2047,7 +2047,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/auth/recovery/request", "/api/auth/recovery/confirm",
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
-            "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload",
+            "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload", "/api/patient/book", "/api/patient/cancel",
             "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots",
             "/api/audit", "/api/brief/send",
         }
@@ -2522,6 +2522,16 @@ class PortalHandler(BaseHTTPRequestHandler):
                 portal.logout(self._cookie(PATIENT_COOKIE))
                 self._send(200, json.dumps({"ok": True}), js, self._patient_cookie("", 0))
                 return
+            if path in ("/api/patient/book", "/api/patient/cancel"):
+                pid = portal.session(self._cookie(PATIENT_COOKIE))
+                if not pid:
+                    raise patient_portal.PortalError("زمان ورود تمام شده؛ دوباره وارد شوید.", 401)
+                rec = portal.book(pid, payload.get("service"), payload.get("day"), payload.get("time")) if path.endswith("book") else portal.cancel(pid, payload.get("id"))
+                patient_booking_to_store(getattr(self, "store", None), pid, rec)
+                if path.endswith("book"):
+                    notify_reception_booking(rec)
+                self._send(200, json.dumps({"id": rec["id"], "status": rec["status"]}), js)
+                return
             if path in ("/api/patient/request", "/api/patient/upload"):
                 pid = portal.session(self._cookie(PATIENT_COOKIE))
                 if not pid:
@@ -2619,6 +2629,35 @@ def jalali_text(gy, gm, gd):
         jy += (days - 1) // 365; days = (days - 1) % 365
     jm, jd = (1 + days // 31, 1 + days % 31) if days < 186 else (7 + (days - 186) // 30, 1 + (days - 186) % 30)
     return f"{jy:04d}/{jm:02d}/{jd:02d}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+
+
+# خدمت پنل بیمار ← (خدمت، نوع نوبت، بخش) در پنل کارکنان
+PATIENT_BOOKING_KIND = {"surgery": ("surgery", "obesity", ""), "therapy": ("surgery", "therapeutic", ""), "ampoule": ("ampoule", "ampoule", ""),
+                        "nutrition": ("surgery", "nutrition", "تغذیه"), "beauty": ("beauty", "beauty", ""), "postop": ("surgery", "postop", "")}
+
+
+def patient_booking_to_store(store, person_id, rec):
+    """نوبت مستقیم یا لغو بیمار همان لحظه در نوبت‌های پنل کارکنان (demo.state.appointments) و هشدار پذیرش.
+    متن هشدار فقط خدمت، روز و ساعت است؛ نام و شماره در آن نمی‌آید."""
+    if not store:
+        return
+    service, category, dept = PATIENT_BOOKING_KIND.get(rec["service"], ("surgery", "obesity", ""))
+    aid, at = f"pp-{rec['id']}", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    old = store.get("demo.state.appointments", aid) or {}
+    old = old.get("d", old) if isinstance(old, dict) else {}
+    if rec["status"] == "booked":
+        appt = {"id": aid, "personId": person_id, "source": "پنل بیمار", "owner": "پذیرش", "service": service, "category": category, "department": rec.get("place") or dept,
+                "date": rec["day"], "time": rec["time"], "status": "booked", "recordedBy": "پنل بیمار", "createdFrom": "patient-portal",
+                "history": [{"at": at, "text": "نوبت مستقیم از پنل بیمار ثبت شد."}]}
+        title = "نوبت تازه از پنل بیمار"
+    else:
+        appt = dict(old or {"id": aid, "personId": person_id, "service": service, "category": category, "date": rec["day"], "time": rec["time"], "history": []}, status="cancelled")
+        appt["history"] = list(appt.get("history") or []) + [{"at": at, "text": "بیمار نوبت را از پنل بیمار لغو کرد."}]
+        title = "لغو نوبت از پنل بیمار"
+    label = patient_portal.SERVICES.get(rec["service"], "نوبت")
+    alert = {"id": f"pp-alert-{rec['id']}-{rec['status']}", "to": "role:reception", "title": title, "sub": f"{label} · {rec['day']} ساعت {rec['time']}",
+             "personId": person_id, "view": "appointments", "kind": "auto", "job": "patient_portal", "at": at, "status": "open"}
+    store.push("patient-portal", [{"c": "demo.state.appointments", "id": aid, "d": appt}, {"c": "internal.autoAlerts", "id": alert["id"], "d": alert}])
 
 
 def notify_reception_booking(payload):

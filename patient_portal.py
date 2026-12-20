@@ -7,6 +7,7 @@
 - دستگاه تازه: کد یک‌بارمصرف پیامکی (۵ دقیقه، ۵ تلاش)؛ بعد از آن دستگاه ۳۰ روز مورد اعتماد است (فقط هش توکن دستگاه ذخیره می‌شود).
 - نشست جدا از کارکنان (کوکی دیگر)؛ ۳۰ دقیقه بی‌کاری، حداکثر ۴ ساعت؛ فقط هش توکن ذخیره می‌شود.
 """
+import datetime
 import hashlib
 import hmac
 import json
@@ -95,6 +96,8 @@ class PatientPortal:
             CREATE INDEX IF NOT EXISTS requests_status ON requests(status, created);
             CREATE TABLE IF NOT EXISTS devices (device_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, expires REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS otps (challenge_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, code_h TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, person_id TEXT NOT NULL, service TEXT NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, place TEXT, status TEXT NOT NULL, created REAL NOT NULL, cancelled REAL);
+            CREATE UNIQUE INDEX IF NOT EXISTS bookings_slot ON bookings(service, day, time) WHERE status='booked';
             """
         )
 
@@ -168,6 +171,7 @@ class PatientPortal:
         with self._lock:
             data = self._slots()
             held = {f"{d.get('service')}|{d.get('day')}|{d.get('time')}" for (raw,) in self.db.execute("SELECT data FROM requests WHERE kind='booking' AND status='new'") for d in [json.loads(raw)] if d.get("time")}
+            held |= {f"{a}|{b}|{c}" for a, b, c in self.db.execute("SELECT service, day, time FROM bookings WHERE status='booked'")}
         return {"updated": data.get("updated", 0), "items": [x for x in data.get("items", []) if x["day"] > today and f"{x['service']}|{x['day']}|{x['time']}" not in held]}
 
     # ── ورود و نشست بیمار ──────────────────────────────────────
@@ -309,9 +313,53 @@ class PatientPortal:
         view["requests"] = [{"id": r[0], "kind": r[1], **_public_request(json.loads(r[2])), "status": r[3], "created": r[4], "reply": r[5] or ""} for r in reqs]
         view["services"] = SERVICES
         view["docTypes"] = DOC_TYPES
+        view["bookings"] = self.bookings(person_id)
+        phone = re.sub(r"[^\d+]", "", os.environ.get("CLINIC_PUBLIC_PHONE", ""))  # شمارهٔ عمومی پذیرش برای دکمهٔ تماس
+        view["clinicPhone"] = phone if 8 <= len(phone) <= 14 else ""
         slots = self.open_slots(person_id)
         view["slots"], view["slotsUpdated"] = slots["items"], slots["updated"]
         return view
+
+    # ── نوبت مستقیم (فاز C، بند ۱۹): بیمار ساعت خالی را انتخاب می‌کند و نوبت همان لحظه ثبت می‌شود ──
+    def book(self, person_id, service, day, at):
+        """نوبت مستقیم با قفل: شاخص یکتای (خدمت، روز، ساعت) نمی‌گذارد دو نفر یک ساعت را بگیرند. خروجی: رکورد نوبت."""
+        service, day, at = str(service or ""), str(day or ""), str(at or "")
+        if service not in SERVICES or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or not re.fullmatch(r"\d{2}:\d{2}", at):
+            raise PortalError("خدمت، روز و ساعت را انتخاب کنید.")
+        if _past(day, at):
+            raise PortalError("زمان انتخاب‌شده گذشته است؛ زمان آینده را انتخاب کنید.")
+        slot = next((x for x in self.open_slots(person_id)["items"] if x["service"] == service and x["day"] == day and x["time"] == at), None)
+        if not slot:
+            raise PortalError("این زمان دیگر خالی نیست؛ زمان دیگری انتخاب کنید.", 409)
+        with self._lock:
+            mine = self.db.execute("SELECT count(*) FROM bookings WHERE person_id=? AND status='booked' AND day>=?", (person_id, tehran_now()[0])).fetchone()[0]
+            if mine >= 2:
+                raise PortalError("دو نوبت آینده دارید؛ برای نوبت تازه یکی را لغو کنید یا با پذیرش تماس بگیرید.", 429)
+            rec = {"id": secrets.token_hex(8), "person_id": person_id, "service": service, "day": day, "time": at, "place": slot.get("place", ""), "status": "booked", "created": time.time()}
+            try:
+                with self.db:
+                    self.db.execute("INSERT INTO bookings (id, person_id, service, day, time, place, status, created) VALUES (?,?,?,?,?,?,?,?)", tuple(rec[k] for k in ("id", "person_id", "service", "day", "time", "place", "status", "created")))
+            except sqlite3.IntegrityError:
+                raise PortalError("همین حالا کس دیگری این ساعت را گرفت؛ زمان دیگری انتخاب کنید.", 409)
+        return rec
+
+    def cancel(self, person_id, booking_id):
+        """لغو تا ۲۴ ساعت پیش از نوبت؛ ساعت دوباره خالی می‌شود. خروجی: رکورد لغوشده."""
+        with self._lock:
+            row = self.db.execute("SELECT id, service, day, time, place, status FROM bookings WHERE id=? AND person_id=?", (str(booking_id or ""), person_id)).fetchone()
+            if not row or row[5] != "booked":
+                raise PortalError("این نوبت پیدا نشد یا قبلاً لغو شده است.", 404)
+            if not cancellable(row[2], row[3]):
+                raise PortalError("کمتر از ۲۴ ساعت به نوبت مانده؛ برای لغو یا جابه‌جایی با پذیرش تماس بگیرید.", 409)
+            with self.db:
+                self.db.execute("UPDATE bookings SET status='cancelled', cancelled=? WHERE id=?", (time.time(), row[0]))
+        return {"id": row[0], "service": row[1], "day": row[2], "time": row[3], "place": row[4], "status": "cancelled"}
+
+    def bookings(self, person_id):
+        today = tehran_now()[0]
+        with self._lock:
+            rows = self.db.execute("SELECT id, service, day, time, place FROM bookings WHERE person_id=? AND status='booked' AND day>=? ORDER BY day, time", (person_id, today)).fetchall()
+        return [{"id": r[0], "service": r[1], "day": r[2], "time": r[3], "place": r[4] or "", "canCancel": cancellable(r[2], r[3])} for r in rows]
 
     # ── درخواست بیمار (نوبت یا مدرک) ──────────────────────────
     def add_request(self, person_id, kind, data):
@@ -396,6 +444,16 @@ def tehran_now(now=None):
 def _past(day, at=""):
     today, now = tehran_now()
     return day < today or (day == today and bool(at) and at <= now)
+
+
+def cancellable(day, at, now=None):
+    """تا ۲۴ ساعت پیش از نوبت (به وقت تهران) لغو یا جابه‌جایی مجاز است."""
+    try:
+        when = datetime.datetime.fromisoformat(f"{day}T{at or '00:00'}")
+    except ValueError:
+        return False
+    d, t = tehran_now(now)
+    return (when - datetime.datetime.fromisoformat(f"{d}T{t}")).total_seconds() >= 24 * 3600
 
 
 def _text(value, limit):

@@ -72,19 +72,13 @@
             <div class="pp-step" id="pp-time-step" hidden><h2>۳. ساعت</h2><div id="pp-time-chips" class="pp-chips pp-times" role="radiogroup" aria-label="ساعت"></div></div>
             <div class="pp-step" id="pp-confirm-step" hidden>
               <p id="pp-pick-sum" class="pp-sum"></p>
-              <label class="pp-wide">توضیح کوتاه (اختیاری)<textarea id="pp-slot-note" maxlength="300" rows="2"></textarea></label>
               <button id="pp-slot-go" class="pp-primary" type="button">ثبت نوبت</button>
             </div>
             <p id="pp-slot-msg" class="pp-msg" role="status"></p>
-            <form id="pp-book" class="pp-form" hidden>
-              <p class="pp-muted pp-wide">برای این خدمت هنوز ساعت خالی اعلام نشده؛ درخواست بدهید تا پذیرش برای تعیین زمان تماس بگیرد.</p>
-              <label hidden>خدمت<select id="pp-service"></select></label>
-              <label>روز پیشنهادی<select id="pp-day"></select></label>
-              <label>نوبت روز<select id="pp-part"><option value="">فرقی ندارد</option><option>صبح</option><option>عصر</option></select></label>
-              <label class="pp-wide">توضیح کوتاه<textarea id="pp-note" maxlength="300" rows="2"></textarea></label>
-              <button class="pp-primary" type="submit">ثبت درخواست</button>
-              <p id="pp-book-msg" class="pp-msg" role="status"></p>
-            </form>
+            <div id="pp-noslot" class="pp-noslot" hidden>
+              <p class="pp-muted">فعلاً برای این خدمت ساعت خالی نیست. برای تعیین زمان با پذیرش تماس بگیرید.</p>
+              <a id="pp-call" class="pp-primary" hidden>تماس با پذیرش</a>
+            </div>
           </section>
         </section>
 

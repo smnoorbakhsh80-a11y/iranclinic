@@ -137,6 +137,55 @@ class Model(unittest.TestCase):
         self.p.update_request(rid, "done", "reception")
         self.assertEqual(self.p.me("P-1")["requests"][-1]["status"], "done")
 
+    def test_direct_booking_locks_slot_and_cancels_before_24h(self):
+        """فاز C: نوبت مستقیم همان لحظه ثبت می‌شود، ساعت را از فهرست برمی‌دارد، سقف دو نوبت دارد و تا ۲۴ ساعت قبل لغو می‌شود."""
+        import datetime
+        from unittest import mock
+        other = dict(ENTRY, id="P-2", phone="09120000002", nid=fake_nid("001234568"))
+        self.p.sync([ENTRY, other])
+        day = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        past = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+        self.p.set_slots([{"service": "surgery", "day": day, "time": t, "place": "مطب"} for t in ("10:00", "10:30", "11:00")]
+                         + [{"service": "surgery", "day": past, "time": "10:00"}])
+        rec = self.p.book("P-1", "surgery", day, "10:00")
+        self.assertEqual(rec["status"], "booked")
+        with self.assertRaises(pp.PortalError) as e:
+            self.p.book("P-2", "surgery", day, "10:00")
+        self.assertEqual(e.exception.status, 409)
+        self.assertNotIn("10:00", [x["time"] for x in self.p.me("P-2")["slots"]])
+        with self.assertRaises(pp.PortalError):
+            self.p.book("P-1", "surgery", past, "10:00")
+        with self.assertRaises(pp.PortalError):
+            self.p.book("P-1", "bad", day, "10:30")
+        self.p.book("P-1", "surgery", day, "10:30")
+        with self.assertRaises(pp.PortalError) as e:
+            self.p.book("P-1", "surgery", day, "11:00")
+        self.assertEqual(e.exception.status, 429)
+        mine = self.p.me("P-1")["bookings"]
+        self.assertEqual([b["time"] for b in mine], ["10:00", "10:30"])
+        self.assertTrue(all(b["canCancel"] for b in mine))
+        with self.assertRaises(pp.PortalError) as e:
+            self.p.cancel("P-2", rec["id"])
+        self.assertEqual(e.exception.status, 404)
+        with mock.patch.object(pp, "cancellable", return_value=False):
+            with self.assertRaises(pp.PortalError) as e:
+                self.p.cancel("P-1", rec["id"])
+            self.assertEqual(e.exception.status, 409)
+        self.assertEqual(self.p.cancel("P-1", rec["id"])["status"], "cancelled")
+        self.assertIn("10:00", [x["time"] for x in self.p.me("P-2")["slots"]])
+        self.assertEqual(self.p.book("P-2", "surgery", day, "10:00")["status"], "booked")
+        with self.assertRaises(pp.PortalError):
+            self.p.cancel("P-1", rec["id"])
+
+    def test_cancel_window_is_24_hours_tehran_time(self):
+        # ۰۶:۳۰ به وقت جهانی = ۱۰:۰۰ تهران
+        import calendar
+        now = calendar.timegm((2026, 1, 1, 6, 30, 0))
+        self.assertEqual(pp.tehran_now(now), ("2026-01-01", "10:00"))
+        self.assertTrue(pp.cancellable("2026-01-02", "10:00", now))
+        self.assertFalse(pp.cancellable("2026-01-02", "09:59", now))
+        self.assertFalse(pp.cancellable("bad", "10:00", now))
+
     def test_patient_picks_published_slot_once(self):
         """دور هشتم: بیمار از زمان‌های خالیِ منتشرشده انتخاب می‌کند؛ یک زمان به دو نفر نمی‌رسد و تأیید فقط یک بار ثبت می‌شود."""
         import datetime
@@ -212,7 +261,10 @@ class Server(unittest.TestCase):
     def staff(self, username):
         c = self.client()
         c("/api/auth/login", {"username": username, "password": self.pw[username]})
-        c("/api/auth/password", {"old": self.pw[username], "new": "Pazirsh-Kalinik-1405"})
+        if self.pw[username] != "Pazirsh-Kalinik-1405":
+            c("/api/auth/password", {"old": self.pw[username], "new": "Pazirsh-Kalinik-1405"})
+            self.pw[username] = "Pazirsh-Kalinik-1405"  # ورود دوبارهٔ همین کاربر در آزمون بعدی
+            c("/api/auth/login", {"username": username, "password": self.pw[username]})
         return c
 
     def test_flow(self):
@@ -242,6 +294,34 @@ class Server(unittest.TestCase):
         self.assertNotIn("fileId", json.dumps(patient("/api/patient/me")[1]), "patient never sees storage ids")
         self.assertEqual(patient("/api/patient/logout", {})[0], 200)
         self.assertEqual(patient("/api/patient/me")[0], 401)
+
+    def test_direct_booking_reaches_staff_panel(self):
+        """فاز C: نوبتِ مستقیمِ بیمار همان لحظه در نوبت‌های پنل و هشدار پذیرش می‌نشیند؛ لغو هم همین‌طور."""
+        import datetime
+        other = dict(ENTRY, id="P-9", phone="09120000009", nid=fake_nid("001234569"))
+        reception = self.staff("salmani")
+        self.assertEqual(reception("/api/patient/sync", {"entries": [ENTRY, other]})[0], 200)
+        day = (datetime.date.today() + datetime.timedelta(days=4)).isoformat()
+        self.assertEqual(reception("/api/patient/slots", {"items": [{"service": "surgery", "day": day, "time": "12:00", "place": "مطب"}]})[0], 200)
+        patient = self.client()
+        self.assertEqual(patient("/api/patient/book", {"service": "surgery", "day": day, "time": "12:00"})[0], 401)
+        self.assertEqual(patient("/api/patient/login", {"phone": other["phone"], "nid": other["nid"]})[0], 200)
+        st, body = patient("/api/patient/book", {"service": "surgery", "day": day, "time": "12:00"})
+        self.assertEqual((st, body["status"]), (200, "booked"))
+        self.assertEqual(patient("/api/patient/book", {"service": "surgery", "day": day, "time": "12:00"})[0], 409)
+        self.assertEqual([b["time"] for b in patient("/api/patient/me")[1]["bookings"]], ["12:00"])
+        m = self.staff("noorbakhsh")
+        rows = m("/api/store/pull?since=0")[1]
+        rows = rows.get("changes", rows.get("items", [])) if isinstance(rows, dict) else rows
+        appt = next(r for r in rows if r.get("c") == "demo.state.appointments" and r.get("id") == f"pp-{body['id']}")
+        self.assertEqual((appt["d"]["status"], appt["d"]["date"], appt["d"]["source"]), ("booked", day, "پنل بیمار"))
+        alert = next(r for r in rows if r.get("c") == "internal.autoAlerts" and r["id"].startswith(f"pp-alert-{body['id']}"))
+        self.assertNotIn(other["phone"], json.dumps(alert, ensure_ascii=False))
+        self.assertEqual(patient("/api/patient/cancel", {"id": body["id"]})[1]["status"], "cancelled")
+        rows = m("/api/store/pull?since=0")[1]
+        rows = rows.get("changes", rows.get("items", [])) if isinstance(rows, dict) else rows
+        appt = next(r for r in rows if r.get("c") == "demo.state.appointments" and r.get("id") == f"pp-{body['id']}")
+        self.assertEqual(appt["d"]["status"], "cancelled")
 
 
 
