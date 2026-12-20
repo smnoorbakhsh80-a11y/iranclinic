@@ -15,7 +15,12 @@ folder = os.environ["CLINIC_PORTAL_DATA"]
 auth.UserStore(folder).init_roster()
 portal = pp.PatientPortal(folder)
 nid = fake_nid("001234567")
-portal.sync([{"id": "P-1", "phone": "09120000001", "nid": nid, "view": {"name": "آزمون", "appointments": []}}])
-day = (datetime.date.today() + datetime.timedelta(days=5)).isoformat()
-portal.set_slots([{"service": "surgery", "day": day, "time": t, "place": "مطب"} for t in ("10:00", "10:30")])
+base = datetime.date.fromisoformat(pp.tehran_now()[0])  # روز تهران، همان که پنل بیمار حساب می‌کند
+d = lambda n: (base + datetime.timedelta(days=n)).isoformat()
+postop = {"since": d(-40), "steps": [{"label": "ویزیت دو هفته", "from": d(-30), "to": d(-17), "done": True},
+                                     {"label": "ویزیت یک‌ونیم ماه", "from": d(-2), "to": d(10), "done": False},
+                                     {"label": "ویزیت سه ماه", "from": d(40), "to": d(53), "done": False}]}
+portal.sync([{"id": "P-1", "phone": "09120000001", "nid": nid, "view": {"name": "آزمون", "appointments": [], "postop": postop}}])
+portal.set_slots([{"service": "surgery", "day": d(5), "time": t, "place": "مطب"} for t in ("10:00", "10:30")]
+                 + [{"service": "postop", "day": d(n), "time": "09:00"} for n in (4, 20)])
 print(nid)

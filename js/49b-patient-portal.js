@@ -14,6 +14,9 @@ function ppDirectory() {
   // ویزیت‌های بعد عمل: فقط نام مرحله و بازهٔ دوهفته‌ای (بدون دادهٔ پزشکی)
   const caseOwner = new Map(demo.state.cases.map(c => [c.id, c.personId])), visits = new Map();
   for (const f of demo.state.followups) { if (f.status === "done" || f.periodUnit === "hours" || !f.dueDate || f.dueDate < addDays(today, -14)) continue; const pid = caseOwner.get(f.caseId); if (pid) (visits.get(pid) || visits.set(pid, []).get(pid)).push(f); }
+  // مسیر بعد از عمل (فاز C): همهٔ ویزیت‌های آخرین عملِ انجام‌شده با بازهٔ دقیق نیمه‌ماه شمسی؛ نوع عمل و دادهٔ پزشکی نمی‌رود.
+  const lastSurgery = new Map();
+  for (const s of demo.state.surgeries || []) { if (s.status !== "completed" || !s.actualDate) continue; const pid = caseOwner.get(s.caseId); if (pid && !(lastSurgery.get(pid)?.actualDate > s.actualDate)) lastSurgery.set(pid, s); }
   for (const x of intake.data.docs) if (x.personId) (docs.get(x.personId) || docs.set(x.personId, []).get(x.personId)).push(x);
   const out = [];
   for (const p of demo.people) {
@@ -25,12 +28,25 @@ function ppDirectory() {
       appointments: (appts.get(p.id) || []).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 5)
         .map(a => ({ date: a.date, time: a.time || "", service: demo.services[a.service] || "", department: a.department || "" })),
       visits: (visits.get(p.id) || []).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4).map(f => ({ label: f.label, window: typeof r6Window === "function" ? r6Window(f.dueDate) : f.dueDate })),
+      postop: ppPostop(lastSurgery.get(p.id)),
       club: m ? { points: club.balance(p.id), tier: club.tiers.find(t => t.id === m.tier)?.name || "", code: m.code } : null,
       docs: (docs.get(p.id) || []).slice(-10).map(x => ({ type: intake.docTypes.find(t => t.id === x.docType)?.name || "", status: intake.statusNames[x.status] || "", note: x.status === "rejected" ? x.note || "" : "" })),
     };
     out.push({ id: p.id, phone: normalizeDigits(String(p.phone)), nid: normalizeDigits(String(code)), view });
   }
   return out;
+}
+
+// بازهٔ ویزیت: نیمهٔ اول (۱ تا ۱۴) یا دوم (۱۵ تا آخر) ماه شمسیِ موعد؛ همان قاعدهٔ «هفتهٔ اول و دوم / سوم و چهارم» پشتیبانی.
+function ppWindow(iso) {
+  const days = jalaliMonthDays(jalaliMonthStart(iso)), i = days.indexOf(iso);
+  return i < 14 ? [days[0], days[13]] : [days[14], days.at(-1)];
+}
+function ppPostop(s) {
+  if (!s) return null;
+  const steps = demo.state.followups.filter(f => f.surgeryId === s.id && f.periodUnit !== "hours" && f.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 12)
+    .map(f => { const [from, to] = ppWindow(f.dueDate); return { label: f.label, from, to, done: f.status === "done" }; });
+  return { since: s.actualDate, steps }; // روزشمار در خود پنل بیمار حساب می‌شود تا فهرست هر روز دوباره فرستاده نشود
 }
 
 async function ppDigest(entry) {

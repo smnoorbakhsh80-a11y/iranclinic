@@ -177,6 +177,24 @@ class Model(unittest.TestCase):
         with self.assertRaises(pp.PortalError):
             self.p.cancel("P-1", rec["id"])
 
+    def test_postop_visit_books_only_inside_open_window(self):
+        """فاز C: ویزیت بعد از عمل فقط داخل بازهٔ یک ویزیت انجام‌نشده رزرو می‌شود."""
+        import datetime
+        d = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+        view = {"name": "آزمون", "postop": {"since": d(-40), "steps": [
+            {"label": "ویزیت دو هفته", "from": d(-30), "to": d(-17), "done": True},
+            {"label": "ویزیت یک‌ونیم ماه", "from": d(-2), "to": d(10), "done": False},
+            {"label": "ویزیت سه ماه", "from": d(40), "to": d(53), "done": False}]}}
+        self.p.sync([dict(ENTRY, view=view)])
+        self.p.set_slots([{"service": "postop", "day": d(n), "time": "09:00"} for n in (3, 20, 45)])
+        with self.assertRaises(pp.PortalError):
+            self.p.book("P-1", "postop", d(20), "09:00")
+        self.assertEqual(self.p.book("P-1", "postop", d(3), "09:00")["status"], "booked")
+        self.assertEqual(self.p.book("P-1", "postop", d(45), "09:00")["status"], "booked", "later window is open for booking too")
+        self.assertTrue(self.p.postop_window("P-1", d(0)))
+        self.assertFalse(self.p.postop_window("P-1", d(-20)), "done step's window does not count")
+        self.assertFalse(self.p.postop_window("P-2", d(3)))
+
     def test_cancel_window_is_24_hours_tehran_time(self):
         # ۰۶:۳۰ به وقت جهانی = ۱۰:۰۰ تهران
         import calendar

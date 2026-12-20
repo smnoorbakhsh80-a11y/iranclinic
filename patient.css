@@ -112,3 +112,26 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--navy); outl
   .pp-nav a[aria-current="page"]::before { inset: 0 30% auto; width: auto; height: 3px; }
   .pp-main { padding-bottom: 96px; }
 }
+
+/* ویزیت‌های بعد از عمل (فاز C): خط زمانی عمودی با نقطهٔ وضعیت */
+.pp-section-head .pp-day-count { color: var(--navy); font-weight: 700; font-size: 14px; }
+.pp-timeline { list-style: none; margin: 4px 0 12px; padding: 0; }
+.pp-timeline li { position: relative; display: grid; gap: 2px; padding: 0 28px 16px 0; }
+.pp-timeline li::before { content: ""; position: absolute; inset-inline-start: 6px; top: 22px; bottom: 0; width: 2px; background: var(--line); }
+.pp-timeline li:last-child::before { display: none; }
+.pp-timeline li::after { content: ""; position: absolute; inset-inline-start: 0; top: 7px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); background: #fff; box-sizing: border-box; }
+.pp-timeline .pp-step-done::after { border-color: var(--ok); background: var(--ok); }
+.pp-timeline .pp-step-now::after { border-color: var(--navy); background: var(--navy); box-shadow: 0 0 0 4px var(--navy-soft); }
+.pp-timeline .pp-step-late::after { border-color: var(--danger); }
+.pp-step-label { font-weight: 700; }
+.pp-step-done .pp-step-label, .pp-step-later .pp-step-label { color: var(--muted); }
+.pp-timeline small { color: var(--muted); font-size: 13px; }
+.pp-tag { justify-self: start; padding: 1px 10px; border-radius: 999px; font-size: 12px !important; font-weight: 700; }
+.pp-tag-done { background: #e6f4ec; color: var(--ok) !important; }
+.pp-tag-now { background: #fdf3e1; color: #8a5a00 !important; }
+.pp-tag-later { background: var(--navy-soft); color: var(--navy) !important; }
+.pp-tag-late { background: #fdecea; color: var(--danger) !important; }
+.pp-step-go { display: inline-grid; place-items: center; justify-self: start; margin-top: 6px; padding: 0 16px; text-decoration: none; }
+.pp-bring { margin: 0 0 10px; }
+.pp-bring summary { cursor: pointer; color: var(--navy); font-weight: 700; }
+.pp-bring ul { margin: 6px 0 0; padding-inline-start: 20px; color: var(--muted); }

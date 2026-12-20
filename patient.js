@@ -40,7 +40,8 @@
       appts.append(row);
     }
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
-    for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
+    if (!me.postop) for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
+    postopUi(me);
     const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
     const docs = $("pp-docs"); docs.replaceChildren();
     for (const d of me.docs || []) docs.append(li(`${d.type} · ${d.status}`, d.note ? `علت: ${d.note}` : ""));
@@ -62,6 +63,38 @@
     clearTimeout(idle); idle = setTimeout(logout, 25 * 60 * 1000); // پیش از پایان نشست سرور، خودکار خارج می‌شود
   }
 
+  // ویزیت‌های بعد از عمل (فاز C): بازهٔ دقیق، وضعیت، روزشمار و نوبت داخل همان بازه
+  const tehranToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(new Date());
+  const between = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+  const shortDay = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "UTC", day: "numeric", month: "long" });
+  const short = iso => shortDay.format(new Date(`${iso}T12:00:00Z`));
+  function openWindow(me) { const t = tehranToday(); return (me?.postop?.steps || []).find(x => !x.done && x.from <= t && t <= x.to) || null; }
+  function postopUi(me) {
+    const box = $("pp-postop"), p = me.postop, steps = p?.steps || [];
+    box.hidden = !p || !steps.length; if (box.hidden) return;
+    const t = tehranToday(), day = between(p.since, t);
+    $("pp-postop-day").textContent = day >= 0 ? `روز ${fa(day)} بعد از عمل` : "";
+    const ol = $("pp-postop-steps"); ol.replaceChildren();
+    const slotDays = new Set((me.slots || []).filter(x => x.service === "postop").map(x => x.day));
+    for (const x of steps) {
+      const state = x.done ? "done" : t < x.from ? "later" : t <= x.to ? "now" : "late";
+      const li = document.createElement("li"); li.className = `pp-step-${state}`;
+      const h = document.createElement("span"); h.className = "pp-step-label"; h.textContent = x.label;
+      const w = document.createElement("small"); w.textContent = `${short(x.from)} تا ${short(x.to)}`;
+      const tag = document.createElement("small"); tag.className = `pp-tag pp-tag-${state}`;
+      tag.textContent = { done: "انجام شد", now: `وقت این ویزیت است · ${fa(between(t, x.to))} روز تا پایان بازه`, later: `${fa(between(t, x.from))} روز تا شروع بازه`, late: "بازه گذشت؛ با پشتیبانی تماس بگیرید" }[state];
+      li.append(h, w, tag);
+      if (state === "now") {
+        const has = [...slotDays].some(d => x.from <= d && d <= x.to);
+        if (has) { const b = document.createElement("a"); b.className = "pp-primary pp-step-go"; b.href = "#book"; b.textContent = "گرفتن نوبت در همین بازه";
+          b.addEventListener("click", () => { pick.service = "postop"; pick.day = ""; pick.time = ""; slotsUi(); }); li.append(b); }
+        else { const n = document.createElement("small"); n.className = "pp-muted"; n.textContent = "ساعت خالی برای این بازه منتشر نشده؛ پشتیبانی برای تعیین زمان تماس می‌گیرد یا خودتان تماس بگیرید."; li.append(n); }
+      }
+      ol.append(li);
+    }
+    const call = $("pp-support-call"), tel = String(me.supportPhone || ""); call.hidden = !tel; if (tel) call.href = `tel:${tel}`;
+  }
+
   // منوی پنل بیمار: خانه، گرفتن نوبت، مدارک، باشگاه (نشانی # همان بخش)
   const TABS = ["home", "book", "docs", "club"];
   function tab() {
@@ -79,8 +112,9 @@
     lastMe = me || lastMe; if (!lastMe) return;
     const slots = lastMe.slots || [], services = lastMe.services || {}, has = k => slots.some(x => x.service === k);
     const sc = $("pp-svc-chips"); sc.replaceChildren();
-    for (const [k, v] of Object.entries(services)) { if (k === "postop") continue; sc.append(chip(v, has(k) ? "زمان خالی دارد" : "با درخواست", pick.service === k, () => { pick.service = k; pick.day = ""; pick.time = ""; say("pp-slot-msg", ""); slotsUi(); })); }
-    const mine = slots.filter(x => x.service === pick.service), days = [...new Set(mine.map(x => x.day))].sort();
+    const win = openWindow(lastMe);
+    for (const [k, v] of Object.entries(services)) { if (k === "postop" && !win) continue; sc.append(chip(v, has(k) ? "زمان خالی دارد" : "تماس با پذیرش", pick.service === k, () => { pick.service = k; pick.day = ""; pick.time = ""; say("pp-slot-msg", ""); slotsUi(); })); }
+    const mine = slots.filter(x => x.service === pick.service && (pick.service !== "postop" || (win && win.from <= x.day && x.day <= win.to))), days = [...new Set(mine.map(x => x.day))].sort();
     // ساعت خالی نیست: فرم درخواست حذف شد (فاز C)؛ فقط تماس با پذیرش
     $("pp-noslot").hidden = !pick.service || days.length > 0;
     const call = $("pp-call"), tel = String(lastMe.clinicPhone || ""); call.hidden = !tel; if (tel) call.href = `tel:${tel}`;

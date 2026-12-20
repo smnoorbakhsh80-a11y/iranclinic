@@ -316,6 +316,8 @@ class PatientPortal:
         view["bookings"] = self.bookings(person_id)
         phone = re.sub(r"[^\d+]", "", os.environ.get("CLINIC_PUBLIC_PHONE", ""))  # شمارهٔ عمومی پذیرش برای دکمهٔ تماس
         view["clinicPhone"] = phone if 8 <= len(phone) <= 14 else ""
+        support = re.sub(r"[^\d+]", "", os.environ.get("CLINIC_SUPPORT_PHONE", ""))  # پشتیبانی بعد از عمل؛ نبودش یعنی همان شمارهٔ پذیرش
+        view["supportPhone"] = support if 8 <= len(support) <= 14 else view["clinicPhone"]
         slots = self.open_slots(person_id)
         view["slots"], view["slotsUpdated"] = slots["items"], slots["updated"]
         return view
@@ -328,6 +330,8 @@ class PatientPortal:
             raise PortalError("خدمت، روز و ساعت را انتخاب کنید.")
         if _past(day, at):
             raise PortalError("زمان انتخاب‌شده گذشته است؛ زمان آینده را انتخاب کنید.")
+        if service == "postop" and not self.postop_window(person_id, day):
+            raise PortalError("این روز در بازهٔ ویزیت بعد از عمل شما نیست؛ روزی داخل بازهٔ ویزیت بعدی انتخاب کنید.")
         slot = next((x for x in self.open_slots(person_id)["items"] if x["service"] == service and x["day"] == day and x["time"] == at), None)
         if not slot:
             raise PortalError("این زمان دیگر خالی نیست؛ زمان دیگری انتخاب کنید.", 409)
@@ -342,6 +346,13 @@ class PatientPortal:
             except sqlite3.IntegrityError:
                 raise PortalError("همین حالا کس دیگری این ساعت را گرفت؛ زمان دیگری انتخاب کنید.", 409)
         return rec
+
+    def postop_window(self, person_id, day):
+        """ویزیت بعد از عمل فقط داخل بازهٔ یک ویزیتِ انجام‌نشده (از نمای همگام‌شدهٔ پنل کارکنان)."""
+        with self._lock:
+            row = self.db.execute("SELECT view FROM directory WHERE person_id=?", (person_id,)).fetchone()
+        steps = ((json.loads(row[0]) if row else {}).get("postop") or {}).get("steps") or []
+        return any(isinstance(x, dict) and not x.get("done") and str(x.get("from", "")) <= day <= str(x.get("to", "")) for x in steps)
 
     def cancel(self, person_id, booking_id):
         """لغو تا ۲۴ ساعت پیش از نوبت؛ ساعت دوباره خالی می‌شود. خروجی: رکورد لغوشده."""

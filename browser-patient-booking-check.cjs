@@ -37,12 +37,28 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     assert.ok(await wait(`location.hash==='#book' && !document.querySelector('#pp-appts .pp-booking')`), 'cancel removes booking and goes to booking page');
     console.log('PASS cancel more than 24h ahead reopens booking page.');
     phase = 'noslot';
-    const other = await run(`(()=>{const b=[...document.querySelectorAll('#pp-svc-chips .pp-chip')].find(b=>b.textContent.includes('با درخواست'));if(!b)return false;b.click();return true})()`);
+    const other = await run(`(()=>{const b=[...document.querySelectorAll('#pp-svc-chips .pp-chip')].find(b=>b.textContent.includes('تماس با پذیرش'));if(!b)return false;b.click();return true})()`);
     if (other) {
       assert.ok(await wait(`!document.querySelector('#pp-noslot').hidden && document.querySelector('#pp-day-step').hidden`));
       assert.equal(await run(`document.querySelector('#pp-call').getAttribute('href')`), 'tel:02100000000');
       console.log('PASS service without slots shows clinic phone, no request form.');
     }
+    phase = 'postop';
+    await run(`location.hash='#home'`);
+    assert.ok(await wait(`!document.querySelector('#pp-postop').hidden`), 'post-op timeline shows');
+    assert.equal(await run(`document.querySelector('#pp-postop-day').textContent`), 'روز ۴۰ بعد از عمل');
+    assert.deepEqual(await run(`[...document.querySelectorAll('#pp-postop-steps li')].map(li=>li.className)`), ['pp-step-done', 'pp-step-now', 'pp-step-later']);
+    assert.ok(await run(`document.querySelector('.pp-step-now .pp-tag').textContent.includes('۱۰ روز تا پایان بازه') && document.querySelector('.pp-step-later .pp-tag').textContent.includes('۴۰ روز تا شروع')`));
+    assert.equal(await run(`document.querySelector('#pp-support-call').getAttribute('href')`), 'tel:02100000000', 'support falls back to clinic phone');
+    await run(`document.querySelector('.pp-step-now .pp-step-go').click()`);
+    assert.ok(await wait(`location.hash==='#book' && !document.querySelector('#pp-day-step').hidden`));
+    assert.equal(await run(`document.querySelectorAll('#pp-day-chips .pp-chip').length`), 1, 'only days inside the open window');
+    await run(`document.querySelector('#pp-day-chips .pp-chip').click()`); await wait(`!document.querySelector('#pp-time-step').hidden`);
+    await run(`document.querySelector('#pp-time-chips .pp-chip').click()`); await wait(`!document.querySelector('#pp-confirm-step').hidden`);
+    await run(`document.querySelector('#pp-slot-go').click()`);
+    assert.ok(await wait(`document.querySelector('#pp-slot-msg').textContent.includes('ثبت شد')`), 'post-op visit booked inside window');
+    console.log('PASS post-op timeline: day count, done/now/later states, countdown, support call, booking only inside the open window.');
+    await run(`location.hash='#home'`); await c.sleep(200);
     assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth`), true, 'no horizontal scroll at 390');
     console.log('PASS no horizontal scroll at 390px.');
   } catch (e) { console.error('Patient booking phase:', phase); console.error(e); process.exitCode = 1; }
