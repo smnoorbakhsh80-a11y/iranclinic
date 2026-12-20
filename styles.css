@@ -4463,3 +4463,43 @@ html:root body .perf-foot { font-size: 12px; }
 }
 html:root body #unified-room-root > .room-incomplete-filter { display: flex; align-items: center; gap: 10px; margin-block-end: 12px; font-weight: 700; }
 html:root body #unified-room-root > .room-incomplete-filter select { inline-size: auto; min-inline-size: 180px; }
+
+/* کارتابل پرسنل — ۱۴۰۵/۰۹/۲۹ */
+html:root body #hrdesk-root { display: grid; gap: 16px; }
+html:root body .hr-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+html:root body .hr-back { justify-self: start; }
+html:root body .hr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 16px 18px; border: 1px solid #dfe6ef; border-radius: 14px; background: #fff; }
+html:root body .hr-head h2 { margin: 0 0 4px; font-size: 22px; color: #1f3a60; }
+html:root body .hr-head p { margin: 0; font-size: 13px; }
+html:root body .hr-head .perf-flag { --band: #1f3a60; }
+html:root body .hr-head .perf-flag.band-red { --band: var(--band-red); } html:root body .hr-head .perf-flag.band-amber { --band: var(--band-amber); } html:root body .hr-head .perf-flag.band-green { --band: var(--band-green); }
+html:root body .hr-index { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; background: var(--bg, #f3f6fb); scrollbar-width: thin; }
+html:root body .hr-chip { flex: none; min-block-size: 34px; padding: 0 12px; border: 1px solid #d5dfeb; border-radius: 999px; background: #fff; color: #1f3a60; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+html:root body .hr-chip:hover { background: #eef3fa; }
+html:root body .hr-sec { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid #dfe6ef; border-radius: 14px; background: #fff; scroll-margin-top: 56px; }
+html:root body .hr-sec > h3 { margin: 0; font-size: 16px; color: #1f3a60; }
+html:root body .hr-sec > p.muted { margin: 0; font-size: 13px; }
+html:root body .hr-sec .bt-form { margin: 0; }
+html:root body .hr-inline { padding-block-start: 12px; border-block-start: 1px dashed #dfe6ef; }
+html:root body .hr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root body .hr-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+html:root body .hr-timeline li { position: relative; display: grid; gap: 2px; padding: 10px 14px 10px 64px; padding-inline-start: 28px; border: 1px solid #e3e9f1; border-radius: 10px; background: #f7f9fc; font-size: 13px; }
+html:root body .hr-timeline li::before { content: ""; position: absolute; inset-inline-start: 12px; top: 16px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: #1f3a60; }
+html:root body .hr-timeline li.is-plus::before { background: var(--band-green); }
+html:root body .hr-timeline li.is-minus::before { background: var(--band-red); }
+html:root body .hr-timeline li strong { color: #13213a; }
+html:root body .hr-timeline .hr-del { position: absolute; inset-inline-end: 8px; top: 6px; }
+html:root body tr.hr-year td { font-weight: 800; background: #eef3fa; }
+html:root body .hr-calc { margin: 0; padding: 10px 14px; border-radius: 10px; background: #f3f7fc; color: #1f3a60; font-weight: 700; font-size: 14px; }
+html:root body .hr-to-pay { justify-self: start; }
+html:root body .hr-pay-detail summary { cursor: pointer; color: #1f3a60; font-weight: 600; }
+html:root body .hr-pay-detail ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; }
+html:root body .hr-list tr.band-red, html:root body .hr-kpis tr.band-red { background: var(--band-red-soft); }
+html:root body .hr-list tr.band-amber, html:root body .hr-kpis tr.band-amber { background: var(--band-amber-soft); }
+html:root body .hr-kpis .qty-input { max-inline-size: 110px; }
+@media (max-width: 700px) {
+  html:root body #hrdesk-root table.m-cards tbody tr { grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 6px; }
+  html:root body #hrdesk-root table.m-cards tbody td { flex-direction: column; align-items: flex-start; gap: 0; }
+  html:root body #hrdesk-root table.m-cards tbody td::before { max-inline-size: none; }
+  html:root body #hrdesk-root table.m-cards tbody td:first-child, html:root body #hrdesk-root table.m-cards tbody td:has(> details) { grid-column: 1 / -1; }
+}

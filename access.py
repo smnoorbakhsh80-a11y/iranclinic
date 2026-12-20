@@ -90,6 +90,8 @@ def pull_allowed(perms, coll):
     if kind == "all":
         return True
     coll = str(coll)
+    if coll.startswith("hr."):
+        return False  # پروندهٔ پرسنلی فقط برای مدیر
     if kind == "none":
         return coll in NON_PATIENT or coll.startswith("internal.")
     if "care" not in kind and _matches(coll, CLINICAL_COLLS):
@@ -105,6 +107,8 @@ def write_denied(perms, change, exists):
     if "*" in p:
         return False
     coll = str(change.get("c", ""))
+    if coll.startswith("hr."):
+        return True  # پروندهٔ پرسنلی (رزومه، انضباط، دریافتی) را فقط مدیر می‌نویسد
     if coll in TARGETS:
         return True  # هدف ماهانه را فقط مدیر می‌نویسد (بند ۲ دوئت)
     if _staff(p):

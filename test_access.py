@@ -46,6 +46,14 @@ class AccessTest(unittest.TestCase):
         self.assertTrue(d("room", "fin.vouchers", **{"del": True}))
         self.assertFalse(d("manager", "fin.vouchers", **{"del": True}))
 
+    def test_hr_file_is_manager_only(self):
+        """پروندهٔ پرسنلی (رزومه، انضباط، دریافتی، کارنامه): هیچ نقشی جز مدیر نمی‌خواند و نمی‌نویسد، حتی مالی."""
+        for role in ("accountant", "callcenter", "support", "reception", "room", "services", "marketing"):
+            self.assertFalse(access.pull_allowed(perms(role), "hr.profiles"), role)
+            self.assertTrue(access.write_denied(perms(role), {"c": "hr.events", "id": "1"}, False), role)
+        self.assertTrue(access.pull_allowed(["*"], "hr.profiles"))
+        self.assertFalse(access.write_denied(["*"], {"c": "hr.events", "id": "1"}, False))
+
     def test_pull_by_role(self):
         """/api/store/pull: همان پروفایل filter_snapshot روی مجموعه‌های store."""
         import tempfile, store

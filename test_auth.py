@@ -138,6 +138,8 @@ class Server(unittest.TestCase):
         self.assertEqual(reception("/api/store/push", payload)[0], 409)
         restricted = {"c": "fin.payrollConfig", "id": "test", "d": {"base": 100}, "bv": 0}
         self.assertEqual(reception("/api/store/push", {"changes": [restricted]})[1]["saved"], 0)
+        hr = {"c": "hr.profiles", "id": "test", "d": {"title": "test"}, "bv": 0}
+        self.assertEqual(reception("/api/store/push", {"changes": [hr]})[1]["saved"], 0)
 
 
 if __name__ == "__main__":

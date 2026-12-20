@@ -7,6 +7,7 @@ const PY_PARTS = [
   ["base", "حقوق پایه", "ثابت (قاعده)"], ["hours", "ساعت کاری", "ساعت × نرخ عادی"], ["overtime", "اضافه‌کاری", "ساعت اضافه × نرخ اضافه‌کاری"], ["cc", "پورسانت کال‌سنتر", "عمل‌های لیدهای همین نفر: پلکانی بعد از آستانه؛ عمل درمانی با نرخ ثابت"],
   ["powder", "پودر", "تعداد فروش پودر × نرخ؛ درصد برای قراردادهای درصدی"], ["surgeryRef", "ارجاع جراحی", "دستی"], ["beautyRef", "ارجاع زیبایی", "دستی"], ["perCase", "پرکیس", "حضور در عمل و پذیرش زیبایی × نرخ جداگانه"],
   ["beauty", "پورسانت زیبایی", "فروش زیبایی همین فروشنده × درصد"], ["partner", "۱۲٪ واریزی شرکا", "دستی"], ["other", "سایر / پاداش", "دستی"],
+  ["kpi", "سهم عملکرد", "از کارتابل پرسنل: سقف سهم عملکرد × ضریب امتیاز کارنامهٔ ماه"],
 ];
 const PY_DED = [["shortage", "کسری"], ["loan", "قسط وام"], ["beautyDebt", "بدهی خدمات زیبایی"]];
 const PY_RATES = [["base", "حقوق پایه (ریال)"], ["hourRate", "نرخ ساعت عادی"], ["overtimeRate", "نرخ ساعت اضافه‌کاری"], ["ccRate", "نرخ هر عمل کال‌سنتر"], ["ccThreshold", "آستانهٔ پلکانی کال‌سنتر (تعداد عمل)"], ["ccTherapyRate", "نرخ هر عمل درمانی کال‌سنتر"], ["powderPct", "درصد پودر"], ["powderOwnRate", "پورسانت هر پودر خودش (ریال)"], ["powderOtherRate", "پورسانت هر پودر دیگران (ریال)"], ["perCase", "نرخ پرکیس عمل"], ["receptionPerCase", "نرخ پرکیس پذیرش زیبایی"], ["beautyPct", "درصد زیبایی"]];
@@ -56,7 +57,7 @@ function pyAuto(p, month) {
 }
 function pyRow(p, month) {
   const a = pyAuto(p, month), inp = fin.data.payrollInputs?.[month]?.[p.id] || {}, n = k => pyNum(inp[k]);
-  const parts = { base: a.base, hours: Math.round(n("hours") * pyNum(p.cfg.hourRate)), overtime: Math.round(n("overtime") * pyNum(p.cfg.overtimeRate)), cc: a.cc, powder: a.powder, surgeryRef: n("surgeryRef"), beautyRef: n("beautyRef"), perCase: a.perCase, beauty: a.beauty, partner: n("partner"), other: n("other") };
+  const parts = { base: a.base, hours: Math.round(n("hours") * pyNum(p.cfg.hourRate)), overtime: Math.round(n("overtime") * pyNum(p.cfg.overtimeRate)), cc: a.cc, powder: a.powder, surgeryRef: n("surgeryRef"), beautyRef: n("beautyRef"), perCase: a.perCase, beauty: a.beauty, partner: n("partner"), other: n("other"), kpi: n("kpi") };
   const gross = Object.values(parts).reduce((t, v) => t + v, 0), deductions = PY_DED.reduce((t, [k]) => t + n(k), 0), advances = a.advances + n("advanceManual");
   return { p, a, inp, parts, gross, deductions, advances, net: gross - deductions - advances };
 }
@@ -110,7 +111,7 @@ function renderPyPanel(root) {
     edits.set(r.p.id, e); body.append(tr); }
   root.append(el("h3", `حقوق ${faDigits(month)}`), el("p", "مبلغ‌های بدون کادر از دادهٔ پنل محاسبه شده‌اند (عدد داخل پرانتز مبنای محاسبه است). علی‌الحساب = پرداخت‌های این ماه به همان نفر از «دریافت و پرداخت».", "muted"), w2);
   if (!run) {
-    const save = () => { const m = (fin.data.payrollInputs ||= {})[month] ||= {}; for (const [id, e] of edits) m[id] = Object.fromEntries(Object.entries(e).map(([k, i]) => [k, pyNum(i.value)])); };
+    const save = () => { const m = (fin.data.payrollInputs ||= {})[month] ||= {}; for (const [id, e] of edits) m[id] = { ...(m[id] || {}), ...Object.fromEntries(Object.entries(e).map(([k, i]) => [k, pyNum(i.value)])) }; };
     root.append(action("ذخیرهٔ ورودی‌های ماه", () => guarded(finStatus("fin-payroll"), () => { finUser(); save(); rerenderFin(); message(finStatus("fin-payroll"), "ورودی‌های ماه ذخیره شد."); }), "text-button"),
       action("ثبت سند حقوق به تفکیک نفر", () => guarded(finStatus("fin-payroll"), () => { finUser(); save(); const rows = pyPeople().map(p => pyRow(p, month)).filter(r => r.gross).map(r => ({ staffId: r.p.id, name: r.p.name, gross: r.gross, deductions: r.deductions, advances: r.advances, costCenter: r.p.cfg.costCenter || "", parts: r.parts }));
         const date = parseSheetDate(`${month}/28`) || todayISO, out = fin.postPayroll({ month, date, rows }); rerenderFin(); message(finStatus("fin-payroll"), `${faDigits(out.rows.length)} سند حقوق ثبت شد.`); })));

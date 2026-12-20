@@ -180,7 +180,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95j-v2.js", "js/95k-fin-fixes.js", "js/95l-live.js", "js/95m-live-spread.js", "js/95n-performance.js",
+    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95j-v2.js", "js/95k-fin-fixes.js", "js/95l-live.js", "js/95m-live-spread.js", "js/95n-performance.js", "js/96-hr.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
 # نسخهٔ هر فایل رابط (هش محتوا): صفحهٔ اصلی با ?v=هش به فایل‌ها اشاره می‌کند و مرورگر آن‌ها را یک سال نگه می‌دارد؛
@@ -1593,7 +1593,9 @@ class PortalHandler(BaseHTTPRequestHandler):
         return bool(u) and not u.get("mustChange") and auth.allowed(u, perm)
 
     def _store_allowed(self, coll):
-        """مجموعه‌های مالی فقط برای مدیر، دکتر، واحد مالی و (برای صندوق) پذیرش."""
+        """مجموعه‌های مالی فقط برای مدیر، دکتر، واحد مالی و (برای صندوق) پذیرش. پروندهٔ پرسنلی (hr.*) فقط مدیر."""
+        if str(coll).startswith("hr."):
+            return self._is_manager()
         if coll in {"fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns", "fin.fixedAssets"}:
             return self._is_manager() or self._can("fin")
         if coll == "fin.services":
@@ -2186,6 +2188,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 c for c in changes if isinstance(c, dict)
                 and (c.get("c") not in ("fin.payrollConfig", "fin.payrollInputs", "fin.payrollRuns", "fin.fixedAssets", "fin.services", "fin.products")
                      or self._is_manager() or self._can("fin"))
+                and (not str(c.get("c", "")).startswith("hr.") or self._is_manager())
             ]
             perms = ["*"] if self._is_manager() else auth.perms_of(auth.user_role(u))
             ok = [c for c in ok if not access.write_denied(perms, c, self.store.exists(str(c.get("c", "")), str(c.get("id", ""))))]
