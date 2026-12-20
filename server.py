@@ -2048,7 +2048,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
             "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload", "/api/patient/book", "/api/patient/cancel", "/api/patient/journey", "/api/patient/message",
-            "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots",
+            "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots", "/api/patient/surveys",
             "/api/audit", "/api/brief/send",
         }
         if path not in allowed_paths:
@@ -2494,6 +2494,8 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/patient/sync-state":
             self._send(200, json.dumps(portal.sync_state()), js)
+        elif path == "/api/patient/surveys":
+            self._send(200, json.dumps(portal.surveys(), ensure_ascii=False), js)
         elif path == "/api/patient/requests":
             status = dict(parse_qsl(urlsplit(self.path).query)).get("status", "new")
             self._send(200, json.dumps(portal.requests(status), ensure_ascii=False), js)
@@ -2563,6 +2565,10 @@ class PortalHandler(BaseHTTPRequestHandler):
                 raise patient_portal.PortalError("دسترسی ندارید.", 403)
             if path == "/api/patient/sync":
                 self._send(200, json.dumps(portal.sync(payload.get("entries") or []), ensure_ascii=False), js)
+            elif path == "/api/patient/surveys":
+                if not self._is_manager():
+                    raise patient_portal.PortalError("نشانی نظرسنجی‌ها را فقط مدیر تعیین می‌کند.", 403)
+                self._send(200, json.dumps(portal.set_surveys(payload.get("items") or {}), ensure_ascii=False), js)
             elif path == "/api/patient/slots":
                 self._send(200, json.dumps(portal.set_slots(payload.get("items") or [])), js)
             elif path == "/api/patient/requests/update":

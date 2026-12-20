@@ -20,7 +20,10 @@ d = lambda n: (base + datetime.timedelta(days=n)).isoformat()
 postop = {"since": d(-40), "steps": [{"label": "ویزیت دو هفته", "from": d(-30), "to": d(-17), "done": True},
                                      {"label": "ویزیت یک‌ونیم ماه", "from": d(-2), "to": d(10), "done": False},
                                      {"label": "ویزیت سه ماه", "from": d(40), "to": d(53), "done": False}]}
-portal.sync([{"id": "P-1", "phone": "09120000001", "nid": nid, "view": {"name": "آزمون", "appointments": [], "postop": postop}}])
+ampoule = {"medicine": "داروی آزمون", "dose": 1, "unit": "mg", "every": 7, "next": d(3), "doses": [{"date": d(-11), "dose": 0.5, "unit": "mg"}, {"date": d(-4), "dose": 1, "unit": "mg"}]}
+beauty = {"done": [{"date": d(-20), "items": ["پوست · جوانساز"]}]}
+portal.sync([{"id": "P-1", "phone": "09120000001", "nid": nid, "view": {"name": "آزمون", "appointments": [], "postop": postop, "ampoule": ampoule, "beauty": beauty}}])
+portal.set_surveys({k: f"https://survey.porsline.ir/s/test-{k}" for k in pp.SURVEYS})
 portal.set_slots([{"service": "surgery", "day": d(5), "time": t, "place": "مطب"} for t in ("10:00", "10:30")]
                  + [{"service": "postop", "day": d(n), "time": "09:00"} for n in (4, 20)])
 print(nid)

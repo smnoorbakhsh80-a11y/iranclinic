@@ -29,6 +29,8 @@ function ppDirectory() {
         .map(a => ({ date: a.date, time: a.time || "", service: demo.services[a.service] || "", department: a.department || "" })),
       visits: (visits.get(p.id) || []).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4).map(f => ({ label: f.label, window: typeof r6Window === "function" ? r6Window(f.dueDate) : f.dueDate })),
       postop: ppPostop(lastSurgery.get(p.id)),
+      ampoule: ppAmpoule(p.id),
+      beauty: ppBeauty(p.id),
       club: m ? { points: club.balance(p.id), tier: club.tiers.find(t => t.id === m.tier)?.name || "", code: m.code } : null,
       docs: (docs.get(p.id) || []).slice(-10).map(x => ({ type: intake.docTypes.find(t => t.id === x.docType)?.name || "", status: intake.statusNames[x.status] || "", note: x.status === "rejected" ? x.note || "" : "" })),
     };
@@ -47,6 +49,20 @@ function ppPostop(s) {
   const steps = demo.state.followups.filter(f => f.surgeryId === s.id && f.periodUnit !== "hours" && f.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 12)
     .map(f => { const [from, to] = ppWindow(f.dueDate); return { label: f.label, from, to, done: f.status === "done" }; });
   return { since: s.actualDate, steps }; // روزشمار در خود پنل بیمار حساب می‌شود تا فهرست هر روز دوباره فرستاده نشود
+}
+
+// برنامهٔ تزریق آمپول: دوز تثبیت، فاصله، نوبت بعدی و تزریق‌های اخیر. هیچ مبلغی نمی‌رود.
+function ppAmpoule(pid) {
+  const c = demo.state.cases.filter(x => x.personId === pid && x.service === "ampoule" && (x.ampouleStabilization || x.doses?.length)).at(-1);
+  if (!c) return null;
+  const st = c.ampouleStabilization || null, doses = (c.doses || []).slice().sort((a, b) => a.date.localeCompare(b.date)).slice(-8);
+  return { medicine: st?.medicine || doses.at(-1)?.medicine || "", dose: st?.dose ?? null, unit: st?.unit || doses.at(-1)?.unit || "", every: st?.intervalDays || null,
+    next: typeof demo.ampouleNextDue === "function" ? demo.ampouleNextDue(c) : null, doses: doses.map(d => ({ date: d.date, dose: d.dose, unit: d.unit })) };
+}
+// خدمت‌های زیبایی انجام‌شده: فقط نام خدمت و تاریخ؛ قیمت، تخفیف و وضعیت پرداخت نمی‌رود.
+function ppBeauty(pid) {
+  const sales = (typeof beauty === "object" && demo.state.beauty?.sales || []).filter(x => x.personId === pid).sort((a, b) => a.date.localeCompare(b.date)).slice(-10);
+  return sales.length ? { done: sales.map(x => ({ date: x.date, items: x.lines.map(l => l.name).slice(0, 4) })) } : null;
 }
 
 async function ppDigest(entry) {
@@ -119,4 +135,27 @@ function renderPatientRequests(root) {
     }
   }
   if (!rows.length) emptyRow(body, patientPortal.status === "new" ? "درخواست تازه‌ای نیست." : "موردی با این وضعیت نیست.", 6);
+  if (targetsIsManager()) root.append(ppSurveyBox());
+}
+
+// نظرسنجی‌های پرس‌لاین در پنل بیمار (فقط مدیر): هر بیمار نظرسنجی مرحلهٔ خودش را می‌بیند.
+const ppSurveyState = { data: null, error: "" };
+function ppSurveyBox() {
+  const box = el("section", undefined, "panel pp-surveys"); box.id = "pp-surveys";
+  box.append(el("h3", "نظرسنجی‌های پرس‌لاین در پنل بیمار"), el("p", "نشانی هر نظرسنجی را از پرس‌لاین کپی کنید. بیمار بعد از عمل فقط نظرسنجی بازهٔ خودش را می‌بیند؛ آمپول و زیبایی به بیماران همان خدمت نشان داده می‌شود. هیچ شناسه‌ای از بیمار به نشانی اضافه نمی‌شود.", "muted"));
+  if (session.demo) { box.append(el("p", "در اجرای دمو پنل بیمار به سرور وصل نیست.", "data-message")); return box; }
+  if (!ppSurveyState.data) {
+    fetch("/api/patient/surveys", { credentials: "same-origin", cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject()).then(j => { ppSurveyState.data = j; renderIntake(); })
+      .catch(() => { ppSurveyState.data = { items: {}, labels: {} }; ppSurveyState.error = "خواندن نشانی‌ها ممکن نشد."; renderIntake(); });
+    box.append(el("p", "در حال خواندن…", "muted")); return box;
+  }
+  const grid = el("div", undefined, "bt-grid"), inputs = {};
+  for (const [k, label] of Object.entries(ppSurveyState.data.labels || {})) { const i = textInput(ppSurveyState.data.items?.[k] || "", 320); i.dir = "ltr"; i.placeholder = "https://survey.porsline.ir/s/…"; i.dataset.survey = k; inputs[k] = i; grid.append(labelled(label, i, true)); }
+  box.append(grid);
+  if (ppSurveyState.error) box.append(el("p", ppSurveyState.error, "data-message warning"));
+  box.append(action("ثبت نشانی نظرسنجی‌ها", async () => {
+    try { const j = await ppPost("/api/patient/surveys", { items: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()])) }); ppSurveyState.data.items = j.items; ppSurveyState.error = ""; renderIntake(); message("intake-status", `${faDigits(j.saved)} نظرسنجی در پنل بیمار فعال است.`); }
+    catch (e) { ppSurveyState.error = e.message; renderIntake(); }
+  }, "refresh-button pp-surveys-save"));
+  return box;
 }

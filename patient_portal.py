@@ -34,6 +34,10 @@ MAX_SLOTS = 4000
 REQUEST_KINDS = {"booking", "doc", "message"}
 # مسیر من (فاز C): وزن و چک‌لیست روزانه که خود بیمار ثبت می‌کند؛ فقط برای خود او نمایش داده می‌شود.
 HABITS = {"water": "۸ لیوان آب", "protein": "پروتئین هر وعده", "vitamin": "مکمل و ویتامین", "walk": "۳۰ دقیقه پیاده‌روی", "slow": "آرام غذا خوردن و جدا نوشیدن"}
+# نظرسنجی‌های پرس‌لاین: نشانی را مدیر در پنل کارکنان تعیین می‌کند؛ هیچ شناسه‌ای از بیمار به نشانی اضافه نمی‌شود.
+SURVEYS = {"postop14": "بعد از عمل، تا ۱۴ روز", "postop90": "بعد از عمل، ۱۴ روز تا ۳ ماه", "postop270": "بعد از عمل، ۳ تا ۹ ماه",
+           "ampoule": "بیماران آمپول", "beauty": "بیماران زیبایی", "general": "همهٔ بیماران"}
+SURVEY_URL = re.compile(r"https://([a-z0-9-]+\.)*porsline\.(ir|com)/[^\s\"'<>]{1,300}")
 MESSAGE_TOPICS = {"question": "سؤال", "food": "تغذیه", "wound": "زخم و بخیه", "drug": "دارو", "other": "سایر"}
 SERVICES = {"surgery": "جراحی چاقی", "therapy": "جراحی درمانی (فتق، کیسه صفرا)", "ampoule": "آمپول لاغری", "nutrition": "تغذیه", "beauty": "زیبایی", "postop": "ویزیت بعد از عمل"}
 DOC_TYPES = {"endoscopy": "اندوسکوپی", "sono": "سونوگرافی", "blood": "آزمایش خون", "echo": "اکو / قلب", "body": "بادی‌آنالیز", "selfie": "سلفی", "endo-ok": "تأییدیهٔ اندو", "other": "سایر مدارک"}
@@ -168,6 +172,38 @@ class PatientPortal:
     def _slots(self):
         row = self.db.execute("SELECT v FROM meta WHERE k='slots'").fetchone()
         return json.loads(row[0]) if row else {"updated": 0, "items": []}
+
+    def set_surveys(self, items):
+        if not isinstance(items, dict):
+            raise PortalError("فهرست نظرسنجی‌ها معتبر نیست.")
+        clean = {}
+        for k, url in items.items():
+            url = str(url or "").strip()
+            if k not in SURVEYS or not url:
+                continue
+            if not SURVEY_URL.fullmatch(url):
+                raise PortalError(f"نشانی «{SURVEYS[k]}» باید نشانی پرس‌لاین با https باشد.")
+            clean[k] = url
+        with self._lock, self.db:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('surveys', ?)", (json.dumps(clean),))
+        return {"saved": len(clean), "items": clean}
+
+    def surveys(self):
+        with self._lock:
+            row = self.db.execute("SELECT v FROM meta WHERE k='surveys'").fetchone()
+        return {"items": json.loads(row[0]) if row else {}, "labels": SURVEYS}
+
+    def surveys_for(self, view):
+        """نظرسنجی‌های مناسب همین بیمار: بر اساس روز بعد از عمل، آمپول، زیبایی و نظرسنجی عمومی."""
+        links, out = self.surveys()["items"], []
+        since = str((view.get("postop") or {}).get("since") or "")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+            days = (datetime.date.fromisoformat(tehran_now()[0]) - datetime.date.fromisoformat(since)).days
+            key = "postop14" if 0 <= days <= 14 else "postop90" if 14 < days <= 90 else "postop270" if 90 < days <= 270 else ""
+            if key:
+                out.append(key)
+        out += [k for k in ("ampoule", "beauty") if view.get(k)] + ["general"]
+        return [{"key": k, "label": SURVEYS[k], "url": links[k]} for k in out if links.get(k)]
 
     def open_slots(self, person_id=""):
         """نوبت‌های خالی آینده، بدون زمان‌هایی که درخواستش فرستاده شده و هنوز ثبت نشده."""
@@ -319,6 +355,7 @@ class PatientPortal:
         view["docTypes"] = DOC_TYPES
         view["bookings"] = self.bookings(person_id)
         view["journey"] = self.journey(person_id)
+        view["surveys"] = self.surveys_for(view)
         view["messageTopics"] = MESSAGE_TOPICS
         phone = re.sub(r"[^\d+]", "", os.environ.get("CLINIC_PUBLIC_PHONE", ""))  # شمارهٔ عمومی پذیرش برای دکمهٔ تماس
         view["clinicPhone"] = phone if 8 <= len(phone) <= 14 else ""

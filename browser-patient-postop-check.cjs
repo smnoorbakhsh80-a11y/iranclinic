@@ -29,6 +29,15 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     assert.ok(r.steps.every(x => x.from <= x.to), 'each step has a window');
     assert.equal(Object.keys(r).sort().join(','), 'since,steps', 'no surgery type or medical detail');
     console.log('PASS directory sends post-op steps with windows, no hour calls, no medical detail.');
+    phase = 'ampoule & beauty';
+    const v = await run(`(()=>{
+      const p=demo.people[0];demo.state.cases.push({id:'t-amp',personId:p.id,service:'ampoule',history:[],ampouleStabilization:{dose:1,unit:'mg',medicine:'داروی آزمون',intervalDays:7,from:'2026-11-01'},doses:[{date:'2026-11-01',dose:0.5,unit:'mg',medicine:'داروی آزمون',provider:'x'},{date:'2026-11-08',dose:1,unit:'mg',medicine:'داروی آزمون',provider:'x'}]});
+      (demo.state.beauty.sales ||= []).push({id:'t-bs',personId:p.id,date:'2026-11-10',lines:[{name:'پوست · جوانساز',price:5000000,qty:1}],total:5000000,payStatus:'بدهکار'});
+      const e=ppDirectory().find(x=>x.id===p.id);return {a:e.view.ampoule,b:e.view.beauty,json:JSON.stringify(e.view)};})()`);
+    assert.equal(v.a.next, '2026-11-15'); assert.equal(v.a.every, 7); assert.deepEqual(v.a.doses.map(d => d.dose), [0.5, 1]);
+    assert.deepEqual(v.b.done, [{ date: '2026-11-10', items: ['پوست · جوانساز'] }]);
+    assert.ok(!/price|total|payStatus|amount|بدهکار|5000000/.test(v.json), 'no money in patient view');
+    console.log('PASS ampoule schedule and beauty services reach the patient view without any price or payment field.');
   } catch (e) { console.error('Post-op phase:', phase); console.error(e); process.exitCode = 1; }
   finally { c.close?.(); }
 })();

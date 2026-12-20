@@ -58,6 +58,15 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await run(`document.querySelector('#pp-slot-go').click()`);
     assert.ok(await wait(`document.querySelector('#pp-slot-msg').textContent.includes('ثبت شد')`), 'post-op visit booked inside window');
     console.log('PASS post-op timeline: day count, done/now/later states, countdown, support call, booking only inside the open window.');
+    phase = 'care';
+    await run(`location.hash='#home'`); await c.sleep(200);
+    assert.ok(await run(`!document.querySelector('#pp-ampoule').hidden && document.querySelector('#pp-ampoule-next').textContent.includes('۳ روز دیگر') && document.querySelectorAll('#pp-ampoule-doses li').length===2`), 'ampoule schedule');
+    assert.ok(await run(`document.querySelector('#pp-ampoule-plan').textContent.includes('هر ۷ روز')`));
+    assert.ok(await run(`!document.querySelector('#pp-beauty').hidden && document.querySelector('#pp-beauty-done').textContent.includes('جوانساز') && document.querySelector('#pp-beauty-offer').hidden`), 'beauty history, no offer before month 9');
+    assert.deepEqual(await run(`[...document.querySelectorAll('#pp-survey-links a')].map(a=>a.getAttribute('href').split('/').pop())`), ['test-postop90', 'test-ampoule', 'test-beauty', 'test-general']);
+    assert.ok(await run(`[...document.querySelectorAll('#pp-survey-links a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener'))`));
+    assert.equal(await run(`/تومان|ریال|قسط|اقساط|مبلغ|بدهی|بدهکار|صورت‌حساب|پرداخت/.test(document.querySelector('#pp-app').textContent)`), false, 'patient sees nothing financial');
+    console.log('PASS ampoule schedule, beauty history, stage-based Porsline surveys, nothing financial.');
     phase = 'journey';
     await run(`location.hash='#journey'`);
     assert.ok(await wait(`!document.querySelector('[data-page=journey]').hidden && document.querySelectorAll('#pp-habits .pp-habit').length===5`));

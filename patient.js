@@ -41,7 +41,7 @@
     }
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
     if (!me.postop) for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
-    postopUi(me); journeyUi(me);
+    postopUi(me); journeyUi(me); careUi(me);
     const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
     const docs = $("pp-docs"); docs.replaceChildren();
     for (const d of me.docs || []) docs.append(li(`${d.type} · ${d.status}`, d.note ? `علت: ${d.note}` : ""));
@@ -93,6 +93,33 @@
       ol.append(li);
     }
     const call = $("pp-support-call"), tel = String(me.supportPhone || ""); call.hidden = !tel; if (tel) call.href = `tel:${tel}`;
+  }
+
+  // آمپول، زیبایی و نظرسنجی‌ها (بدون هیچ مبلغ یا موضوع مالی)
+  function careUi(me) {
+    const t = tehranToday(), a = me.ampoule, ab = $("pp-ampoule"); ab.hidden = !a;
+    if (a) {
+      const left = a.next ? between(t, a.next) : null;
+      $("pp-ampoule-next").textContent = a.next ? `تزریق بعدی: ${dayLabel(a.next)}${left > 0 ? ` · ${fa(left)} روز دیگر` : left === 0 ? " · امروز" : ` · ${fa(-left)} روز گذشته؛ نوبت بگیرید`}` : "تاریخ تزریق بعدی هنوز تعیین نشده است.";
+      $("pp-ampoule-plan").textContent = [a.medicine, a.dose ? `دوز ${fa(a.dose)} ${a.unit || ""}`.trim() : "", a.every ? `هر ${fa(a.every)} روز` : ""].filter(Boolean).join(" · ");
+      const ul = $("pp-ampoule-doses"); ul.replaceChildren();
+      for (const d of (a.doses || []).slice().reverse()) ul.append(li(`${dayLabel(d.date)}`, `دوز ${fa(d.dose)} ${d.unit || ""}`));
+      empty(ul, "هنوز تزریقی ثبت نشده است.");
+      $("pp-ampoule-book").onclick = () => { pick.service = "ampoule"; pick.day = ""; pick.time = ""; slotsUi(); };
+    }
+    // پیشنهاد زیبایی ماه ۹ تا ۱۲ بعد از عمل: زمان مناسب فرم‌دهی پوست و بدن؛ بدون قیمت و تخفیف
+    const since = me.postop?.since, months = since ? between(since, t) / 30.4 : -1, offer = months >= 9 && months < 12.5;
+    const bz = $("pp-beauty"); bz.hidden = !me.beauty && !offer;
+    if (!bz.hidden) {
+      const o = $("pp-beauty-offer"); o.hidden = !offer; o.textContent = "حالا که وزنتان به ثبات نزدیک شده، زمان خوبی برای مشاورهٔ فرم‌دهی پوست و بدن است.";
+      const ul = $("pp-beauty-done"); ul.replaceChildren();
+      for (const x of (me.beauty?.done || []).slice().reverse()) ul.append(li(x.items.join("، "), dayLabel(x.date)));
+      if (!ul.children.length) ul.hidden = true; else ul.hidden = false;
+      $("pp-beauty-book").onclick = () => { pick.service = "beauty"; pick.day = ""; pick.time = ""; slotsUi(); };
+    }
+    const sv = $("pp-surveys"), list = me.surveys || []; sv.hidden = !list.length;
+    const ul = $("pp-survey-links"); ul.replaceChildren();
+    for (const x of list) { const item = document.createElement("li"), a2 = document.createElement("a"); a2.href = x.url; a2.target = "_blank"; a2.rel = "noopener noreferrer"; a2.className = "pp-link"; a2.textContent = `نظرسنجی ${x.label}`; item.append(a2); ul.append(item); }
   }
 
   // مسیر من (فاز C): وزن، چک‌لیست روزانه، زنجیره، نشان‌ها، مرحلهٔ غذایی، علائم هشدار و پیام به پشتیبانی

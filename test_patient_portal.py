@@ -229,6 +229,25 @@ class Model(unittest.TestCase):
         self.assertEqual((mine[0]["id"], mine[0]["kind"], mine[0]["topic"]), (rid, "message", "other"))
         self.assertIn(rid, [x["id"] for x in self.p.requests("new")])
 
+    def test_porsline_surveys_follow_patient_stage(self):
+        """نظرسنجی پرس‌لاین: فقط نشانی پرس‌لاین؛ بیمار بعد از عمل نظرسنجی بازهٔ خودش و آمپول/زیبایی فقط بیمار همان خدمت."""
+        import datetime
+        with self.assertRaises(pp.PortalError):
+            self.p.set_surveys({"general": "https://evil.example/porsline.ir/x"})
+        links = {k: f"https://survey.porsline.ir/s/{k}" for k in pp.SURVEYS}
+        self.assertEqual(self.p.set_surveys(dict(links, nope="https://survey.porsline.ir/s/x"))["saved"], 6)
+        today = datetime.date.fromisoformat(pp.tehran_now()[0])
+        since = lambda n: (today - datetime.timedelta(days=n)).isoformat()
+        keys = lambda view: [x["key"] for x in self.p.surveys_for(view)]
+        self.assertEqual(keys({"postop": {"since": since(10)}}), ["postop14", "general"])
+        self.assertEqual(keys({"postop": {"since": since(40)}, "ampoule": {"doses": []}}), ["postop90", "ampoule", "general"])
+        self.assertEqual(keys({"postop": {"since": since(200)}, "beauty": {"done": []}}), ["postop270", "beauty", "general"])
+        self.assertEqual(keys({"postop": {"since": since(400)}}), ["general"])
+        self.p.set_surveys({"postop14": links["postop14"]})
+        self.assertEqual(keys({}), [], "unset links are not shown")
+        self.p.sync([dict(ENTRY, view={"name": "آزمون", "postop": {"since": since(3), "steps": []}})])
+        self.assertEqual([x["url"] for x in self.p.me("P-1")["surveys"]], [links["postop14"]])
+
     def test_cancel_window_is_24_hours_tehran_time(self):
         # ۰۶:۳۰ به وقت جهانی = ۱۰:۰۰ تهران
         import calendar
@@ -346,6 +365,13 @@ class Server(unittest.TestCase):
         self.assertNotIn("fileId", json.dumps(patient("/api/patient/me")[1]), "patient never sees storage ids")
         self.assertEqual(patient("/api/patient/logout", {})[0], 200)
         self.assertEqual(patient("/api/patient/me")[0], 401)
+
+    def test_survey_links_manager_only(self):
+        sales = self.staff("salmani")
+        self.assertEqual(sales("/api/patient/surveys", {"items": {"general": "https://survey.porsline.ir/s/a"}})[0], 403)
+        m = self.staff("noorbakhsh")
+        self.assertEqual(m("/api/patient/surveys", {"items": {"general": "https://survey.porsline.ir/s/a"}})[1]["saved"], 1)
+        self.assertEqual(sales("/api/patient/surveys")[1]["items"], {"general": "https://survey.porsline.ir/s/a"})
 
     def test_direct_booking_reaches_staff_panel(self):
         """فاز C: نوبتِ مستقیمِ بیمار همان لحظه در نوبت‌های پنل و هشدار پذیرش می‌نشیند؛ لغو هم همین‌طور."""
