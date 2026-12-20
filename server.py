@@ -207,11 +207,16 @@ def _asset_version(name):
 
 
 SITE_ORIGIN_RE = re.compile(r"https://[a-z0-9.-]+(?::\d{1,5})?")
+SITE_PUBLIC_PATHS = {"/api/patient/site-slots", "/api/patient/site-book"}
+
+
+def _site_origins():
+    return [o for o in os.environ.get("CLINIC_SITE_ORIGINS", "https://doctoriranmanesh.com https://www.doctoriranmanesh.com").split() if SITE_ORIGIN_RE.fullmatch(o)]
 
 
 def _book_csp():
     """صفحهٔ /book فقط داخل سایت‌های کلینیک (CLINIC_SITE_ORIGINS؛ پیش‌فرض doctoriranmanesh.com) در قاب باز می‌شود؛ بقیهٔ سیاست‌ها همان پیش‌فرض است."""
-    origins = [o for o in os.environ.get("CLINIC_SITE_ORIGINS", "https://doctoriranmanesh.com https://www.doctoriranmanesh.com").split() if SITE_ORIGIN_RE.fullmatch(o)]
+    origins = _site_origins()
     return SECURITY_HEADERS["Content-Security-Policy"].replace("frame-ancestors 'none'", "frame-ancestors " + (" ".join(origins) or "'none'"))
 
 
@@ -1573,6 +1578,12 @@ class PortalHandler(BaseHTTPRequestHandler):
         for name, value in (extra_headers or {}).items():
             for v in (value if isinstance(value, list) else [value]):
                 self.send_header(name, v)
+        cors = self._site_cors()
+        if cors:
+            self.send_header("Access-Control-Allow-Origin", cors)
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Vary", "Origin")
         self.end_headers()
         self.wfile.write(payload)
 
@@ -1665,6 +1676,13 @@ class PortalHandler(BaseHTTPRequestHandler):
             )
         )
 
+    def _site_cors(self):
+        """فقط دو مسیر عمومی نوبت‌گیری (دیدن ساعت‌های خالی و ثبت درخواست) از مبدأ سایت کلینیک اجازهٔ خواندن دارند؛ هیچ کوکی یا مجوزی با آن‌ها نمی‌رود."""
+        if urlsplit(self.path).path not in SITE_PUBLIC_PATHS:
+            return ""
+        origin = self.headers.get("Origin", "")
+        return origin if origin in _site_origins() else ""
+
     def _same_origin(self):
         host = self.headers.get("Host", "")
         try:
@@ -1676,13 +1694,15 @@ class PortalHandler(BaseHTTPRequestHandler):
         if host_name not in {"localhost", "127.0.0.1"} and (host_name or "").casefold() not in public:
             return False
         origin = self.headers.get("Origin")
-        return not origin or urlsplit(origin).netloc.casefold() == host.casefold()
+        return not origin or urlsplit(origin).netloc.casefold() == host.casefold() or bool(self._site_cors())
 
     def _strict_same_origin(self):
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin", "")
         if not host or not origin or not self._same_origin():
             return False
+        if self._site_cors():
+            return True
         try:
             parsed = urlsplit(origin)
         except ValueError:
@@ -2045,6 +2065,12 @@ class PortalHandler(BaseHTTPRequestHandler):
         cache = IMMUTABLE if (version and version == _asset_version(name)) or name.startswith("fonts/") else "no-cache"
         self._send(200, body, content_type, {"Cache-Control": cache})
 
+    def do_OPTIONS(self):
+        if self._site_cors():
+            self._send(204, "", "text/plain; charset=utf-8")
+        else:
+            self._send(403, "", "text/plain; charset=utf-8")
+
     def do_POST(self):
         if not self._strict_same_origin():
             self._send(
@@ -2064,7 +2090,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
             "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload", "/api/patient/book", "/api/patient/cancel", "/api/patient/journey", "/api/patient/message",
             "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots", "/api/patient/surveys",
-            "/api/patient/site-book", "/api/patient/site-requests/update",
+            "/api/patient/site-book", "/api/patient/site-requests/update", "/api/patient/site-requests/claim",
             "/api/audit", "/api/brief/send",
         }
         if path not in allowed_paths:
@@ -2602,6 +2628,8 @@ class PortalHandler(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(portal.set_surveys(payload.get("items") or {}), ensure_ascii=False), js)
             elif path == "/api/patient/slots":
                 self._send(200, json.dumps(portal.set_slots(payload.get("items") or [])), js)
+            elif path == "/api/patient/site-requests/claim":  # فقط اولین مرورگرِ کارکنان ثبت خودکار در CRM را برمی‌دارد
+                self._send(200, json.dumps({"claimed": portal.site_claim(payload.get("id"))}), js)
             elif path == "/api/patient/site-requests/update":
                 u = self._user()
                 portal.site_update(payload.get("id"), payload.get("status"), (u or {}).get("username", "manager"))

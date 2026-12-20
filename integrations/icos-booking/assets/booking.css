@@ -1,0 +1,25 @@
+.icos-bk { --icos-main: #1f3a60; --icos-line: #dfe4ec; --icos-soft: #eef2f8; max-width: 680px; margin: 0 auto; padding: 8px 4px 16px; color: #1c2330; font: inherit; line-height: 1.9; box-sizing: border-box; }
+.icos-bk *, .icos-bk *::before, .icos-bk *::after { box-sizing: border-box; }
+.icos-bk [hidden] { display: none !important; }
+.icos-bk h3.icos-h1 { margin: 0 0 6px; font-size: 1.35em; color: var(--icos-main); }
+.icos-bk h4.icos-h2 { margin: 18px 0 8px; font-size: 1.05em; color: var(--icos-main); }
+.icos-bk .icos-muted { color: #4b5363; margin: 0 0 8px; }
+.icos-bk .icos-month { margin: 10px 0 4px; font-size: .9em; color: #4b5363; }
+.icos-bk .icos-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.icos-bk .icos-chip { min-height: 44px; padding: 6px 14px; border: 1px solid var(--icos-line); border-radius: 8px; background: #fff; color: #1c2330; font: inherit; cursor: pointer; }
+.icos-bk .icos-chip:hover { border-color: var(--icos-main); }
+.icos-bk .icos-chip[aria-pressed="true"] { background: var(--icos-main); border-color: var(--icos-main); color: #fff; font-weight: 700; }
+.icos-bk .icos-chip:focus-visible, .icos-bk .icos-go:focus-visible, .icos-bk input:focus, .icos-bk textarea:focus { outline: 2px solid var(--icos-main); outline-offset: 1px; }
+.icos-bk .icos-note { background: var(--icos-soft); border-radius: 8px; padding: 10px 12px; }
+.icos-bk form { display: grid; gap: 12px; margin: 0; }
+.icos-bk label { display: grid; gap: 4px; font-size: .92em; color: #4b5363; }
+.icos-bk label.icos-check { display: flex; align-items: center; gap: 8px; }
+.icos-bk input[type="text"], .icos-bk input[type="tel"], .icos-bk textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--icos-line); border-radius: 8px; background: #fff; color: #1c2330; font: inherit; }
+.icos-bk .icos-trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.icos-bk .icos-sel { margin: 0; padding: 10px 12px; background: var(--icos-soft); border-radius: 8px; font-weight: 700; color: var(--icos-main); }
+.icos-bk .icos-go { min-height: 46px; border: 0; border-radius: 8px; background: var(--icos-main); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.icos-bk .icos-go:disabled { opacity: .6; cursor: progress; }
+.icos-bk .icos-link { border: 0; background: none; color: var(--icos-main); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; justify-self: start; }
+.icos-bk .icos-msg { margin: 0; min-height: 1.6em; color: #b42318; }
+.icos-bk .icos-ok { border: 1px solid #1f7a4d; border-radius: 12px; padding: 14px 18px; background: #f1faf5; }
+.icos-bk .icos-ok h4 { margin-top: 0; color: #1f7a4d; }

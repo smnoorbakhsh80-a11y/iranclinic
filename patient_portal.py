@@ -118,6 +118,9 @@ class PatientPortal:
             CREATE INDEX IF NOT EXISTS site_bookings_status ON site_bookings(status, created);
             """
         )
+        if "crm" not in {r[1] for r in self.db.execute("PRAGMA table_info(site_bookings)")}:
+            with self.db:
+                self.db.execute("ALTER TABLE site_bookings ADD COLUMN crm INTEGER NOT NULL DEFAULT 0")
 
     def _h(self, kind, value):
         return hmac.new(self._key, f"{kind}:{value}".encode(), hashlib.sha256).hexdigest()
@@ -585,8 +588,13 @@ class PatientPortal:
         with self._lock:
             self._site_expire()
             where, args = ("WHERE status=?", (status,)) if status in ("new", "confirmed", "cancelled", "expired") else ("", ())
-            rows = self.db.execute(f"SELECT id, name, phone, service, day, time, place, note, status, created FROM site_bookings {where} ORDER BY created DESC LIMIT 300", args).fetchall()
-        return [{"id": r[0], "name": r[1], "phone": r[2], "service": r[3], "day": r[4], "time": r[5], "place": r[6] or "", "note": r[7] or "", "status": r[8], "created": r[9]} for r in rows]
+            rows = self.db.execute(f"SELECT id, name, phone, service, day, time, place, note, status, created, crm FROM site_bookings {where} ORDER BY created DESC LIMIT 300", args).fetchall()
+        return [{"id": r[0], "name": r[1], "phone": r[2], "service": r[3], "day": r[4], "time": r[5], "place": r[6] or "", "note": r[7] or "", "status": r[8], "created": r[9], "crm": bool(r[10])} for r in rows]
+
+    def site_claim(self, sid):
+        """ثبت خودکار بیمار و سرنخ در CRM باید برای هر درخواست فقط یک بار انجام شود: اولین مرورگر کارکنان که می‌رسد برنده است."""
+        with self._lock, self.db:
+            return self.db.execute("UPDATE site_bookings SET crm=1 WHERE id=? AND crm=0 AND status='new'", (str(sid or ""),)).rowcount == 1
 
     def site_update(self, sid, status, by=""):
         """تأیید (نوبت در پنل اصلی ثبت شد) یا لغو (ساعت دوباره برای همه آزاد می‌شود)؛ فقط از وضعیت «تازه»."""

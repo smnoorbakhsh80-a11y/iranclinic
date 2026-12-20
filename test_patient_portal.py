@@ -294,6 +294,17 @@ class Model(unittest.TestCase):
         self.assertEqual(len(self.p.site_slots()["items"]), 4)  # بعد از ۴۸ ساعت خودکار آزاد شد
         self.assertEqual(self.p.site_requests("expired")[0]["id"], other["id"])
 
+    def test_site_claim_marks_crm_once(self):
+        """ثبت خودکار در CRM برای هر درخواست سایت فقط یک بار برداشته می‌شود."""
+        import datetime
+        day = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        self.p.set_slots([{"service": "surgery", "day": day, "time": "10:00"}])
+        out = self.p.site_book("1.1.1.1", "علی رضایی", PHONE, "surgery", day, "10:00")
+        self.assertFalse(self.p.site_requests()[0]["crm"])
+        self.assertTrue(self.p.site_claim(out["id"]))
+        self.assertFalse(self.p.site_claim(out["id"]))
+        self.assertTrue(self.p.site_requests()[0]["crm"])
+
     def test_patient_picks_published_slot_once(self):
         """دور هشتم: بیمار از زمان‌های خالیِ منتشرشده انتخاب می‌کند؛ یک زمان به دو نفر نمی‌رسد و تأیید فقط یک بار ثبت می‌شود."""
         import datetime
@@ -438,6 +449,27 @@ class Server(unittest.TestCase):
         appt = next(r for r in rows if r.get("c") == "demo.state.appointments" and r.get("id") == f"pp-{body['id']}")
         self.assertEqual(appt["d"]["status"], "cancelled")
 
+    def test_site_cors_only_for_public_site_paths(self):
+        """سایت کلینیک فقط به دو مسیر عمومی نوبت‌گیری دسترسی بین‌مبدأ دارد؛ مبدأ دیگر و مسیرهای کارکنان بسته می‌مانند."""
+        def go(method, path, origin, body=None):
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method, data=json.dumps(body).encode() if body is not None else None,
+                                         headers={"Content-Type": "application/json", "Origin": origin})
+            try:
+                r = urllib.request.urlopen(req, timeout=5)
+                return r.status, r.headers.get("Access-Control-Allow-Origin"), r.read()
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers.get("Access-Control-Allow-Origin"), e.read()
+        site = "https://doctoriranmanesh.com"
+        st, acao, _ = go("OPTIONS", "/api/patient/site-book", site)
+        self.assertEqual((st, acao), (204, site))
+        st, acao, raw = go("GET", "/api/patient/site-slots", site)
+        self.assertEqual((st, acao), (200, site))
+        st, acao, raw = go("POST", "/api/patient/site-book", site, {"name": "x"})
+        self.assertEqual((st, acao), (400, site))  # از دروازهٔ هم‌مبدأ گذشته و به اعتبارسنجی رسیده
+        self.assertEqual(go("OPTIONS", "/api/patient/site-book", "https://evil.example")[0], 403)
+        self.assertEqual(go("GET", "/api/patient/site-slots", "https://evil.example")[0], 403)
+        self.assertEqual(go("GET", "/api/patient/site-requests", site)[0], 403)
+        self.assertEqual(go("POST", "/api/patient/site-requests/update", site, {})[0], 403)
 
 
 class TehranTodayTest(unittest.TestCase):

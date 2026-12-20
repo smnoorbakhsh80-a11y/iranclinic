@@ -11,8 +11,24 @@ async function siteBkLoad(force) {
     const r = await fetch("/api/patient/site-requests?status=new", { credentials: "same-origin", cache: "no-store" }), j = await r.json().catch(() => []);
     if (!r.ok) throw Error(j.error || "خواندن درخواست‌های سایت ناموفق بود.");
     siteBk.rows = j; siteBk.error = "";
+    await siteBkImport(j);
   } catch (e) { siteBk.error = e.message; } finally { siteBk.busy = false; siteBk.at = Date.now(); }
   siteBkPanel();
+}
+// هر درخواست تازهٔ سایت خودکار در CRM می‌نشیند: مراجع (با شمارهٔ موبایل، بدون تکرار) و سرنخ با منبع «فرم سایت»؛
+// بعد فهرست مراجعان پنل بیمار هم تازه می‌شود تا همان شماره بتواند وارد پنل بیمار شود. سرور فقط یک مرورگر را برنده می‌کند.
+async function siteBkImport(rows) {
+  if (!(typeof storeState === "object" && storeState.ready)) return;
+  for (const x of rows.filter(r => !r.crm)) {
+    let won = false;
+    try { won = (await ppPost("/api/patient/site-requests/claim", { id: x.id })).claimed; } catch (e) { continue; }
+    if (!won) continue;
+    try {
+      const p = demo.registerPerson({ name: x.name, phone: x.phone });
+      demo.ingest(p.id, "فرم سایت", demo.owners[0], SITE_BK_SERVICE[x.service] || "surgery", p.id, { note: `نوبت‌گیری از سایت: ${SITE_BK_LABEL[x.service] || x.service} · ${x.day} ${x.time}${x.note ? " · " + x.note : ""}`.slice(0, 300) });
+    } catch (e) { console.warn("ثبت خودکار درخواست سایت:", e.message); }
+  }
+  if (rows.some(r => !r.crm) && typeof patientSync === "function") setTimeout(patientSync, 1500);
 }
 function siteBkPanel() {
   const view = byId("view-appointments"); if (!view) return;
@@ -62,3 +78,6 @@ demo.book = (orig => function (input, ...rest) {
 })(demo.book);
 document.addEventListener("clinic:view", e => { if (e.detail === "appointments") { siteBkPanel(); siteBkLoad(); } });
 if (document.querySelector("#view-appointments.active")) siteBkLoad();
+// پایش پس‌زمینه: درخواست‌های سایت حتی وقتی صفحهٔ نوبت‌ها باز نیست در CRM ثبت می‌شوند.
+setInterval(() => siteBkLoad(true), 90000);
+setTimeout(() => siteBkLoad(true), 12000);
