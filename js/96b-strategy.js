@@ -123,11 +123,88 @@ function spReferrals() {
   return box;
 }
 
+// ───── پایش هفتگی خودکار (درخواست مدیر ۱۴۰۵/۰۹/۲۸): هر شنبه پنل خودش قیف را با هدف ماه می‌سنجد،
+// درصد پیشرفت هر مرحله را می‌گوید و هر جای قیف که عقب افتاده (سهم هدف یا نرخ تبدیل سند) هشدار می‌دهد.
+// گزارش یک بار در هفته ساخته و ذخیره می‌شود؛ هشدار به مدیر و بازاریابی در «امروز من» می‌رود. فقط شمارش، بدون نام بیمار.
+const SP_STAGES = [["leads", "لید جراحی"], ["appts", "نوبت مطب"], ["came", "حضور در مطب"], ["done", "عمل چاقی"]];
+const SP_CONV = [["appts", "leads", SP_RATES.leadToAppt, "نوبت از لید"], ["came", "past", SP_RATES.attend, "حضور از نوبت"], ["done", "came", SP_RATES.visitToSurgery, "عمل از ویزیت"]];
+function spCounts(from, to) {
+  const st = demo.state, inR = d => !!d && d >= from && d <= to;
+  const A = st.appointments.filter(a => inR(a.date) && a.status !== "cancelled" && (a.service || "surgery") === "surgery");
+  return {
+    leads: st.leads.filter(l => inR(String(l.receivedDate || "").slice(0, 10)) && (l.service || "surgery") === "surgery").length,
+    appts: A.length, past: A.filter(a => a.date < todayISO).length, came: A.filter(a => a.status === "arrived").length,
+    done: st.surgeries.filter(s => s.status === "completed" && PERF_OBESITY.includes(s.type) && inR(s.actualDate || s.date)).length,
+  };
+}
+const spWeekStart = iso => addDays(iso, -persianWeekday(iso));
+function spWeekReport(today = todayISO) {
+  const month = sheetDate(today).slice(0, 7), mStart = jalaliMonthStart(today), wEnd = addDays(spWeekStart(today), -1), wStart = addDays(wEnd, -6);
+  const t = spObesityTarget(month), need = t ? { done: t.v, came: Math.round(t.v / SP_RATES.visitToSurgery), appts: Math.round(t.v / SP_RATES.visitToSurgery / SP_RATES.attend) } : null;
+  if (need) need.leads = Math.round(need.appts / SP_RATES.leadToAppt);
+  const mtd = spCounts(mStart, addDays(today, -1)), week = spCounts(wStart, wEnd), mDays = jalaliMonthDays(mStart).length;
+  const stages = SP_STAGES.map(([k, name]) => {
+    const goal = need?.[k] || 0, p = goal ? targetPace(month, mtd[k], goal) : null, ratio = p ? (p.share ? mtd[k] / p.share : 1) : null, wGoal = goal ? goal * 7 / mDays : 0;
+    return { k, name, goal, done: mtd[k], pct: goal ? Math.round(100 * mtd[k] / goal) : null, ratio, band: perfBand(ratio), week: week[k], weekGoal: wGoal ? Math.round(wGoal * 10) / 10 : null, weekBand: wGoal ? perfBand(week[k] / wGoal) : "" };
+  });
+  const conv = SP_CONV.map(([a, b, target, name]) => { const base = mtd[b], rate = base >= PERF_MIN_N ? mtd[a] / base : null; return { name, target, rate, band: rate == null ? "" : perfBand(rate / target), n: base }; });
+  const alerts = [];
+  for (const x of stages) if (x.band === "red" || x.band === "amber") alerts.push({ band: x.band, text: `${x.name}: ${faDigits(x.done)} از ${faDigits(x.goal)} (${faDigits(x.pct)}٪ هدف ماه)؛ ${x.band === "red" ? "زیر ۷۰٪" : "۷۰ تا ۸۰٪"} سهم تا امروز` });
+  for (const c of conv) if (c.band === "red" || c.band === "amber") alerts.push({ band: c.band, text: `نرخ ${c.name}: ${faDigits(Math.round(100 * c.rate))}٪؛ هدف سند ${faDigits(Math.round(100 * c.target * 10) / 10).replace(".", "٫")}٪` });
+  // گلوگاه: مرحله‌ای از قیف که نرخ تبدیلش بیشترین فاصله را با سند دارد
+  const worst = conv.filter(c => c.rate != null).sort((a, b) => a.rate / a.target - b.rate / b.target)[0];
+  const bottleneck = worst && worst.rate / worst.target < PERF_BAND.green ? worst.name : "";
+  const overall = stages.find(x => x.k === "done");
+  return { id: wStart, month, from: wStart, to: wEnd, at: new Date().toISOString(), hasTarget: !!t, progress: overall.pct, band: overall.band, stages, conv, alerts, bottleneck };
+}
+function spWeekRun(force = false) {
+  const plan = spPlan(); plan.weekly ||= {};
+  const id = addDays(spWeekStart(todayISO), -7);
+  if (plan.weekly[id] && !force) return plan.weekly[id];
+  const r = spWeekReport(); plan.weekly[id] = r;
+  const red = r.alerts.filter(a => a.band === "red").length;
+  const title = r.hasTarget ? `پایش هفتگی استراتژی: ${faDigits(r.progress ?? 0)}٪ هدف عمل ماه` : "پایش هفتگی استراتژی: هدف عمل این ماه ثبت نشده";
+  const sub = [r.bottleneck ? `گلوگاه: ${r.bottleneck}` : "", r.alerts.length ? `${faDigits(r.alerts.length)} هشدار${red ? ` (${faDigits(red)} فوری)` : ""}` : "قیف در مسیر هدف است"].filter(Boolean).join(" · ");
+  for (const to of ["role:manager", "unit:marketing"]) {
+    const aid = `sp-week-${id}-${to.split(":")[0]}`;
+    internal.autoAlerts = internal.autoAlerts.filter(x => x.id !== aid);
+    internal.autoAlerts.push({ id: aid, to, title, sub, view: "strategyplan", kind: "auto", job: "strategy_weekly", at: r.at, status: "open" });
+  }
+  if (typeof storeSoon === "function") storeSoon();
+  return r;
+}
+// هر بار که مدیر یا بازاریابی پنل را باز می‌کند و گزارش این هفته ساخته نشده، ساخته می‌شود.
+(function spWeekSchedule() {
+  const ok = () => typeof storeState === "object" && storeState.ready && (targetsIsManager() || (typeof myUnit === "function" && myUnit() === "marketing"));
+  let tries = 0; const t = setInterval(() => { if (++tries > 200) return clearInterval(t); if (!ok()) return; clearInterval(t); try { spWeekRun(); } catch { /* داده هنوز کامل نیست؛ با باز کردن صفحه دوباره ساخته می‌شود */ } }, 3000);
+})();
+function spWeekBox() {
+  const box = hrSectionBox("sp-week", "پایش هفتگی خودکار", "هر شنبه پنل خودش قیف را با هدف ماه می‌سنجد: درصد پیشرفت، سهم تا امروز و نرخ تبدیل هر مرحله با سند. زیر ۸۰٪ زیر نظر و زیر ۷۰٪ فوری؛ هشدار به مدیر و بازاریابی در «امروز من» می‌رود.");
+  const plan = spPlan(); plan.weekly ||= {};
+  const r = spWeekRun(), pct = v => v == null ? "—" : `${faDigits(v)}٪`;
+  box.append(el("p", `هفتهٔ ${dayLabel(r.from)} تا ${dayLabel(r.to)} · ماه ${faDigits(r.month)}${r.hasTarget ? ` · پیشرفت هدف عمل: ${pct(r.progress)}` : " · هدف عمل این ماه ثبت نشده"}`, "sp-week-head"));
+  const labels = ["مرحله", "هدف ماه", "انجام تا امروز", "پیشرفت ماه", "وضعیت نسبت به سهم امروز", "هفتهٔ گذشته / لازم در هفته"];
+  box.append(spTable(labels, r.stages.map(x => hrRow([x.name, x.goal ? faDigits(x.goal) : "—", faDigits(x.done), pct(x.pct), x.band ? perfFlag(x.band, LIVE_BAND_TEXT[x.band]) : perfFlag("", r.hasTarget ? "—" : "بدون هدف"),
+    `${faDigits(x.week)} / ${x.weekGoal == null ? "—" : faDigits(String(x.weekGoal).replace(".", "٫"))}`], labels, x.band ? `band-${x.band}` : "")), "sp-week"));
+  const cl = ["نرخ تبدیل", "هدف سند", "واقعی این ماه", "وضعیت"];
+  box.append(spTable(cl, r.conv.map(c => hrRow([c.name, `${faDigits(String(Math.round(c.target * 1000) / 10).replace(".", "٫"))}٪`, c.rate == null ? `کمتر از ${faDigits(PERF_MIN_N)} مورد` : `${faDigits(Math.round(100 * c.rate))}٪`, c.band ? perfFlag(c.band, LIVE_BAND_TEXT[c.band]) : perfFlag("", "نمونه کم")], cl, c.band ? `band-${c.band}` : "")), "sp-conv"));
+  const al = el("ul", undefined, "sp-alerts");
+  if (r.bottleneck) { const li = el("li", undefined, "band-red"); li.append(el("strong", "گلوگاه قیف: "), el("span", `${r.bottleneck}؛ بیشترین فاصله با نرخ سند. پلن ب همین مرحله را اول اجرا کنید.`)); al.append(li); }
+  for (const a of r.alerts) al.append(el("li", a.text, `band-${a.band}`));
+  if (!al.children.length) al.append(el("li", r.hasTarget ? "همهٔ مرحله‌های قیف در مسیر هدف‌اند." : "برای سنجش پیشرفت، هدف عمل چاقی این ماه را در صفحهٔ هدف‌ها ثبت کنید.", "muted"));
+  box.append(al);
+  const hist = Object.values(plan.weekly).sort((a, b) => b.from.localeCompare(a.from)).slice(0, 8), hl = ["هفته", "پیشرفت هدف عمل", "گلوگاه", "هشدار"];
+  if (hist.length > 1) box.append(el("h4", "هفته‌های قبل"), spTable(hl, hist.map(h => hrRow([`${dayLabel(h.from)} تا ${dayLabel(h.to)}`, h.hasTarget ? pct(h.progress) : "بدون هدف", h.bottleneck || "—", faDigits(h.alerts.length)], hl, h.band ? `band-${h.band}` : "")), "sp-week-history"));
+  box.append(action("سنجش دوباره با دادهٔ امروز", () => { spWeekRun(true); renderStrategyPlan(); message("strategyplan-status", "پایش هفتگی دوباره سنجیده شد."); }, "text-button sp-week-rerun"));
+  return box;
+}
+
 function renderStrategyPlan() {
   const root = byId("strategyplan-root"); if (!root) return; root.replaceChildren();
   const months = [...new Set([hrMonthNow(), ...SP_MONTHS])], month = spState.month = months.includes(spState.month) ? spState.month : months[0];
   const sel = el("select"); sel.id = "sp-month"; options(sel, months.map(m => ({ id: m, name: faDigits(m) })), month); sel.addEventListener("change", () => { spState.month = sel.value; renderStrategyPlan(); });
   const bar = el("div", undefined, "sp-bar"); bar.append(labelled("ماه", sel)); root.append(bar);
+  try { root.append(spWeekBox()); } catch (e) { root.append(el("p", `پایش هفتگی ساخته نشد: ${e.message}`, "data-message warning")); }
   for (const f of [spFunnel, spChannels, spWeekly, spContent, spReferrals]) { try { root.append(f(month)); } catch (e) { root.append(el("p", `بخشی ساخته نشد: ${e.message}`, "data-message warning")); } }
 }
 document.addEventListener("clinic:view", e => { if (e.detail === "strategyplan") renderStrategyPlan(); });
