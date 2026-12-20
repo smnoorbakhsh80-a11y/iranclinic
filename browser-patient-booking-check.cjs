@@ -58,6 +58,26 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     await run(`document.querySelector('#pp-slot-go').click()`);
     assert.ok(await wait(`document.querySelector('#pp-slot-msg').textContent.includes('ثبت شد')`), 'post-op visit booked inside window');
     console.log('PASS post-op timeline: day count, done/now/later states, countdown, support call, booking only inside the open window.');
+    phase = 'journey';
+    await run(`location.hash='#journey'`);
+    assert.ok(await wait(`!document.querySelector('[data-page=journey]').hidden && document.querySelectorAll('#pp-habits .pp-habit').length===5`));
+    await run(`document.querySelector('#pp-weight').value='abc';document.querySelector('#pp-weight-form button').click()`);
+    assert.ok(await wait(`document.querySelector('#pp-weight-msg').classList.contains('pp-bad')`), 'bad weight rejected');
+    await run(`document.querySelector('#pp-weight').value='۹۸٫۵';document.querySelector('#pp-weight-form button').click()`);
+    assert.ok(await wait(`document.querySelector('#pp-weight-sum').textContent.includes('۹۸٫۵')`), 'weight saved and summarised');
+    for (let i = 0; i < 3; i++) { await run(`document.querySelectorAll('#pp-habits .pp-habit')[${i}].click()`); assert.ok(await wait(`document.querySelectorAll('#pp-habits .pp-habit[aria-pressed=true]').length===${i + 1}`)); }
+    assert.equal(await run(`document.querySelector('#pp-streak').textContent`), '۱ روز پیاپی');
+    assert.deepEqual(await run(`[...document.querySelectorAll('#pp-badges .pp-badge-on')].map(x=>x.textContent)`), ['اولین ثبت']);
+    assert.equal(await run(`document.querySelector('#pp-diet').hidden`), false);
+    assert.ok(await run(`document.querySelector('.pp-diet-now').textContent.includes('مرحلهٔ نرم')`), 'day 40 is the soft stage');
+    assert.equal(await run(`document.querySelector('#pp-urgent').getAttribute('href')`), 'tel:02100000000');
+    await run(`document.querySelector('#pp-msg-topic').value='food';document.querySelector('#pp-msg-text').value='سؤال آزمون دربارهٔ رژیم';document.querySelector('#pp-msg-form button').click()`);
+    assert.ok(await wait(`document.querySelector('#pp-msg-msg').textContent.includes('رسید')`));
+    await run(`location.hash='#home'`);
+    assert.ok(await wait(`document.querySelector('#pp-reqs').textContent.includes('پیام · تغذیه') && document.querySelector('#pp-reqs').textContent.includes('در انتظار پاسخ')`));
+    console.log('PASS my journey: weight log, habit checklist, streak, badge, diet stage, urgent call, message to support.');
+    await run(`location.hash='#journey'`); await c.sleep(200);
+    assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth`), true, 'no horizontal scroll at 390 (journey)');
     await run(`location.hash='#home'`); await c.sleep(200);
     assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth`), true, 'no horizontal scroll at 390');
     console.log('PASS no horizontal scroll at 390px.');

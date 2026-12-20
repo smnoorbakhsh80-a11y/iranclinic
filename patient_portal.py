@@ -31,7 +31,10 @@ OTP_TRIES = 5
 MAX_OTP_SENDS = 4  # در هر ۱۵ دقیقه برای هر شماره
 MAX_OPEN_REQUESTS = 10
 MAX_SLOTS = 4000
-REQUEST_KINDS = {"booking", "doc"}
+REQUEST_KINDS = {"booking", "doc", "message"}
+# مسیر من (فاز C): وزن و چک‌لیست روزانه که خود بیمار ثبت می‌کند؛ فقط برای خود او نمایش داده می‌شود.
+HABITS = {"water": "۸ لیوان آب", "protein": "پروتئین هر وعده", "vitamin": "مکمل و ویتامین", "walk": "۳۰ دقیقه پیاده‌روی", "slow": "آرام غذا خوردن و جدا نوشیدن"}
+MESSAGE_TOPICS = {"question": "سؤال", "food": "تغذیه", "wound": "زخم و بخیه", "drug": "دارو", "other": "سایر"}
 SERVICES = {"surgery": "جراحی چاقی", "therapy": "جراحی درمانی (فتق، کیسه صفرا)", "ampoule": "آمپول لاغری", "nutrition": "تغذیه", "beauty": "زیبایی", "postop": "ویزیت بعد از عمل"}
 DOC_TYPES = {"endoscopy": "اندوسکوپی", "sono": "سونوگرافی", "blood": "آزمایش خون", "echo": "اکو / قلب", "body": "بادی‌آنالیز", "selfie": "سلفی", "endo-ok": "تأییدیهٔ اندو", "other": "سایر مدارک"}
 PHONE = re.compile(r"^09\d{9}$")
@@ -97,6 +100,7 @@ class PatientPortal:
             CREATE TABLE IF NOT EXISTS devices (device_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, expires REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS otps (challenge_h TEXT PRIMARY KEY, person_id TEXT NOT NULL, code_h TEXT NOT NULL, expires REAL NOT NULL, tries INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS bookings (id TEXT PRIMARY KEY, person_id TEXT NOT NULL, service TEXT NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, place TEXT, status TEXT NOT NULL, created REAL NOT NULL, cancelled REAL);
+            CREATE TABLE IF NOT EXISTS journey (person_id TEXT NOT NULL, day TEXT NOT NULL, weight REAL, habits TEXT NOT NULL DEFAULT '[]', updated REAL NOT NULL, PRIMARY KEY (person_id, day));
             CREATE UNIQUE INDEX IF NOT EXISTS bookings_slot ON bookings(service, day, time) WHERE status='booked';
             """
         )
@@ -314,6 +318,8 @@ class PatientPortal:
         view["services"] = SERVICES
         view["docTypes"] = DOC_TYPES
         view["bookings"] = self.bookings(person_id)
+        view["journey"] = self.journey(person_id)
+        view["messageTopics"] = MESSAGE_TOPICS
         phone = re.sub(r"[^\d+]", "", os.environ.get("CLINIC_PUBLIC_PHONE", ""))  # شمارهٔ عمومی پذیرش برای دکمهٔ تماس
         view["clinicPhone"] = phone if 8 <= len(phone) <= 14 else ""
         support = re.sub(r"[^\d+]", "", os.environ.get("CLINIC_SUPPORT_PHONE", ""))  # پشتیبانی بعد از عمل؛ نبودش یعنی همان شمارهٔ پذیرش
@@ -372,6 +378,47 @@ class PatientPortal:
             rows = self.db.execute("SELECT id, service, day, time, place FROM bookings WHERE person_id=? AND status='booked' AND day>=? ORDER BY day, time", (person_id, today)).fetchall()
         return [{"id": r[0], "service": r[1], "day": r[2], "time": r[3], "place": r[4] or "", "canCancel": cancellable(r[2], r[3])} for r in rows]
 
+    # ── مسیر من: وزن و چک‌لیست روزانه ──────────────────────────
+    def log_day(self, person_id, weight=None, habits=None, day=None):
+        """ثبت امروزِ بیمار (یا دیروز، برای جاماندگی). وزن ۳۰ تا ۳۵۰ کیلو؛ عادت‌ها فقط از فهرست ثابت."""
+        today = tehran_now()[0]
+        yesterday = (datetime.date.fromisoformat(today) - datetime.timedelta(days=1)).isoformat()
+        day = str(day or today)
+        if day not in (today, yesterday):
+            raise PortalError("فقط امروز یا دیروز را می‌توانید ثبت کنید.")
+        if weight not in (None, ""):
+            try:
+                weight = round(float(str(weight).replace("/", ".")), 1)
+            except ValueError:
+                raise PortalError("وزن را به کیلوگرم بنویسید.")
+            if not 30 <= weight <= 350:
+                raise PortalError("وزن را به کیلوگرم و درست بنویسید.")
+        else:
+            weight = None
+        clean = sorted({str(h) for h in (habits or []) if str(h) in HABITS}) if habits is not None else None
+        with self._lock, self.db:
+            row = self.db.execute("SELECT weight, habits FROM journey WHERE person_id=? AND day=?", (person_id, day)).fetchone()
+            w = weight if weight is not None else (row[0] if row else None)
+            h = json.dumps(clean if clean is not None else (json.loads(row[1]) if row else []))
+            self.db.execute("INSERT OR REPLACE INTO journey (person_id, day, weight, habits, updated) VALUES (?,?,?,?,?)", (person_id, day, w, h, time.time()))
+        return {"day": day, "weight": w, "habits": json.loads(h)}
+
+    def journey(self, person_id):
+        """یک سال اخیر: روزها با وزن و عادت‌ها، و زنجیرهٔ روزهای پیاپی با دست‌کم سه عادت."""
+        today = tehran_now()[0]
+        start = (datetime.date.fromisoformat(today) - datetime.timedelta(days=366)).isoformat()
+        with self._lock:
+            rows = self.db.execute("SELECT day, weight, habits FROM journey WHERE person_id=? AND day>=? ORDER BY day", (person_id, start)).fetchall()
+        days = [{"day": d, "weight": w, "habits": json.loads(h)} for d, w, h in rows]
+        good = {x["day"] for x in days if len(x["habits"]) >= 3}
+        streak, cur = 0, datetime.date.fromisoformat(today)
+        if cur.isoformat() not in good:  # امروز هنوز تمام نشده؛ زنجیره از دیروز شمرده می‌شود
+            cur -= datetime.timedelta(days=1)
+        while cur.isoformat() in good:
+            streak += 1
+            cur -= datetime.timedelta(days=1)
+        return {"days": days, "streak": streak, "habits": HABITS, "today": today}
+
     # ── درخواست بیمار (نوبت یا مدرک) ──────────────────────────
     def add_request(self, person_id, kind, data):
         if kind not in REQUEST_KINDS:
@@ -400,6 +447,13 @@ class PatientPortal:
                 if mine >= 2:
                     raise PortalError("دو نوبت در انتظار ثبت دارید؛ پس از ثبت آن‌ها نوبت تازه بگیرید.", 429)
                 clean.update({"time": at, "part": ""})
+        elif kind == "message":
+            topic, text = str(data.get("topic") or "other"), _text(data.get("text"), 500)
+            if topic not in MESSAGE_TOPICS:
+                topic = "other"
+            if len(text) < 3:
+                raise PortalError("پیام را بنویسید.")
+            clean = {"topic": topic, "text": text}
         else:
             clean = {k: data[k] for k in ("fileId", "mime", "size") if k in data}
             clean["docType"] = data.get("docType") if data.get("docType") in DOC_TYPES else "other"

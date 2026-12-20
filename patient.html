@@ -46,6 +46,7 @@
       <nav class="pp-nav" aria-label="بخش‌های پنل بیمار">
         <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>خانه</span></a>
         <a href="#book" data-tab="book"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>گرفتن نوبت</span></a>
+        <a href="#journey" data-tab="journey"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l4-5 3 3 5-7"/></svg><span>مسیر من</span></a>
         <a href="#docs" data-tab="docs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>مدارک</span></a>
         <a href="#club" data-tab="club"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>باشگاه</span></a>
       </nav>
@@ -94,6 +95,59 @@
               <p class="pp-muted">فعلاً برای این خدمت ساعت خالی نیست. برای تعیین زمان با پذیرش تماس بگیرید.</p>
               <a id="pp-call" class="pp-primary" hidden>تماس با پذیرش</a>
             </div>
+          </section>
+        </section>
+
+        <section class="pp-page" data-page="journey" hidden>
+          <section class="pp-card" aria-labelledby="pp-today-title">
+            <div class="pp-section-head"><h1 id="pp-today-title">امروز من</h1><span id="pp-streak" class="pp-day-count"></span></div>
+            <form id="pp-weight-form" class="pp-weight" novalidate>
+              <label>وزن امروز (کیلوگرم)<input id="pp-weight" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="مثلاً ۹۸٫۵"></label>
+              <button class="pp-primary" type="submit">ثبت وزن</button>
+            </form>
+            <p id="pp-weight-msg" class="pp-msg" role="status"></p>
+            <h2>چک‌لیست امروز</h2>
+            <div id="pp-habits" class="pp-chips pp-habits" role="group" aria-label="چک‌لیست امروز"></div>
+            <p class="pp-muted pp-small">هر روز که دست‌کم سه مورد را انجام دهید، یک روز به زنجیره‌تان اضافه می‌شود.</p>
+          </section>
+          <section class="pp-card" aria-labelledby="pp-chart-title">
+            <h2 id="pp-chart-title">روند وزن</h2>
+            <p id="pp-weight-sum" class="pp-muted"></p>
+            <div id="pp-chart" class="pp-chart"></div>
+          </section>
+          <section class="pp-card" aria-labelledby="pp-badges-title">
+            <h2 id="pp-badges-title">نشان‌ها</h2>
+            <p class="pp-muted pp-small">نشان‌ها جدا از امتیاز باشگاه است و فقط پیشرفت خودتان را نشان می‌دهد.</p>
+            <ul id="pp-badges" class="pp-badges"></ul>
+          </section>
+          <section id="pp-diet" class="pp-card" aria-labelledby="pp-diet-title" hidden>
+            <h2 id="pp-diet-title">مرحلهٔ غذایی</h2>
+            <p class="pp-muted pp-small">طبق برنامهٔ کارشناس تغذیهٔ کلینیک. اگر برنامهٔ شما فرق دارد، همان را دنبال کنید.</p>
+            <ol id="pp-diet-steps" class="pp-diet"></ol>
+          </section>
+          <section class="pp-card pp-danger" aria-labelledby="pp-danger-title">
+            <h2 id="pp-danger-title">علائم هشدار</h2>
+            <p class="pp-muted">اگر هر کدام از این علائم را دارید، همین حالا تماس بگیرید یا به اورژانس بروید.</p>
+            <ul class="pp-danger-list">
+              <li>تب ۳۸ درجه یا بیشتر</li>
+              <li>درد شدید شکم، شانه یا قفسهٔ سینه</li>
+              <li>استفراغ پشت سر هم یا نتوانستن نوشیدن مایعات</li>
+              <li>تنگی نفس یا تپش قلب</li>
+              <li>درد و تورم یک ساق پا</li>
+              <li>خونریزی، قرمزی یا ترشح چرکی از زخم</li>
+              <li>مدفوع سیاه یا خونی</li>
+            </ul>
+            <a id="pp-urgent" class="pp-primary pp-urgent" hidden>تماس فوری با کلینیک</a>
+          </section>
+          <section class="pp-card" aria-labelledby="pp-msg-title">
+            <h2 id="pp-msg-title">پیام به پشتیبانی</h2>
+            <p class="pp-muted pp-small">برای سؤال‌های غیرفوری. پاسخ در «درخواست‌های من» در صفحهٔ خانه می‌آید.</p>
+            <form id="pp-msg-form" class="pp-form" novalidate>
+              <label>موضوع<select id="pp-msg-topic"></select></label>
+              <label class="pp-wide">پیام<textarea id="pp-msg-text" maxlength="500" rows="4"></textarea></label>
+              <button class="pp-primary" type="submit">ارسال پیام</button>
+            </form>
+            <p id="pp-msg-msg" class="pp-msg" role="status"></p>
           </section>
         </section>
 

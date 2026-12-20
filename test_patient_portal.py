@@ -195,6 +195,40 @@ class Model(unittest.TestCase):
         self.assertFalse(self.p.postop_window("P-1", d(-20)), "done step's window does not count")
         self.assertFalse(self.p.postop_window("P-2", d(3)))
 
+    def test_journey_weight_habits_and_streak(self):
+        """فاز C، مسیر من: وزن و چک‌لیست فقط امروز یا دیروز؛ زنجیره روزهای پیاپی با دست‌کم سه عادت است."""
+        import datetime
+        self.p.sync([ENTRY])
+        today = datetime.date.fromisoformat(pp.tehran_now()[0])
+        iso = lambda n: (today - datetime.timedelta(days=n)).isoformat()
+        self.assertEqual(self.p.log_day("P-1", "98/5")["weight"], 98.5)
+        for bad in ("abc", "12", "400"):
+            with self.assertRaises(pp.PortalError):
+                self.p.log_day("P-1", bad)
+        with self.assertRaises(pp.PortalError):
+            self.p.log_day("P-1", 90, day=iso(3))
+        rec = self.p.log_day("P-1", habits=["water", "walk", "nope", "protein"])
+        self.assertEqual((rec["weight"], rec["habits"]), (98.5, ["protein", "walk", "water"]), "habits keep weight; unknown habit dropped")
+        self.assertEqual(self.p.journey("P-1")["streak"], 1)
+        self.p.log_day("P-1", habits=["water"], day=iso(1))
+        self.assertEqual(self.p.journey("P-1")["streak"], 1, "yesterday with one habit breaks the chain")
+        self.p.log_day("P-1", habits=["water", "walk", "slow"], day=iso(1))
+        self.assertEqual(self.p.journey("P-1")["streak"], 2)
+        self.p.log_day("P-1", habits=[])
+        self.assertEqual(self.p.journey("P-1")["streak"], 1, "today not finished yet: count from yesterday")
+        me = self.p.me("P-1")
+        self.assertEqual(len(me["journey"]["days"]), 2)
+        self.assertEqual(self.p.journey("P-2")["days"], [], "each patient sees only own journey")
+
+    def test_message_to_support(self):
+        self.p.sync([ENTRY])
+        with self.assertRaises(pp.PortalError):
+            self.p.add_request("P-1", "message", {"topic": "food", "text": " "})
+        rid = self.p.add_request("P-1", "message", {"topic": "hack", "text": "سؤال دربارهٔ رژیم"})
+        mine = self.p.me("P-1")["requests"]
+        self.assertEqual((mine[0]["id"], mine[0]["kind"], mine[0]["topic"]), (rid, "message", "other"))
+        self.assertIn(rid, [x["id"] for x in self.p.requests("new")])
+
     def test_cancel_window_is_24_hours_tehran_time(self):
         # ۰۶:۳۰ به وقت جهانی = ۱۰:۰۰ تهران
         import calendar

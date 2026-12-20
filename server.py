@@ -2047,7 +2047,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/auth/recovery/request", "/api/auth/recovery/confirm",
             "/api/auth/users/create", "/api/auth/users/update", "/api/auth/users/reset",
             "/api/finance/upload", "/api/store/push", "/api/files/upload",
-            "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload", "/api/patient/book", "/api/patient/cancel",
+            "/api/patient/login", "/api/patient/verify", "/api/patient/logout", "/api/patient/request", "/api/patient/upload", "/api/patient/book", "/api/patient/cancel", "/api/patient/journey", "/api/patient/message",
             "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots",
             "/api/audit", "/api/brief/send",
         }
@@ -2453,8 +2453,8 @@ class PortalHandler(BaseHTTPRequestHandler):
 
     # ── پنل بیماران ─────────────────────────────────────────
     def _patient_staff(self):
-        """همگام‌سازی فهرست و رسیدگی به درخواست‌ها: مدیر، پذیرش و نوبت‌دهی."""
-        return self._is_manager() or self._can("reception") or self._can("booking")
+        """همگام‌سازی فهرست و رسیدگی به درخواست‌ها: مدیر، پذیرش، نوبت‌دهی و پشتیبانی (پیام بیماران بعد از عمل)."""
+        return self._is_manager() or self._can("reception") or self._can("booking") or self._can("support")
 
     def _patient_cookie(self, token, age, device=None):
         secure = "; Secure" if (self.headers.get("X-Forwarded-Proto", "") == "https" or os.environ.get("CLINIC_PUBLIC_HOSTS")) else ""
@@ -2521,6 +2521,17 @@ class PortalHandler(BaseHTTPRequestHandler):
             if path == "/api/patient/logout":
                 portal.logout(self._cookie(PATIENT_COOKIE))
                 self._send(200, json.dumps({"ok": True}), js, self._patient_cookie("", 0))
+                return
+            if path in ("/api/patient/journey", "/api/patient/message"):
+                pid = portal.session(self._cookie(PATIENT_COOKIE))
+                if not pid:
+                    raise patient_portal.PortalError("زمان ورود تمام شده؛ دوباره وارد شوید.", 401)
+                if path.endswith("journey"):
+                    out = portal.log_day(pid, payload.get("weight"), payload.get("habits"), payload.get("day"))
+                else:
+                    out = {"id": portal.add_request(pid, "message", payload)}
+                    patient_message_alert(getattr(self, "store", None), pid, out["id"], payload.get("topic"))
+                self._send(200, json.dumps(out, ensure_ascii=False), js)
                 return
             if path in ("/api/patient/book", "/api/patient/cancel"):
                 pid = portal.session(self._cookie(PATIENT_COOKIE))
@@ -2658,6 +2669,16 @@ def patient_booking_to_store(store, person_id, rec):
     alert = {"id": f"pp-alert-{rec['id']}-{rec['status']}", "to": "role:reception", "title": title, "sub": f"{label} · {rec['day']} ساعت {rec['time']}",
              "personId": person_id, "view": "appointments", "kind": "auto", "job": "patient_portal", "at": at, "status": "open"}
     store.push("patient-portal", [{"c": "demo.state.appointments", "id": aid, "d": appt}, {"c": "internal.autoAlerts", "id": alert["id"], "d": alert}])
+
+
+def patient_message_alert(store, person_id, rid, topic):
+    """پیام بیمار به پشتیبانی: فقط یک هشدار با موضوع؛ متن پیام در صف «درخواست‌های پنل بیمار» خوانده می‌شود."""
+    if not store:
+        return
+    label = patient_portal.MESSAGE_TOPICS.get(str(topic or ""), "سایر")
+    alert = {"id": f"pp-msg-{rid}", "to": "role:support", "title": "پیام تازه از پنل بیمار", "sub": f"موضوع: {label}", "personId": person_id,
+             "view": "intake", "kind": "auto", "job": "patient_portal", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "status": "open"}
+    store.push("patient-portal", [{"c": "internal.autoAlerts", "id": alert["id"], "d": alert}])
 
 
 def notify_reception_booking(payload):

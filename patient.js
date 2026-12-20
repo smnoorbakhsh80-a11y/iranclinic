@@ -41,7 +41,7 @@
     }
     empty(appts, "نوبت ثبت‌شده‌ای ندارید.");
     if (!me.postop) for (const v of me.visits || []) appts.append(li(v.label, `زمان پیشنهادی: ${v.window} · برای نوبت با پشتیبان هماهنگ کنید`, "pp-appointment pp-visit"));
-    postopUi(me);
+    postopUi(me); journeyUi(me);
     const dt = $("pp-doctype"); if (!dt.options.length) for (const [k, v] of Object.entries(me.docTypes || {})) dt.append(new Option(v, k));
     const docs = $("pp-docs"); docs.replaceChildren();
     for (const d of me.docs || []) docs.append(li(`${d.type} · ${d.status}`, d.note ? `علت: ${d.note}` : ""));
@@ -54,8 +54,8 @@
     } else { const p = document.createElement("p"); p.className = "pp-muted"; p.textContent = "هنوز عضو باشگاه نیستید؛ پس از اولین خدمت عضو می‌شوید."; club.append(p); }
     const reqs = $("pp-reqs"); reqs.replaceChildren();
     for (const r of me.requests || []) {
-      const what = r.kind === "booking" ? `نوبت ${me.services?.[r.service] || ""}${r.time && r.day ? ` · ${dayLabel(r.day)} ساعت ${fa(r.time)}` : ""}` : `مدرک ${me.docTypes?.[r.docType] || ""}`;
-      reqs.append(li(`${what} · ${r.kind === "booking" && r.time && r.status === "new" ? "در حال ثبت" : statusNames[r.status] || ""}`, [stampFmt.format(new Date(r.created * 1000)), r.reply].filter(Boolean).join(" · ")));
+      const what = r.kind === "message" ? `پیام · ${me.messageTopics?.[r.topic] || ""}` : r.kind === "booking" ? `نوبت ${me.services?.[r.service] || ""}${r.time && r.day ? ` · ${dayLabel(r.day)} ساعت ${fa(r.time)}` : ""}` : `مدرک ${me.docTypes?.[r.docType] || ""}`;
+      reqs.append(li(`${what} · ${r.kind === "booking" && r.time && r.status === "new" ? "در حال ثبت" : (r.kind === "message" ? { new: "در انتظار پاسخ", done: "پاسخ داده شد", rejected: "بسته شد" } : statusNames)[r.status] || ""}`, [stampFmt.format(new Date(r.created * 1000)), r.reply].filter(Boolean).join(" · ")));
     }
     empty(reqs, "درخواستی ثبت نکرده‌اید.");
     slotsUi(me);
@@ -95,8 +95,74 @@
     const call = $("pp-support-call"), tel = String(me.supportPhone || ""); call.hidden = !tel; if (tel) call.href = `tel:${tel}`;
   }
 
+  // مسیر من (فاز C): وزن، چک‌لیست روزانه، زنجیره، نشان‌ها، مرحلهٔ غذایی، علائم هشدار و پیام به پشتیبانی
+  const SVG = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+  const kg = v => fa(String(Math.round(v * 10) / 10).replace(".", "٫"));
+  const DIET = [[1, 14, "مرحلهٔ مایعات", "مایعات صاف و بدون قند، جرعه‌جرعه و در طول روز."], [15, 28, "مرحلهٔ پوره", "غذای پوره‌شده و نوشیدنی پرپروتئین، در حجم کم."],
+    [29, 42, "مرحلهٔ نرم", "غذای نرم و خوب‌پخته، لقمهٔ کوچک و جویدن کامل."], [43, null, "مرحلهٔ معمولی", "غذای معمولی در حجم کم؛ اول پروتئین، نوشیدن جدا از غذا."]];
+  let journeyData = null;
+  function journeyUi(me) {
+    const j = me.journey || { days: [], streak: 0, habits: {}, today: tehranToday() }; journeyData = j;
+    $("pp-streak").textContent = j.streak ? `${fa(j.streak)} روز پیاپی` : "زنجیره از امروز شروع می‌شود";
+    const todayRec = j.days.find(x => x.day === j.today) || { habits: [] };
+    if (todayRec.weight && document.activeElement !== $("pp-weight")) $("pp-weight").value = kg(todayRec.weight);
+    const hb = $("pp-habits"); hb.replaceChildren();
+    for (const [k, v] of Object.entries(j.habits || {})) {
+      const on = todayRec.habits.includes(k), b = document.createElement("button"); b.type = "button"; b.className = "pp-chip pp-habit"; b.setAttribute("aria-pressed", String(on)); b.textContent = v;
+      b.addEventListener("click", async () => { const next = on ? todayRec.habits.filter(x => x !== k) : [...todayRec.habits, k]; b.disabled = true;
+        try { await api("/api/patient/journey", { habits: next }); await refresh(); } catch (err) { say("pp-weight-msg", err.message, true); b.disabled = false; } });
+      hb.append(b);
+    }
+    // نمودار وزن
+    const pts = j.days.filter(x => x.weight).slice(-90), chart = $("pp-chart"); chart.replaceChildren();
+    if (!pts.length) $("pp-weight-sum").textContent = "هنوز وزنی ثبت نکرده‌اید. با ثبت وزن، روندتان این‌جا دیده می‌شود.";
+    else {
+      const first = pts[0].weight, last = pts.at(-1).weight, diff = first - last;
+      $("pp-weight-sum").textContent = `شروع ${kg(first)} · حالا ${kg(last)} کیلو${pts.length > 1 ? ` · ${diff > 0 ? `${kg(diff)} کیلو کمتر` : diff < 0 ? `${kg(-diff)} کیلو بیشتر` : "بدون تغییر"}` : ""}`;
+      if (pts.length > 1) {
+        const W = 320, H = 140, P = 14, lo = Math.min(...pts.map(x => x.weight)) - 1, hi = Math.max(...pts.map(x => x.weight)) + 1;
+        const t0 = Date.parse(pts[0].day), span = Math.max(1, Date.parse(pts.at(-1).day) - t0);
+        // راست‌به‌چپ: روز اول سمت راست، امروز سمت چپ
+        const xy = x => [W - P - (Date.parse(x.day) - t0) / span * (W - 2 * P), P + (hi - x.weight) / (hi - lo) * (H - 2 * P)];
+        const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `روند وزن از ${kg(first)} تا ${kg(last)} کیلو` });
+        for (const y of [P, H - P]) g.append(svg("line", { x1: P, x2: W - P, y1: y, y2: y, class: "pp-grid" }));
+        g.append(svg("polyline", { points: pts.map(x => xy(x).join(",")).join(" "), class: "pp-line" }));
+        for (const x of pts.slice(-30)) { const [cx, cy] = xy(x); g.append(svg("circle", { cx, cy, r: 3, class: "pp-dot" })); }
+        chart.append(g);
+      }
+    }
+    // نشان‌ها
+    const lost = pts.length > 1 ? pts[0].weight - pts.at(-1).weight : 0, logged = j.days.length, best = Math.max(j.streak, 0);
+    const badges = [["اولین ثبت", logged >= 1], ["هفت روز پیاپی", best >= 7], ["یک ماه پیاپی", best >= 30], ["۳۰ روز ثبت", logged >= 30], ["۵ کیلو کمتر", lost >= 5], ["۱۰ کیلو کمتر", lost >= 10], ["۲۰ کیلو کمتر", lost >= 20]];
+    const bl = $("pp-badges"); bl.replaceChildren();
+    for (const [name, got] of badges) { const li = document.createElement("li"); li.className = got ? "pp-badge pp-badge-on" : "pp-badge"; li.textContent = name; if (!got) li.setAttribute("aria-label", `${name} (هنوز نگرفته‌اید)`); bl.append(li); }
+    // مرحلهٔ غذایی بعد از عمل
+    const since = me.postop?.since, day = since ? between(since, tehranToday()) : -1;
+    $("pp-diet").hidden = !(day >= 0 && day <= 120);
+    const dl = $("pp-diet-steps"); dl.replaceChildren();
+    if (day >= 0) for (const [a, b, name, text] of DIET) {
+      const state = day < a ? "later" : b === null || day <= b ? "now" : "done", li = document.createElement("li"); li.className = `pp-diet-${state}`;
+      const h = document.createElement("span"); h.className = "pp-step-label"; h.textContent = `${name} · ${b ? `روز ${fa(a)} تا ${fa(b)}` : `از روز ${fa(a)}`}`;
+      const p = document.createElement("small"); p.textContent = state === "now" ? `الان در این مرحله‌اید. ${text}` : text; li.append(h, p); dl.append(li);
+    }
+    const tel = String(me.supportPhone || me.clinicPhone || ""), u = $("pp-urgent"); u.hidden = !tel; if (tel) u.href = `tel:${tel}`;
+    const ts = $("pp-msg-topic"); if (!ts.options.length) for (const [k, v] of Object.entries(me.messageTopics || {})) ts.append(new Option(v, k));
+  }
+  $("pp-weight-form").addEventListener("submit", async e => {
+    e.preventDefault(); const v = en($("pp-weight").value).replace("٫", ".").replace("/", ".").trim();
+    if (!/^\d{2,3}(\.\d)?$/.test(v)) return say("pp-weight-msg", "وزن را به کیلوگرم بنویسید؛ مثلاً ۹۸٫۵", true);
+    try { await api("/api/patient/journey", { weight: v }); say("pp-weight-msg", "وزن امروز ثبت شد."); await refresh(); } catch (err) { say("pp-weight-msg", err.message, true); }
+  });
+  $("pp-msg-form").addEventListener("submit", async e => {
+    e.preventDefault(); const text = $("pp-msg-text").value.trim(); if (text.length < 3) return say("pp-msg-msg", "پیام را بنویسید.", true);
+    const btn = e.submitter; if (btn) btn.disabled = true;
+    try { await api("/api/patient/message", { topic: $("pp-msg-topic").value, text }); $("pp-msg-text").value = ""; say("pp-msg-msg", "پیام رسید. پاسخ را در «درخواست‌های من» می‌بینید."); await refresh(); }
+    catch (err) { say("pp-msg-msg", err.message, true); } finally { if (btn) btn.disabled = false; }
+  });
+
   // منوی پنل بیمار: خانه، گرفتن نوبت، مدارک، باشگاه (نشانی # همان بخش)
-  const TABS = ["home", "book", "docs", "club"];
+  const TABS = ["home", "book", "journey", "docs", "club"];
   function tab() {
     const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
     for (const p of document.querySelectorAll(".pp-page")) p.hidden = p.dataset.page !== t;

@@ -5,7 +5,7 @@
 // نما هیچ دادهٔ پزشکی ندارد: نام کوچک، نوبت‌های آینده، باشگاه و وضعیت مدارک.
 
 const patientPortal = { syncing: false, lastSync: 0, status: "new", rows: null, error: "" };
-const ppStaff = () => !session.demo && session.user && !session.user.mustChange && (can("reception") || can("booking"));
+const ppStaff = () => !session.demo && session.user && !session.user.mustChange && (can("reception") || can("booking") || can("support"));
 
 function ppDirectory() {
   const nid = new Map(), appts = new Map(), docs = new Map(), today = todayISO;
@@ -101,19 +101,20 @@ function renderPatientRequests(root) {
   root.append(bar, el("p", "بیمار با موبایل و کد ملیِ ثبت‌شده در پرونده وارد پنل بیمار می‌شود. درخواست نوبت را این‌جا ببینید؛ مدرک‌ها خودکار به صف «مدارک سایت» می‌روند.", "muted"));
   if (patientPortal.error) root.append(el("p", patientPortal.error, "data-message"));
   if (patientPortal.rows === null) { root.append(el("p", "در حال خواندن…", "muted")); return; }
-  const rows = patientPortal.rows.filter(x => x.kind === "booking" || patientPortal.status !== "new");
+  const rows = patientPortal.rows.filter(x => x.kind === "booking" || x.kind === "message" || patientPortal.status !== "new");
   const body = finTable(root, ["بیمار", "درخواست", "جزئیات", "ثبت", "وضعیت", "اقدام"], [], ""); body.replaceChildren();
   const names = { new: "تازه", done: "انجام‌شده", rejected: "ردشده" };
   for (const x of rows) {
     const tr = el("tr"), when = [x.day ? jalaliText(x.day) : "", x.part].filter(Boolean).join(" · ");
-    const detail = x.kind === "booking" ? [when || "روز آزاد", x.note].filter(Boolean).join(" · ") : `${intake.docTypes.find(t => t.id === x.docType)?.name || "مدرک"} · ${x.fileName || ""}`;
-    for (const c of [person(x.personId), x.kind === "booking" ? `نوبت ${({ surgery: "جراحی چاقی", therapy: "جراحی درمانی", ampoule: "آمپول لاغری", nutrition: "تغذیه", beauty: "زیبایی", postop: "ویزیت بعد از عمل" })[x.service] || ""}` : "مدرک",
+    const detail = x.kind === "message" ? `${({ question: "سؤال", food: "تغذیه", wound: "زخم و بخیه", drug: "دارو", other: "سایر" })[x.topic] || "سایر"} · ${x.text || ""}` : x.kind === "booking" ? [when || "روز آزاد", x.note].filter(Boolean).join(" · ") : `${intake.docTypes.find(t => t.id === x.docType)?.name || "مدرک"} · ${x.fileName || ""}`;
+    for (const c of [person(x.personId), x.kind === "message" ? "پیام به پشتیبانی" : x.kind === "booking" ? `نوبت ${({ surgery: "جراحی چاقی", therapy: "جراحی درمانی", ampoule: "آمپول لاغری", nutrition: "تغذیه", beauty: "زیبایی", postop: "ویزیت بعد از عمل" })[x.service] || ""}` : "مدرک",
       detail, timestamp(new Date(x.created * 1000).toISOString()), `${names[x.status] || x.status}${x.reply ? ` · ${x.reply}` : ""}${x.error ? ` · ${x.error}` : ""}`]) tr.append(el("td", c));
     const td = el("td"); tr.append(td); body.append(tr);
     if (x.status === "new") {
       const reply = textInput("", 120); reply.placeholder = "پاسخ کوتاه به بیمار"; reply.setAttribute("aria-label", "پاسخ به بیمار");
       const done = async status => { try { await ppPost("/api/patient/requests/update", { id: x.id, status, reply: reply.value }); patientPortal.rows = null; renderIntake(); message("intake-status", status === "done" ? "ثبت شد؛ بیمار در پنل خودش می‌بیند." : "رد شد."); } catch (e) { message("intake-status", e.message, true); } };
-      td.append(action("ثبت نوبت", () => { navigateToView("appointments"); const sel = byId("demo-person"); if (sel) { sel.value = x.personId; sel.dispatchEvent(new Event("change", { bubbles: true })); } }, "text-button"), reply,
+      if (x.kind === "message") td.append(reply, action("پاسخ داده شد", () => done("done"), "text-button"));
+      else td.append(action("ثبت نوبت", () => { navigateToView("appointments"); const sel = byId("demo-person"); if (sel) { sel.value = x.personId; sel.dispatchEvent(new Event("change", { bubbles: true })); } }, "text-button"), reply,
         action("نوبت داده شد", () => done("done"), "text-button"), action("رد", () => done("rejected"), "text-button"));
     }
   }
