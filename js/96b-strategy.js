@@ -157,14 +157,90 @@ function spWeekReport(today = todayISO) {
   const overall = stages.find(x => x.k === "done");
   return { id: wStart, month, from: wStart, to: wEnd, at: new Date().toISOString(), hasTarget: !!t, progress: overall.pct, band: overall.band, stages, conv, alerts, bottleneck };
 }
+// ───── تحلیل هفتگی: از عددها به نتیجه‌گیری و تصمیم (درخواست مدیر ۱۴۰۵/۰۹/۲۹: گزارش نباید فقط عدد و نمودار باشد)
+// هر تصمیم: سطح (فوری، مهم، پیشنهاد، خوب)، عنوان، چرا (شاهد با چند عدد)، اقدام پیشنهادی و مسئول.
+function spChannelStats(month) {
+  const mi = SP_MONTHS.indexOf(month); if (mi < 0 || typeof ads !== "object") return [];
+  const camps = ads.data.list.filter(a => a.goal === "جراحی" && a.costRial > 0);
+  const spend = a => { let n = 0, inside = 0; for (let d = a.start; d <= a.end; d = addDays(d, 1)) { n++; if (spInMonth(d, month)) inside++; } return n ? a.costRial * inside / n : 0; };
+  return SP_CHANNELS.filter(([, , methods]) => methods.length).map(([name, budget, methods]) => {
+    const mine = camps.filter(a => methods.includes(a.method)).map(a => ({ a, s: spend(a) })).filter(x => x.s > 0), s = mine.reduce((t, x) => t + x.s, 0);
+    const perf = mine.map(x => ads.performance(x.a, demo.state)), leads = perf.reduce((t, p) => t + p.leads, 0), surg = perf.reduce((t, p) => t + p.surgery, 0);
+    return { name, budget: budget[mi] * 1e7, spend: s, leads, surg, cac: surg ? s / surg : null };
+  });
+}
+const SP_OWNER = { leads: "بازاریابی", appts: "سرپرست کال‌سنتر", came: "پذیرش و کال‌سنتر", done: "هماهنگی عمل و پزشک" };
+const SP_FIX = {
+  "نوبت از لید": ["لید به نوبت تبدیل نمی‌شود", "سرپرست کال‌سنتر", "سه کار این هفته: تماس اول همهٔ لیدهای تازه تا ۲۴ ساعت، شنیدن ده تماس بی‌نتیجه برای پیدا کردن اعتراض تکراری، و بازنویسی همان بخش اسکریپت. اگر کیفیت لید یک منبع پایین است، بودجه‌اش را به منبع بهتر ببرید."],
+  "حضور از نوبت": ["نوبت‌ها به حضور نمی‌رسد", "پذیرش و کال‌سنتر", "تماس تأیید یک روز پیش از نوبت را اجباری کنید و نوبت را حداکثر تا سه روز بعد بدهید. پیامک یادآوری ۲۴ و ۲ ساعته آماده است اما هنوز آزمایشی است؛ روشن کردنش تصمیم شماست."],
+  "عمل از ویزیت": ["ویزیت به عمل تبدیل نمی‌شود", "هماهنگی عمل و پزشک", "هر ویزیتِ بدون تصمیم تا ۴۸ ساعت پیگیری شود و دلیل نه گفتن ثبت شود. اگر هزینه دلیل اصلی است، شرایط پرداخت روشن‌تر گفته شود؛ اگر ترس است، محتوای رفع ترس و روایت بیماران پیش از ویزیت فرستاده شود."],
+};
+function spAnalyze(r, month = r.month) {
+  const out = [], add = (level, title, why, act, owner) => out.push({ level, title, why, act, owner });
+  const done = r.stages.find(x => x.k === "done"), leads = r.stages.find(x => x.k === "leads");
+  let summary;
+  if (!r.hasTarget) {
+    summary = "برای این ماه هدف عمل چاقی ثبت نشده است؛ بدون هدف نمی‌شود گفت قیف جلو است یا عقب. فقط نرخ‌های تبدیل با سند سنجیده شد.";
+    add("high", "هدف عمل این ماه ثبت نشده است", "پایش پیشرفت، پیش‌بینی پایان ماه و هشدار عقب‌ماندگی همه به هدف ماه وابسته‌اند.", "در صفحهٔ «هدف‌ها» هدف عمل چاقی این ماه را ثبت کنید؛ برای دی تا اسفند عددهای سند آماده است.", "مدیر");
+  } else {
+    const p = targetPace(month, done.done, done.goal), fc = p?.forecast ?? done.done, gap = done.goal - fc;
+    const weeksLeft = p ? Math.max(1, Math.ceil((p.total - p.passed) / 6)) : 1;
+    summary = `تا امروز ${faDigits(done.pct ?? 0)}٪ هدف عمل ماه انجام شده است و با همین روند، ماه با حدود ${faDigits(fc)} عمل بسته می‌شود؛ هدف ${faDigits(done.goal)} است.`;
+    if (gap > 0) {
+      const extraLeads = Math.ceil(gap / (SP_RATES.leadToAppt * SP_RATES.attend * SP_RATES.visitToSurgery) / weeksLeft);
+      summary += ` برای جبران ${faDigits(gap)} عمل کسری، با نرخ‌های سند در هر هفتهٔ باقی‌مانده حدود ${faDigits(extraLeads)} لید جراحی بیشتر لازم است، یا باید نرخ گلوگاه بالا برود.`;
+      if (done.band === "red" || done.band === "amber") add(done.band === "red" ? "high" : "mid", "هدف عمل ماه در خطر است", `پیش‌بینی پایان ماه ${faDigits(fc)} عمل در برابر هدف ${faDigits(done.goal)}؛ کسری ${faDigits(gap)} عمل.`, r.bottleneck ? `اول گلوگاه «${r.bottleneck}» را درست کنید؛ هر درصد بهبود در آن، بدون خرج تبلیغ بیشتر، عمل اضافه می‌دهد. اگر تا پایان هفتهٔ بعد بهتر نشد، بودجهٔ ذخیرهٔ پلن ب را باز کنید.` : `هفته‌ای حدود ${faDigits(extraLeads)} لید بیشتر لازم است؛ بودجهٔ ذخیرهٔ پلن ب را روی کانالی که کمترین هزینهٔ هر عمل را دارد خرج کنید.`, "مدیر و بازاریابی");
+    } else summary += " اگر روند حفظ شود، هدف ماه می‌رسد.";
+  }
+  // گلوگاه نرخ تبدیل
+  for (const c of r.conv) if (c.band === "red" || c.band === "amber") {
+    const [title, owner, act] = SP_FIX[c.name] || [`نرخ ${c.name} پایین است`, "مدیر", "دلیل را با مسئول همان مرحله بررسی کنید."];
+    add(c.band === "red" ? "high" : "mid", title, `نرخ ${c.name} این ماه ${faDigits(Math.round(100 * c.rate))}٪ است؛ سند ${faDigits(String(Math.round(c.target * 1000) / 10).replace(".", "٫"))}٪ فرض کرده است${r.bottleneck === c.name ? " و این بزرگ‌ترین فاصلهٔ قیف است" : ""}.`, act, owner);
+  }
+  // حجم لید: لید کم اما تبدیل سالم
+  const leadConv = r.conv.find(c => c.name === "نوبت از لید");
+  if (leads && (leads.band === "red" || leads.band === "amber") && !(leadConv && (leadConv.band === "red" || leadConv.band === "amber")))
+    add(leads.band === "red" ? "high" : "mid", "حجم لید کم است، نه کیفیت تبدیل", `لید جراحی ${faDigits(leads.done)} از ${faDigits(leads.goal)} (${faDigits(leads.pct ?? 0)}٪ هدف ماه)، اما تبدیل لید به نوبت در محدودهٔ سند است.`, "مشکل از ورودی قیف است: بودجهٔ ذخیرهٔ پلن ب، وبینار و یادآوری کد معرف به بیماران عمل‌شده را همین هفته فعال کنید. خرج روی کانال‌هایی که لیدشان نوبت نمی‌گیرد را کم کنید.", "بازاریابی");
+  // کانال‌ها
+  const ch = spChannelStats(month), elapsed = targetPace(month, 1, 1)?.passed || 0;
+  for (const c of ch) {
+    if (c.cac && c.cac > SP_CAC_CAP) add("high", `هزینهٔ هر عمل «${c.name}» بالای سقف است`, `هر عمل از این کانال ${spMil(c.cac)} تمام شده؛ سقف سند ${spMil(SP_CAC_CAP)} است.`, `بودجهٔ باقی‌ماندهٔ «${c.name}» را نصف کنید و به کانالی با هزینهٔ کمتر ببرید تا دلیلش روشن شود.`, "بازاریابی");
+    else if (c.spend > c.budget * 1.1) add("mid", `خرج «${c.name}» از بودجه گذشته است`, `خرج ${spMil(c.spend)} در برابر بودجهٔ ${spMil(c.budget)}.`, "تا پایان ماه کمپین تازه روی این کانال باز نشود، مگر با تأیید شما.", "بازاریابی");
+    else if (c.spend && !c.surg && elapsed > 10) add("mid", `«${c.name}» خرج کرده اما عملی نداده است`, `${spMil(c.spend)} خرج و ${faDigits(c.leads)} لید، بدون عمل.`, "لیدهای این کانال را با کال‌سنتر مرور کنید؛ اگر تا دو هفتهٔ دیگر نوبتی نگرفتند، کانال را متوقف کنید.", "بازاریابی");
+  }
+  const best = ch.filter(c => c.cac).sort((a, b) => a.cac - b.cac)[0];
+  if (best && out.some(x => x.level === "high")) add("low", `ارزان‌ترین کانال عمل: «${best.name}»`, `هر عمل از این کانال ${spMil(best.cac)} تمام شده است.`, "اگر پول اضافه خرج می‌کنید، اول همین کانال را تقویت کنید.", "بازاریابی");
+  // محتوا
+  const mi = SP_MONTHS.indexOf(month);
+  if (mi >= 0 && elapsed > 7) {
+    const planned = SP_CONTENT.reduce((t, [, pl]) => t + pl[mi], 0), published = Object.values(spPlan().content?.[month] || {}).reduce((t, v) => t + (v || 0), 0), share = planned * (targetPace(month, 1, 1)?.passed || 0) / (targetPace(month, 1, 1)?.total || 1);
+    if (share >= 3 && published < share * 0.7) add("mid", "برنامهٔ محتوا عقب است", `${faDigits(published)} پست منتشر شده؛ تا امروز باید حدود ${faDigits(Math.round(share))} پست از ${faDigits(planned)} پست ماه منتشر می‌شد.`, "ستون «رفع ترس و اعتراض» و «روایت تحول بیمار» را جلو بیندازید؛ این دو مستقیم به تبدیل ویزیت به عمل کمک می‌کنند.", "تیم محتوا");
+  }
+  if (!out.some(x => x.level === "high" || x.level === "mid")) add("good", "قیف در مسیر هدف است", "هیچ مرحله‌ای زیر ۸۰٪ سهم امروز یا نرخ سند نیست.", "روال فعلی را نگه دارید و بودجهٔ ذخیره را دست نزنید.", "مدیر");
+  const order = { high: 0, mid: 1, low: 2, good: 3 };
+  out.sort((a, b) => order[a.level] - order[b.level]);
+  const urgent = out.filter(x => x.level === "high").length;
+  if (urgent) summary += ` ${faDigits(urgent)} تصمیم فوری این هفته لازم است.`;
+  return { summary, decisions: out };
+}
+function spDecisionList(list) {
+  const ol = el("ol", undefined, "hr-insight-list sp-decisions");
+  for (const x of list) {
+    const [band, label] = HR_LEVEL[x.level], li = el("li", undefined, `lvl-${x.level}`), head = el("div", undefined, "hr-insight-head");
+    head.append(perfFlag(band, label), el("strong", x.title)); if (x.owner) head.append(el("span", `مسئول: ${x.owner}`, "sp-owner"));
+    li.append(head, el("p", x.why, "hr-insight-why")); const a = el("p", undefined, "hr-insight-act"); a.append(el("b", "تصمیم پیشنهادی: "), document.createTextNode(x.act)); li.append(a); ol.append(li);
+  }
+  return ol;
+}
+
 function spWeekRun(force = false) {
   const plan = spPlan(); plan.weekly ||= {};
   const id = addDays(spWeekStart(todayISO), -7);
   if (plan.weekly[id] && !force) return plan.weekly[id];
-  const r = spWeekReport(); plan.weekly[id] = r;
-  const red = r.alerts.filter(a => a.band === "red").length;
-  const title = r.hasTarget ? `پایش هفتگی استراتژی: ${faDigits(r.progress ?? 0)}٪ هدف عمل ماه` : "پایش هفتگی استراتژی: هدف عمل این ماه ثبت نشده";
-  const sub = [r.bottleneck ? `گلوگاه: ${r.bottleneck}` : "", r.alerts.length ? `${faDigits(r.alerts.length)} هشدار${red ? ` (${faDigits(red)} فوری)` : ""}` : "قیف در مسیر هدف است"].filter(Boolean).join(" · ");
+  const r = spWeekReport(); Object.assign(r, spAnalyze(r)); plan.weekly[id] = r;
+  const urgent = r.decisions.filter(x => x.level === "high").length, top = r.decisions[0];
+  const title = r.hasTarget ? `تحلیل هفتگی استراتژی: ${faDigits(r.progress ?? 0)}٪ هدف عمل ماه${urgent ? ` · ${faDigits(urgent)} تصمیم فوری` : ""}` : "تحلیل هفتگی استراتژی: هدف عمل این ماه ثبت نشده";
+  const sub = top ? `${top.title}؛ ${top.act}`.slice(0, 220) : "قیف در مسیر هدف است";
   for (const to of ["role:manager", "unit:marketing"]) {
     const aid = `sp-week-${id}-${to.split(":")[0]}`;
     internal.autoAlerts = internal.autoAlerts.filter(x => x.id !== aid);
@@ -179,22 +255,25 @@ function spWeekRun(force = false) {
   let tries = 0; const t = setInterval(() => { if (++tries > 200) return clearInterval(t); if (!ok()) return; clearInterval(t); try { spWeekRun(); } catch { /* داده هنوز کامل نیست؛ با باز کردن صفحه دوباره ساخته می‌شود */ } }, 3000);
 })();
 function spWeekBox() {
-  const box = hrSectionBox("sp-week", "پایش هفتگی خودکار", "هر شنبه پنل خودش قیف را با هدف ماه می‌سنجد: درصد پیشرفت، سهم تا امروز و نرخ تبدیل هر مرحله با سند. زیر ۸۰٪ زیر نظر و زیر ۷۰٪ فوری؛ هشدار به مدیر و بازاریابی در «امروز من» می‌رود.");
+  const box = hrSectionBox("sp-week", "تحلیل هفتگی خودکار", "هر شنبه پنل خودش قیف، کانال‌ها و محتوا را با هدف ماه و سند می‌سنجد، نتیجه می‌گیرد و تصمیم پیشنهاد می‌دهد. جمع‌بندی برای مدیر و بازاریابی در «امروز من» می‌آید.");
   const plan = spPlan(); plan.weekly ||= {};
   const r = spWeekRun(), pct = v => v == null ? "—" : `${faDigits(v)}٪`;
-  box.append(el("p", `هفتهٔ ${dayLabel(r.from)} تا ${dayLabel(r.to)} · ماه ${faDigits(r.month)}${r.hasTarget ? ` · پیشرفت هدف عمل: ${pct(r.progress)}` : " · هدف عمل این ماه ثبت نشده"}`, "sp-week-head"));
+  if (!r.decisions) Object.assign(r, spAnalyze(r));
+  box.append(el("p", `هفتهٔ ${dayLabel(r.from)} تا ${dayLabel(r.to)} · ماه ${faDigits(r.month)}`, "sp-week-head"));
+  box.append(el("h4", "نتیجه‌گیری"), el("p", r.summary, "sp-summary"), el("h4", "تصمیم‌های پیشنهادی"), spDecisionList(r.decisions));
+  const nums = el("details", undefined, "sp-numbers"); nums.append(el("summary", "عددهای پشتیبان این تحلیل")); box.append(nums);
   const labels = ["مرحله", "هدف ماه", "انجام تا امروز", "پیشرفت ماه", "وضعیت نسبت به سهم امروز", "هفتهٔ گذشته / لازم در هفته"];
-  box.append(spTable(labels, r.stages.map(x => hrRow([x.name, x.goal ? faDigits(x.goal) : "—", faDigits(x.done), pct(x.pct), x.band ? perfFlag(x.band, LIVE_BAND_TEXT[x.band]) : perfFlag("", r.hasTarget ? "—" : "بدون هدف"),
+  nums.append(spTable(labels, r.stages.map(x => hrRow([x.name, x.goal ? faDigits(x.goal) : "—", faDigits(x.done), pct(x.pct), x.band ? perfFlag(x.band, LIVE_BAND_TEXT[x.band]) : perfFlag("", r.hasTarget ? "—" : "بدون هدف"),
     `${faDigits(x.week)} / ${x.weekGoal == null ? "—" : faDigits(String(x.weekGoal).replace(".", "٫"))}`], labels, x.band ? `band-${x.band}` : "")), "sp-week"));
   const cl = ["نرخ تبدیل", "هدف سند", "واقعی این ماه", "وضعیت"];
-  box.append(spTable(cl, r.conv.map(c => hrRow([c.name, `${faDigits(String(Math.round(c.target * 1000) / 10).replace(".", "٫"))}٪`, c.rate == null ? `کمتر از ${faDigits(PERF_MIN_N)} مورد` : `${faDigits(Math.round(100 * c.rate))}٪`, c.band ? perfFlag(c.band, LIVE_BAND_TEXT[c.band]) : perfFlag("", "نمونه کم")], cl, c.band ? `band-${c.band}` : "")), "sp-conv"));
+  nums.append(spTable(cl, r.conv.map(c => hrRow([c.name, `${faDigits(String(Math.round(c.target * 1000) / 10).replace(".", "٫"))}٪`, c.rate == null ? `کمتر از ${faDigits(PERF_MIN_N)} مورد` : `${faDigits(Math.round(100 * c.rate))}٪`, c.band ? perfFlag(c.band, LIVE_BAND_TEXT[c.band]) : perfFlag("", "نمونه کم")], cl, c.band ? `band-${c.band}` : "")), "sp-conv"));
   const al = el("ul", undefined, "sp-alerts");
   if (r.bottleneck) { const li = el("li", undefined, "band-red"); li.append(el("strong", "گلوگاه قیف: "), el("span", `${r.bottleneck}؛ بیشترین فاصله با نرخ سند. پلن ب همین مرحله را اول اجرا کنید.`)); al.append(li); }
   for (const a of r.alerts) al.append(el("li", a.text, `band-${a.band}`));
   if (!al.children.length) al.append(el("li", r.hasTarget ? "همهٔ مرحله‌های قیف در مسیر هدف‌اند." : "برای سنجش پیشرفت، هدف عمل چاقی این ماه را در صفحهٔ هدف‌ها ثبت کنید.", "muted"));
-  box.append(al);
-  const hist = Object.values(plan.weekly).sort((a, b) => b.from.localeCompare(a.from)).slice(0, 8), hl = ["هفته", "پیشرفت هدف عمل", "گلوگاه", "هشدار"];
-  if (hist.length > 1) box.append(el("h4", "هفته‌های قبل"), spTable(hl, hist.map(h => hrRow([`${dayLabel(h.from)} تا ${dayLabel(h.to)}`, h.hasTarget ? pct(h.progress) : "بدون هدف", h.bottleneck || "—", faDigits(h.alerts.length)], hl, h.band ? `band-${h.band}` : "")), "sp-week-history"));
+  nums.append(al);
+  const hist = Object.values(plan.weekly).sort((a, b) => b.from.localeCompare(a.from)).slice(0, 8), hl = ["هفته", "پیشرفت هدف عمل", "تصمیم اصلی آن هفته"];
+  if (hist.length > 1) box.append(el("h4", "هفته‌های قبل"), spTable(hl, hist.map(h => hrRow([`${dayLabel(h.from)} تا ${dayLabel(h.to)}`, h.hasTarget ? pct(h.progress) : "بدون هدف", h.decisions?.[0]?.title || h.bottleneck || "—"], hl, h.band ? `band-${h.band}` : "")), "sp-week-history"));
   box.append(action("سنجش دوباره با دادهٔ امروز", () => { spWeekRun(true); renderStrategyPlan(); message("strategyplan-status", "پایش هفتگی دوباره سنجیده شد."); }, "text-button sp-week-rerun"));
   return box;
 }

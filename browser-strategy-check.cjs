@@ -42,12 +42,18 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     const wk = await run(`(()=>{const m=hrMonthNow();demo.setTarget(m,'کلینیک','تعداد عمل چاقی',{value:45,status:'تأییدشده'},'آزمون');
       const d0=jalaliMonthStart(todayISO);for(let i=0;i<12;i++)demo.state.leads.push({id:'sp-wk-'+i,personId:demo.people[0].id,receivedDate:d0,service:'surgery',owner:demo.owners[0],source:demo.sources[0],history:[]});
       const r=spWeekRun(true);const r2=spWeekRun();
-      return {same:r===r2,conv:r.conv[0].band,bott:r.bottleneck,lead:r.stages[0].goal,alerts:r.alerts.length,auto:internal.autoAlerts.filter(x=>x.job==='strategy_weekly'&&x.id.includes(r.id)).map(x=>x.to).sort(),title:internal.autoAlerts.find(x=>x.job==='strategy_weekly').title}})()`);
+      return {same:r===r2,conv:r.conv[0].band,bott:r.bottleneck,lead:r.stages[0].goal,alerts:r.alerts.length,auto:internal.autoAlerts.filter(x=>x.job==='strategy_weekly'&&x.id.includes(r.id)).map(x=>x.to).sort(),title:internal.autoAlerts.find(x=>x.job==='strategy_weekly').title,sum:r.summary,dec:r.decisions.map(x=>({level:x.level,title:x.title,act:x.act,owner:x.owner}))}})()`);
     assert.equal(wk.same, true, 'one report per week'); assert.equal(wk.lead, 720); assert.equal(wk.conv, 'red'); assert.equal(wk.bott, 'نوبت از لید'); assert.ok(wk.alerts >= 1);
-    assert.deepEqual(wk.auto, ['role:manager', 'unit:marketing']); assert.ok(/پایش هفتگی استراتژی: [۰-۹]+٪ هدف عمل ماه/.test(wk.title));
+    assert.deepEqual(wk.auto, ['role:manager', 'unit:marketing']); assert.ok(/تحلیل هفتگی استراتژی: [۰-۹]+٪ هدف عمل ماه/.test(wk.title));
     pass('weekly check: progress against month goal, red conversion, bottleneck, one alert each to manager and marketing');
+    assert.ok(wk.sum && wk.sum.length > 40, 'summary is a conclusion sentence'); assert.ok(wk.dec.length >= 2);
+    assert.ok(wk.dec.every(x => x.title && x.act && x.owner), 'each decision has a title, an action and an owner');
+    assert.equal(wk.dec[0].level, 'high'); assert.ok(wk.dec.some(x => /نوبت از لید/.test(x.title + x.act)), 'the weak stage gets a concrete fix');
+    pass('weekly analysis: a conclusion plus ranked decisions with action and owner, not only numbers');
     await run(`spState.month=hrMonthNow();renderStrategyPlan();1`); await wait(300);
     assert.ok(await run(`!!document.querySelector('#hr-sec-sp-week .sp-alerts li.band-red') && document.querySelectorAll('#hr-sec-sp-week table.sp-week tbody tr').length===4 && document.querySelector('#hr-sec-sp-week').textContent.includes('گلوگاه قیف')`)); pass('weekly check shows on top of the strategy page');
+    const lay = await run(`(()=>{const b=document.querySelector('#hr-sec-sp-week'),d=b.querySelector('details.sp-numbers'),s=b.querySelector('.sp-summary'),l=b.querySelector('.hr-insight-list');return {d:!!d,open:d&&d.open,tablesInside:d&&d.querySelectorAll('table').length,tablesOutside:[...b.querySelectorAll('table')].filter(t=>!d.contains(t)&&!t.closest('.sp-week-history')).length,order:!!(s&&l&&d&&(s.compareDocumentPosition(l)&4)&&(l.compareDocumentPosition(d)&4)),owner:!!b.querySelector('.sp-owner')}})()`);
+    assert.deepEqual(lay, { d: true, open: false, tablesInside: 2, tablesOutside: 0, order: true, owner: true }); pass('conclusion and decisions come first; numbers sit closed under «عددهای پشتیبان»');
 
     stage = 'weekly';
     assert.equal(await run(`document.querySelectorAll('#hr-sec-sp-weekly tbody tr').length`), 6); pass('six weeks of per-line weekly KPIs');

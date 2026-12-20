@@ -98,6 +98,50 @@ function perfFlag(band, text) {
 const perfRank = tr => ["band-red", "band-amber", "band-green"].findIndex(c => tr.classList.contains(c)) + 1 || (tr.classList.contains("is-empty") ? 5 : 4);
 const perfNum = (v, rate) => v == null ? "—" : rate ? `${faDigits(v)}٪` : faDigits(v);
 
+// ───── تحلیل کارنامهٔ بخش‌ها: نتیجه و تصمیم، نه فقط عدد (درخواست مدیر ۱۴۰۵/۰۹/۲۹)
+const PERF_FIX = {
+  "کلینیک|تعداد عمل چاقی": ["عمل چاقی از هدف عقب است", "در صفحهٔ «برنامهٔ استراتژی» گلوگاه قیف را ببینید و اول همان مرحله را درست کنید؛ اگر تا آخر هفتهٔ بعد جبران نشد، بودجهٔ ذخیره را باز کنید.", "مدیر"],
+  "کلینیک|تعداد عمل درمانی": ["عمل درمانی کمتر از برنامه است", "لیدهای فتق و کیسهٔ صفرا را جدا پیگیری کنید و از پذیرش بخواهید ویزیت‌های این خط را زودتر به اتاق عمل برسانند.", "پذیرش"],
+  "کلینیک|جمع عمل": ["جمع عمل از برنامه عقب است", "اول خط چاقی را درست کنید؛ بیشترین سهم عمل از آنجاست.", "مدیر"],
+  "کال‌سنتر|تعداد لید": ["لید کافی وارد نمی‌شود", "بودجهٔ این هفته را به کانالی ببرید که ارزان‌ترین عمل را داده است و کمپین ضعیف را متوقف کنید.", "بازاریابی"],
+  "کال‌سنتر|نوبت مطب": ["نوبت مطب کم گرفته می‌شود", "همهٔ لیدهای تازه تا ۲۴ ساعت تماس اول بگیرند و ده تماس بی‌نتیجه شنیده شود تا اعتراض تکراری پیدا شود.", "سرپرست کال‌سنتر"],
+  "کال‌سنتر|نرخ نوبت به لید": ["لید به نوبت تبدیل نمی‌شود", "اسکریپت بخش اعتراض را بازنویسی کنید و کیفیت لید هر منبع را جدا ببینید؛ منبع ضعیف بودجه نگیرد.", "سرپرست کال‌سنتر"],
+  "کال‌سنتر|تعداد حضور در مطب": ["بیمار نوبت می‌گیرد ولی نمی‌آید", "یادآوری روز قبل و تماس تأیید صبح همان روز را اجباری کنید و غایب‌ها همان روز نوبت تازه بگیرند.", "پذیرش"],
+  "کال‌سنتر|نرخ حضور": ["حضور در نوبت پایین است", "فاصلهٔ نوبت تا ویزیت را کوتاه کنید و یادآوری روز قبل را برای همه بفرستید؛ نوبت‌های دورتر از ده روز بیشتر غیبت دارند.", "پذیرش"],
+  "کال‌سنتر|درصد تماس دارای نتیجه": ["نتیجهٔ تماس‌ها ثبت نمی‌شود", "بدون نتیجه‌ی ثبت‌شده، پیگیری بعدی گم می‌شود. هر تماس همان لحظه نتیجه بگیرد و سرپرست روزانه لیدهای بی‌نتیجه را چک کند.", "سرپرست کال‌سنتر"],
+  "اتاق قوتی|تعیین وقت عمل": ["وقت عمل کم تعیین می‌شود", "بیماران ویزیت‌شده‌ی بدون تاریخ عمل را این هفته تماس بگیرید و علت تأخیر هر کدام را ثبت کنید.", "اتاق قوتی"],
+  "پشتیبانی|درصد تماس‌های به‌موقع": ["تماس‌های پشتیبانی عقب افتاده است", "پیگیری‌های سررسیده را بین همکاران تقسیم کنید و تا پایان هفته صف عقب‌افتاده را صفر کنید؛ بیمار رهاشده نارضایتی و ارجاع کمتر می‌دهد.", "سرپرست پشتیبانی"],
+};
+function perfAnalyze(rows) {
+  const out = [], pctOf = r => Math.round(100 * r.ratio);
+  const judged = rows.filter(r => r.ratio != null), bands = judged.map(r => perfBand(r.ratio));
+  const red = judged.filter((r, i) => bands[i] === "red").sort((a, b) => a.ratio - b.ratio), amber = judged.filter((r, i) => bands[i] === "amber").sort((a, b) => a.ratio - b.ratio);
+  const why = r => r.rate ? `${r.metric} ${perfNum(r.done, true)} است؛ هدف ${perfNum(r.t.value, true)}.` : r.forecast != null ? `تا امروز ${faDigits(r.done)} از سهم ${faDigits(r.share)}؛ با همین روند ماه با حدود ${faDigits(r.forecast)} در برابر هدف ${faDigits(r.t.value)} بسته می‌شود.` : `${faDigits(r.done)} از هدف ${faDigits(r.t.value)} (${faDigits(pctOf(r))}٪).`;
+  for (const [list, level] of [[red, "high"], [amber, "mid"]]) for (const r of list) {
+    const [title, act, owner] = PERF_FIX[`${r.unit}|${r.metric}`] || [`${r.unit}: ${r.metric} عقب است`, "با مسئول بخش علت را بررسی کنید و تا هفتهٔ بعد یک اقدام مشخص بگذارید.", r.unit];
+    out.push({ level, title, why: why(r), act, owner });
+  }
+  const noTarget = rows.filter(r => !r.t);
+  if (noTarget.length) out.push({ level: "low", title: `${faDigits(noTarget.length)} شاخص هدف ندارد`, why: noTarget.slice(0, 4).map(r => `${r.unit} · ${r.metric}`).join("، ") + (noTarget.length > 4 ? " و…" : ""), act: "بدون هدف، عقب‌ماندن دیده نمی‌شود. هدف‌ها را در صفحهٔ «هدف‌ها» ثبت یا از سند استراتژی وارد کنید.", owner: "مدیر" });
+  const good = judged.filter((r, i) => bands[i] === "green");
+  if (!red.length && !amber.length && judged.length) out.push({ level: "good", title: "همهٔ بخش‌ها در مسیر هدف‌اند", why: `${faDigits(good.length)} شاخص دارای هدف، ۸۰٪ سهم امروز یا بیشتر را دارند.`, act: "روال فعلی را نگه دارید؛ اگر ظرفیت اضافه دارید، هدف ماه بعد را کمی بالاتر ببرید.", owner: "مدیر" });
+  let summary;
+  if (!judged.length) summary = "برای این ماه هنوز داده یا هدف کافی نیست که بشود دربارهٔ بخش‌ها نتیجه گرفت؛ قدم اول ثبت هدف‌هاست.";
+  else {
+    const parts = [[good, "در مسیر"], [amber, "زیر نظر"], [red, "فوری"]].filter(([l]) => l.length).map(([l, t]) => `${faDigits(l.length)} ${t}`);
+    summary = `از ${faDigits(judged.length)} شاخص قابل سنجش، ${parts.length > 1 ? parts.slice(0, -1).join("، ") + " و " + parts.at(-1) : parts[0]} است.`;
+    const w = red[0] || amber[0];
+    if (w) summary += ` بیشترین عقب‌ماندگی در «${w.unit} · ${w.metric}» است (${faDigits(pctOf(w))}٪ ${w.rate ? "هدف" : "سهم امروز"})؛ تصمیم اول همین‌جاست.`;
+    else summary += " فعلاً تصمیم فوری لازم نیست.";
+  }
+  const order = { high: 0, mid: 1, low: 2, good: 3 }; out.sort((a, b) => order[a.level] - order[b.level]);
+  return { summary, decisions: out };
+}
+function perfDecisionList(list) {
+  if (typeof spDecisionList === "function") return spDecisionList(list);
+  const ul = el("ul"); for (const x of list) ul.append(el("li", `${x.title}: ${x.act}`)); return ul;
+}
+
 function renderPerformance() {
   const root = byId("performance-root"); if (!root) return;
   const months = perfMonths(), month = perfState.month = months.includes(perfState.month) ? perfState.month : months[0], boss = targetsIsManager();
@@ -113,7 +157,13 @@ function renderPerformance() {
   // ۱) کارنامهٔ بخش‌ها
   const unitBox = el("section", undefined, "perf-block"); unitBox.id = "perf-units";
   unitBox.append(el("h3", "کارنامهٔ بخش‌ها"));
-  const rows = perfUnitRows(month), trs = rows.map(r => {
+  const rows = perfUnitRows(month), an = perfAnalyze(rows);
+  const brief = el("div", undefined, "perf-brief"); brief.id = "perf-brief";
+  brief.append(el("h4", "نتیجه‌گیری"), el("p", an.summary, "sp-summary"));
+  if (an.decisions.length) brief.append(el("h4", "تصمیم‌های پیشنهادی"), perfDecisionList(an.decisions));
+  unitBox.append(brief);
+  const nums = el("details", undefined, "sp-numbers"); nums.append(el("summary", "عددهای پشتیبان این تحلیل"));
+  const trs = rows.map(r => {
     const band = perfBand(r.ratio), tr = el("tr", undefined, band ? `perf-row band-${band}` : "perf-row");
     tr.dataset.key = `${r.unit}|${r.metric}`;
     const st = el("td"); st.dataset.label = "وضعیت"; st.append(band ? perfFlag(band, LIVE_BAND_TEXT[band]) : perfFlag("", r.note));
@@ -121,7 +171,7 @@ function renderPerformance() {
       perfCell(perfNum(r.done, r.rate), "انجام"), perfCell(r.rate ? "—" : perfNum(r.share), "سهم تا امروز"), perfCell(r.rate ? "—" : perfNum(r.forecast), "پیش‌بینی پایان ماه"), st);
     return tr;
   });
-  unitBox.append(perfTable(["بخش", "شاخص", "هدف", "انجام", "سهم تا امروز", "پیش‌بینی پایان ماه", "وضعیت"], trs, "perf-units"));
+  nums.append(perfTable(["بخش", "شاخص", "هدف", "انجام", "سهم تا امروز", "پیش‌بینی پایان ماه", "وضعیت"], trs, "perf-units")); unitBox.append(nums);
   root.append(unitBox);
 
   // ۲) هدف‌های سند استراتژی (فقط مدیر، فقط پیشنهادی)

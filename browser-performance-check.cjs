@@ -23,6 +23,10 @@ const assert = require('node:assert/strict'), { connect } = require('./tools/cdp
     const month = await run(`targetsMonthNow()`);
     await run(`demo.setTarget(${JSON.stringify(month)},'کال‌سنتر','درصد تماس دارای نتیجه',{value:90},'آزمون');renderPerformance();1`);
     assert.match(await run(`document.querySelector('#perf-units tr[data-key="کال‌سنتر|درصد تماس دارای نتیجه"]').className`), /band-red/); pass('rate far below target shows «فوری»');
+    const br = await run(`(()=>{const b=byId('perf-brief'),d=document.querySelector('#perf-units details.sp-numbers'),items=[...b.querySelectorAll('.hr-insight-list li')];return {sum:b.querySelector('.sp-summary').textContent,first:items[0]&&items[0].textContent,firstCls:items[0]&&items[0].className,noTarget:items.some(li=>/شاخص هدف ندارد/.test(li.textContent)),owner:!!b.querySelector('.sp-owner'),closed:d&&!d.open,before:!!(b.compareDocumentPosition(d)&4)}})()`);
+    assert.match(br.sum, /۱ فوری/); assert.match(br.sum, /درصد تماس دارای نتیجه/); assert.match(br.first, /نتیجهٔ تماس‌ها ثبت نمی‌شود/); assert.match(br.firstCls, /lvl-high/);
+    assert.deepEqual([br.noTarget, br.owner, br.closed, br.before], [true, true, true, true]);
+    pass('unit scorecard opens with a conclusion and ranked decisions; the number table sits closed below');
 
     stage = 'people';
     await run(`hrState.open='';navigateToView('hrdesk')`); await wait(300);
