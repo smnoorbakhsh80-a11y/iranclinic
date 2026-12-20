@@ -89,5 +89,21 @@ class ManualSmsGuardTest(unittest.TestCase):
             self.assertEqual(s.count_sent("smsq:2026-12-19:ali:"), 3)
 
 
+class PullJsonTest(unittest.TestCase):
+    """pull_json همان pull است، فقط بی‌آنکه هر رکورد باز و دوباره ساخته شود (دادهٔ ساختگی)."""
+    def test_same_as_pull(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            st = store.Store(d)
+            st.push("a", [{"c": "demo.state.leads", "id": 'x"1\\', "d": {"n": "نام ساختگی", "q": '"\n\u2028', "z": None}},
+                          {"c": "fin.x", "id": "2", "d": [1, 2]}, {"c": "demo.people", "id": "3", "d": None}])
+            st.push(None, [{"c": "demo.state.leads", "id": "4", "d": {"a": 1}}])
+            st.push("b", [{"c": "fin.x", "id": "2", "del": True}])
+            for since in (0, 2, 99):
+                for allow in (lambda c: True, lambda c: not c.startswith("fin.")):
+                    self.assertEqual(st.pull(since, allow), json.loads(st.pull_json(since, allow)))
+            self.assertTrue(json.loads(st.pull_json(0, lambda c: True, limit=2))["more"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,10 @@ const faToEn = v => String(v).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".in
 const isNumericInput = t => t instanceof HTMLInputElement && (["numeric", "decimal", "tel"].includes(t.inputMode) || t.type === "tel" || t.dataset.numeric === "1" || /^[\d۰-۹٠-٩\/:]+$/.test(t.placeholder || "") || /۱۴۰|1405|۰۹|09xx|xxxx/.test(t.placeholder || ""));
 function numberToText(root) { for (const i of (root.querySelectorAll ? root.querySelectorAll('input[type="number"]') : [])) { const step = i.step; i.type = "text"; i.inputMode = step && step !== "any" && !String(step).includes(".") ? "numeric" : "decimal"; i.dataset.numeric = "1"; } }
 document.addEventListener("input", e => { const t = e.target; if (!isNumericInput(t) || !/[۰-۹٠-٩٫]/.test(t.value)) return; const pos = t.selectionStart; t.value = faToEn(t.value); try { t.setSelectionRange(pos, pos); } catch {} }, true);
+// گذرهای ظاهری (برچسب، رنگ، جعبهٔ چندانتخابی) فقط روی صفحهٔ فعال و قاب ثابت (منو، سربرگ) اجرا می‌شوند؛
+// صفحه‌های پنهان با دادهٔ زیاد ده‌ها هزار گره دارند و جست‌وجوی کل سند در هر تغییر پنل را کند می‌کرد.
+const liveRoots = () => [document.querySelector(".view.active"), document.querySelector(".sidebar"), document.querySelector(".topbar"), document.getElementById("p-nav"), document.getElementById("p-sub")].filter(Boolean);
+const qsaIn = (root, sel) => root.matches?.(sel) ? [root, ...root.querySelectorAll(sel)] : [...root.querySelectorAll(sel)];
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches?.('input[type="number"]')) numberToText(n.parentNode || n); else numberToText(n); } }).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener("DOMContentLoaded", () => numberToText(document));
 globalThis.CLINIC_ID_PREFIX = ""; let clinicAutoKey = null, clinicAutoN = 0;

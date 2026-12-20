@@ -122,7 +122,10 @@ function checkboxMulti(sel) {
   sel.hidden = true; sel.after(box); draw();
 }
 const MULTI_SCOPE = "#view-reception, #view-beautycalls, #view-beautyconsult, #view-beautyfile, #view-beautysales";
-new MutationObserver(() => { for (const s of document.querySelectorAll(`:is(${MULTI_SCOPE}) select[multiple]:not([data-checks])`)) if (s.options.length <= 60) checkboxMulti(s); }).observe(document.body, { childList: true, subtree: true });
+{ let q = false; const multi = () => { q = false; const v = document.querySelector(".view.active"); if (!v || !v.matches(MULTI_SCOPE)) return; for (const s of v.querySelectorAll("select[multiple]:not([data-checks])")) if (s.options.length <= 60) checkboxMulti(s); };
+  document.addEventListener("clinic:view", () => requestAnimationFrame(multi));
+  var multiObserver = new MutationObserver(() => { if (!q) { q = true; requestAnimationFrame(multi); } }); }
+multiObserver.observe(document.body, { childList: true, subtree: true });
 for (const s of document.querySelectorAll(`:is(${MULTI_SCOPE}) select[multiple]`)) checkboxMulti(s);
 
 // ── تبلیغات ۳: راهنمای پنل پیامک ─────────────

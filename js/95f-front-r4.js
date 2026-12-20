@@ -199,7 +199,10 @@ document.addEventListener("click", e => {
   const n = Number(normalizeDigits(td.parentElement.children[col]?.textContent || "").replace(/[^\d].*$/, "")); if (!n) return;
   const list = fin.data.vouchers.filter(v => v.fixedNo === n); if (list.length) openVoucherCard(list);
 });
-new MutationObserver(() => { for (const t of document.querySelectorAll('.view.active[id^="view-fin-"] table:not([data-vc]), .view.active[id^="view-inv-"] table:not([data-vc])')) { t.dataset.vc = r5VoucherCol(t) >= 0 ? "1" : "0"; } }).observe(document.body, { childList: true, subtree: true });
+{ let q = false; const mark = () => { q = false; const v = document.querySelector(".view.active"); if (!v || !/^view-(fin|inv)-/.test(v.id)) return; for (const t of v.querySelectorAll("table:not([data-vc])")) t.dataset.vc = r5VoucherCol(t) >= 0 ? "1" : "0"; };
+  document.addEventListener("clinic:view", () => requestAnimationFrame(mark));
+  var r5VcObserver = new MutationObserver(() => { if (!q) { q = true; requestAnimationFrame(mark); } }); }
+r5VcObserver.observe(document.body, { childList: true, subtree: true });
 
 // ── دور ۵: نوبت‌دهی — نوار انتخاب خط بالای فهرست و هر خط یک کارت رنگی جدا ─────
 let r5ApptLine = "all";

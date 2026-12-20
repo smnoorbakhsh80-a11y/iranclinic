@@ -32,13 +32,3 @@ function renderAppointments() {
     const audit = el("details"); audit.append(el("summary", "سابقهٔ نوبت"), renderHistory(a.history)); card.append(audit); target.append(card);
   }
 }
-function renderMizitoChecklist(caseId){
-  const details=el("details",undefined,"auto-fields mizito-checklist"),summary=el("summary","چک‌لیست پرونده · مرجع ملیکا"),list=el("div",undefined,"doctor-members");details.append(summary,list);
-  for(const item of demo.mizitoChecklist(caseId)){
-    const row=el("label",undefined,"demo-check"),check=el("input");check.type="checkbox";check.checked=item.done;
-    if(item.index!==undefined){check.dataset.mizitoCase=caseId;check.dataset.mizitoIndex=item.index;check.addEventListener("change",()=>{demo.setMizitoTask(caseId,item.index,check.checked);for(const input of document.querySelectorAll("input[data-mizito-case]"))if(input.dataset.mizitoCase===caseId && Number(input.dataset.mizitoIndex)===item.index)input.checked=check.checked;});row.append(check,el("span",item.label));}
-    else {check.disabled=true;row.append(check,el("span",item.label));if(item.followupId)row.append(action("ثبت نتیجهٔ ویزیت",()=>{openSupportCase(caseId);byId("demo-support-task").value=item.followupId;},"text-button"));}
-    list.append(row);
-  }
-  return details;
-}

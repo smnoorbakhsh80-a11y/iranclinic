@@ -21,7 +21,7 @@ receptionDefaults = (orig => function (force = false) {
   const a = demo.state.appointments.find(x => x.id === rf("appointment").value), c = a && demo.state.cases.find(x => x.id === a.caseId);
   options(rf("reason"), RECEPTION_REASONS, reasonForAppointment(a));
   // مرحلهٔ مراجعه: اگر پذیرش قبلی دارد «پیگیری»، وگرنه «اولین مراجعه» (از گزینه‌های همان فهرست)
-  const prior = a && demo.state.receptions.some(r => demo.state.cases.find(k => k.id === r.caseId)?.personId === a.personId);
+  const ownerOf = a && personOfCaseMap(), prior = a && demo.state.receptions.some(r => ownerOf.get(r.caseId) === a.personId);
   const visitOpts = [...rf("visit").options].map(o => o.value), pick = visitOpts.find(v => prior ? /پیگیری|مجدد|بعدی/.test(v) : /اول|نخست|جدید/.test(v));
   if (pick) rf("visit").value = pick;
   // فیلدهای خالی قابل نوشتن

@@ -380,6 +380,56 @@ def _sales_base():
 
 _ABAN_PUBLIC_CACHE = {}
 _GZ_CACHE = {}
+# ساختن نسخهٔ فیلترشدهٔ فایل پایه و فشرده‌سازی‌اش سنگین است (با دادهٔ چندماهه صدها مگابایت و چند ثانیه):
+# یک بار در هر لحظه و فقط برای نسخهٔ فعلی فایل؛ نسخه‌های قدیمی از حافظه بیرون می‌روند تا حافظهٔ سرور با هر به‌روزرسانی بالا نرود.
+_ABAN_LOCK = threading.Lock()
+_GZ_LOCK = threading.Lock()
+
+
+def _aban_public_body(snapshot, kind, perms):
+    mtime = snapshot.stat().st_mtime_ns
+    with _ABAN_LOCK:
+        body = _ABAN_PUBLIC_CACHE.get((mtime, kind))
+        if body is None:
+            for old in [k for k in _ABAN_PUBLIC_CACHE if k[0] != mtime]:
+                del _ABAN_PUBLIC_CACHE[old]
+            body = json.dumps(access.filter_snapshot(json.loads(snapshot.read_bytes()), perms), ensure_ascii=False).encode("utf-8")
+            _ABAN_PUBLIC_CACHE[(mtime, kind)] = body
+        return body
+
+
+_PULL_LOCK = threading.Lock()
+_PULL_CACHE = {}
+
+
+def _pull_page(key, build, gz):
+    """یک صفحهٔ دریافت انبار برای یک «از نسخهٔ» مشخص و یک گروه دسترسی، حداکثر ۳۰ ثانیه یک بار ساخته و فشرده می‌شود (ورود هم‌زمان صبحگاهی).
+    کلید شامل آخرین نسخهٔ انبار است؛ پس هر ثبت تازه کش را بی‌اثر می‌کند و هیچ‌وقت پاسخ کهنه برنمی‌گردد."""
+    now = time.monotonic()
+    with _PULL_LOCK:
+        hit = _PULL_CACHE.get(key)
+        if hit is None or now - hit[2] > 30:
+            raw = build()
+            hit = (raw, gzip.compress(raw, 1) if len(raw) > 4096 else None, now)
+            for old in [k for k, v in _PULL_CACHE.items() if now - v[2] > 30]:
+                del _PULL_CACHE[old]
+            if len(_PULL_CACHE) >= 24:
+                _PULL_CACHE.pop(next(iter(_PULL_CACHE)))
+            _PULL_CACHE[key] = hit
+    return hit[1] if gz and hit[1] is not None else hit[0]
+
+
+def _gzip_cached(gz_key, payload):
+    with _GZ_LOCK:
+        cached = _GZ_CACHE.get(gz_key)
+        if cached is None:
+            # فقط نسخهٔ فعلی هر فایل نگه داشته می‌شود (کلید با زمان تغییر فایل شروع می‌شود)
+            for old in [k for k in _GZ_CACHE if k[:2] != gz_key[:2] and k[0] == gz_key[0]]:
+                del _GZ_CACHE[old]
+            if len(_GZ_CACHE) > 8:
+                _GZ_CACHE.clear()
+            cached = _GZ_CACHE[gz_key] = gzip.compress(payload, 5)
+        return cached
 
 
 def deployed_version():
@@ -1550,19 +1600,29 @@ class PortalHandler(BaseHTTPRequestHandler):
     patients = None
     automation = None
 
+    def _send_raw_json(self, payload, gz):
+        """پاسخ JSON آماده (شاید از قبل فشرده) با همان سرآیندهای امنیتی _send."""
+        zipped = gz and payload[:2] == b"\x1f\x8b"
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        if zipped:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(payload)))
+        for name, value in SECURITY_HEADERS.items():
+            if name == "Content-Security-Policy" and _nb_origin():
+                value = value + f"; frame-src {_nb_origin()}"
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(payload)
+
     def _send(self, status, body, content_type, extra_headers=None, gz_key=None):
         payload = body if isinstance(body, bytes) else body.encode("utf-8")
         compress = (status == 200 and len(payload) > 4096 and content_type.startswith("application/json")
                     and "gzip" in (self.headers.get("Accept-Encoding") or ""))
         if compress:
             # فایل‌های بزرگ ثابت (اطلاعات آبان) فقط یک بار فشرده می‌شوند.
-            cached = _GZ_CACHE.get(gz_key) if gz_key else None
-            if cached is None:
-                cached = gzip.compress(payload, 5)
-                if gz_key:
-                    _GZ_CACHE.clear() if len(_GZ_CACHE) > 8 else None
-                    _GZ_CACHE[gz_key] = cached
-            payload = cached
+            payload = _gzip_cached(gz_key, payload) if gz_key else gzip.compress(payload, 1)
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         if compress:
@@ -1672,7 +1732,7 @@ class PortalHandler(BaseHTTPRequestHandler):
         return (
             self.manager_auth is not None
             and self.manager_auth.is_valid(
-                self._manager_token(), self.client_address[0]
+                self._manager_token(), self._client()
             )
         )
 
@@ -1861,14 +1921,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 return
             kind = access.profile(perms)
             gz_key = ("aban", snapshot.stat().st_mtime_ns, kind)
-            if kind == "all":
-                body = snapshot.read_bytes()
-            else:
-                key = (snapshot.stat().st_mtime_ns, kind)
-                body = _ABAN_PUBLIC_CACHE.get(key)
-                if body is None:
-                    body = json.dumps(access.filter_snapshot(json.loads(snapshot.read_bytes()), perms), ensure_ascii=False).encode("utf-8")
-                    _ABAN_PUBLIC_CACHE[key] = body
+            body = snapshot.read_bytes() if kind == "all" else _aban_public_body(snapshot, kind, perms)
             self._send(200, body, "application/json; charset=utf-8", gz_key=gz_key)
             return
         if path == "/api/payroll/mine":
@@ -1942,8 +1995,16 @@ class PortalHandler(BaseHTTPRequestHandler):
             q = dict(parse_qsl(urlsplit(self.path).query))
             since = int(q["since"]) if q.get("since", "").isdigit() else 0
             perms = auth.perms_of(auth.user_role(u))
-            body = self.store.pull(since, lambda c: self._store_allowed(c) and access.pull_allowed(perms, c))
+            allowed = lambda c: self._store_allowed(c) and access.pull_allowed(perms, c)
             owner = access.sales_owner(u)
+            if not owner:
+                # بدون فیلتر مالک لید: پاسخ مستقیم از JSON ذخیره‌شده؛ درخواست‌های هم‌زمانِ هم‌دسترسی یک بار ساخته می‌شوند.
+                key = (since, self.store.version(), self._is_manager(), tuple(sorted(perms)), tuple(self._can(p) for p in ("fin", "finance-p", "fin-reception", "reception")))
+                gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+                payload = _pull_page(key, lambda: self.store.pull_json(since, allowed), gz)
+                self._send_raw_json(payload, gz)
+                return
+            body = self.store.pull(since, allowed)
             if owner:
                 try:
                     _, baseline = _sales_base()
@@ -2392,7 +2453,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 )
                 return
             token, retry_after = self.manager_auth.authenticate(
-                password, self.client_address[0]
+                password, self._client()
             )
             if retry_after:
                 self._send(

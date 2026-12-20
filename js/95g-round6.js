@@ -175,7 +175,7 @@ receptionDefaults = (orig => function (...args) {
     rf("source").value = c?.emr?.identity?.howFound || lead?.intake?.["نحوه آشنایی"] || lead?.sheetData?.["نحوه آشنایی"] || "";
     if (rf("province").value === "ثبت نشده") rf("province").value = c?.emr?.identity?.province || "";
     // بدون پذیرش یا عمل قبلی = اولین مراجعه
-    const pid = a?.personId, had = pid && (demo.state.receptions.some(x => x.appointmentId !== a.id && demo.state.cases.find(k => k.id === x.caseId)?.personId === pid) || demo.state.surgeries.some(s => s.status === "completed" && demo.state.cases.find(k => k.id === s.caseId)?.personId === pid));
+    const pid = a?.personId, ownerOf = pid && personOfCaseMap(), had = pid && (demo.state.receptions.some(x => x.appointmentId !== a.id && ownerOf.get(x.caseId) === pid) || demo.state.surgeries.some(s => s.status === "completed" && ownerOf.get(s.caseId) === pid));
     const opts = [...rf("visit").options].map(o => o.value), pick = opts.find(v => had ? /پیگیری|مجدد|بعدی/.test(v) : /اول|نخست|جدید/.test(v)); if (pick) rf("visit").value = pick;
     r6ReceptionServices();
   } catch (e) { console.warn(e); }

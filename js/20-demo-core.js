@@ -97,7 +97,10 @@ function moneyField(input) {
 const faDigits = value => String(value).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const jalaliText = iso => iso ? faDigits(sheetDate(iso)) : "";
 const addDays = (iso, n) => new Date(new Date(`${iso}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
-const jalaliMonthStart = iso => { const [y, m] = sheetDate(iso).split("/"); return parseSheetDate(`${y}/${m}/01`); };
+// فرد هر پرونده (نخستین پروندهٔ هم‌شناسه، همان نتیجهٔ cases.find)؛ برای حلقه‌هایی که پذیرش‌ها را به فرد می‌رسانند.
+const personOfCaseMap = () => { const m = new Map(); for (const k of demo.state.cases) if (!m.has(k.id)) m.set(k.id, k.personId); return m; };
+const jalaliMonthStartMemo = new Map();
+const jalaliMonthStart = iso => { const key = sheetDate(iso).slice(0, 7); let out = jalaliMonthStartMemo.get(key); if (out === undefined) { const [y, m] = key.split("/"); out = parseSheetDate(`${y}/${m}/01`); jalaliMonthStartMemo.set(key, out); } return out; };
 function jalaliMonthDays(startISO) {
   const days = [], key = sheetDate(startISO).slice(0, 7);
   for (let d = startISO; sheetDate(d).slice(0, 7) === key; d = addDays(d, 1)) days.push(d);

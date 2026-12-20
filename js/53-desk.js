@@ -22,7 +22,6 @@ function applyRoleNav() {
   t.hidden = unit === "management"; t.textContent = deskState.showAll ? "فقط بخش‌های واحد من" : "نمایش همهٔ بخش‌ها";
 }
 const myName = () => staffName(internal.me);
-const dayOf = x => String(x || "").slice(0, 10);
 function deskQueues() {
   const st = demo.state, unit = myUnit(), me = internal.me, name = myName(), t = todayISO, Q = [];
   const q = (title, items, view, hint = "", prep) => { if (typeof canView !== "function" || canView(view)) Q.push({ title, n: Array.isArray(items) ? items.length : items, view, hint, prep }); };

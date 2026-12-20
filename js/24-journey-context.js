@@ -34,7 +34,6 @@ function renderWalkthrough(){
     if(path)card.append(action("همهٔ مراحل همین بیمار",()=>openTimeline(j.id),"text-button"));root.append(card);
   }
 }
-function renderStageWork(){if(!demo.state.importedAban||document.querySelector(".view.active")?.id==="view-hospital")renderUnifiedRoom();}
 function setContext(id) {
   if(id && demo.state.journeys.some(j=>j.id===id)) contextJourneyId=id;
   renderContextBars();

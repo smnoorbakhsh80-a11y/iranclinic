@@ -6,7 +6,9 @@ const sheetDrafts=new Map();
 const ampouleSheetFields=["شماره لید","تاریخ ورود (شمسی)","نام و نام خانوادگی","شماره تماس","نوع لید","منبع لید","نتیجه فعلی","تاریخ نوبت یا پیگیری بعدی (شمسی)","تعداد تزریق انجام‌شده","تاریخ آخرین تزریق (شمسی)","توضیحات","تاریخ میلادی","هفته","وضعیت زمانی","روز هفته","نوع تماس (ویپ یا شماره)","حضور یا عدم حضور در نوبت","ساعت نوبت یا ویزیت"];
 const ownerView=owner=>Object.keys(operatorViews).find(v=>operatorViews[v]===owner) || "ccampoule";
 const faDate=new Intl.DateTimeFormat("en-US-u-ca-persian",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"});
-function sheetDate(iso){if(!iso)return "";const p=faDate.formatToParts(new Date(`${iso.slice(0,10)}T12:00:00Z`));return ["year","month","day"].map(k=>p.find(v=>v.type===k).value).join("/");}
+// هر روز فقط یک بار به شمسی تبدیل می‌شود (Intl کند است و در حلقه‌های بزرگ هزاران بار صدا زده می‌شد).
+const sheetDateMemo=new Map();
+function sheetDate(iso){if(!iso)return "";const k=String(iso).slice(0,10);let out=sheetDateMemo.get(k);if(out!==undefined)return out;const p=faDate.formatToParts(new Date(`${k}T12:00:00Z`));out=["year","month","day"].map(x=>p.find(v=>v.type===x).value).join("/");if(sheetDateMemo.size>20000)sheetDateMemo.clear();sheetDateMemo.set(k,out);return out;}
 function parseSheetDate(text){
   const value=normalizeDigits(String(text).trim());if(!value)return "";
   const m=/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(value);if(!m)throw new Error("تاریخ را به شکل ۱۴۰۵/۰۸/۲۴ وارد کنید.");

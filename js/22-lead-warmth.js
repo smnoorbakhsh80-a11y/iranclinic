@@ -21,15 +21,18 @@ function lwFacts(l) {
     amount: Number(normalizeDigits(String(pick(/مبلغ|بودجه/))).replace(/[^\d]/g, "")) || 0, tried: String(pick(/روش.*(امتحان|آزمایش)|سابقه.*(رژیم|لاغری)/)) };
 }
 // شاخص‌های یک‌باره (جنسیت هر نفر، پیگیری‌های هر لید) تا با هزاران پرونده هم فهرست سریع بماند.
-let lwIndexCache = { key: "", idx: null };
+let lwIndexCache = { key: "", lens: "", at: 0, idx: null };
 function lwIndex() {
-  const st = demo.state, key = `${st.cases.length}:${st.receptions.length}:${st.salesFollowups.length}:${st.salesFollowups.filter(f => f.status === "done").length}`;
-  if (lwIndexCache.key === key) return lwIndexCache.idx;
+  // این تابع برای هر لید صدا زده می‌شود؛ در یک نوبت رسم (۳۰۰ میلی‌ثانیه) کلید دوباره شمرده نمی‌شود.
+  const st = demo.state, now = performance.now(), lens = `${st.cases.length}:${st.receptions.length}:${st.salesFollowups.length}`;
+  if (lwIndexCache.idx && lwIndexCache.lens === lens && now - lwIndexCache.at < 300) return lwIndexCache.idx;
+  const key = `${lens}:${st.salesFollowups.filter(f => f.status === "done").length}`;
+  if (lwIndexCache.key === key) { lwIndexCache.at = now; lwIndexCache.lens = lens; return lwIndexCache.idx; }
   const caseOwner = new Map(st.cases.map(c => [c.id, c.personId])), gender = new Map(), done = new Map();
   for (const c of st.cases) if (c.emr?.identity?.gender && !gender.has(c.personId)) gender.set(c.personId, c.emr.identity.gender);
   for (const r of st.receptions) { const g = r.profile?.gender, pid = caseOwner.get(r.caseId); if (pid && g && g !== "ثبت نشده") gender.set(pid, g); }
   for (const f of st.salesFollowups) if (f.status === "done") (done.get(f.leadId) || done.set(f.leadId, []).get(f.leadId)).push(f);
-  return (lwIndexCache = { key, idx: { gender, done } }).idx;
+  return (lwIndexCache = { key, lens, at: now, idx: { gender, done } }).idx;
 }
 // پرسونا و نرخ تبدیل منبع از دادهٔ خود پنل؛ هر بار که تعداد لید یا عمل عوض شود دوباره ساخته می‌شود.
 let lwModelCache = { key: "", model: null };

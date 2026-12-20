@@ -36,7 +36,7 @@ function paintHospitals(root = document) {
   for (const b of root.querySelectorAll(".calendar-day.filled[data-day]")) { const s = demo.state.surgeries.find(x => x.date === b.dataset.day && x.status !== "cancelled"); if (s) { b.style.borderColor = hospitalColor(s.location); b.style.boxShadow = `inset 0 -4px 0 ${hospitalColor(s.location)}`; } }
   for (const td of root.querySelectorAll("td")) { if (td.children.length || td.dataset.hp) continue; const t = td.textContent.trim(); if (/^(فرهیختگان|عرفان نیایش|هاشمی رفسنجانی|فیاض بخش|میلاد)/.test(t)) { td.dataset.hp = "1"; td.textContent = ""; const s = el("span", t, "hosp-tag"); s.style.background = `${hospitalColor(t)}1a`; s.style.color = hospitalColor(t); td.append(s); } }
 }
-{ let p = false; new MutationObserver(() => { if (!p) { p = true; requestAnimationFrame(() => { p = false; paintHospitals(); }); } }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true }); }
+{ let p = false; const paint = () => { p = false; const v = document.querySelector(".view.active"); if (v) paintHospitals(v); }; document.addEventListener("clinic:view", () => requestAnimationFrame(paint)); new MutationObserver(() => { if (!p) { p = true; requestAnimationFrame(paint); } }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true }); }
 
 // ویزیت فردی بعد عمل (پذیرش حضوری) ← مرحلهٔ بازِ بعدیِ پیگیری ویزیت انجام‌شده و بیمار به ستون بعد می‌رود.
 function advanceVisitStage(caseId, result, missed = false) {

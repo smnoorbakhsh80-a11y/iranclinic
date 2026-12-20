@@ -151,9 +151,6 @@ function matchesBookingFilters(a){
   const department=byId('booking-department-filter').value,provider=byId('booking-provider-filter').value;
   return (department==='all'||(department==='unknown'?!a.department:a.department===department))&&(provider==='all'||(provider==='unknown'?!a.provider:a.provider===provider));
 }
-function bookingAppointments(day) {
-  return demo.state.appointments.filter(a => a.date === day && matchesBookingFilters(a) && ["booked", "arrived"].includes(a.status) && (!bookingState.category || appointmentCategory(a) === bookingState.category));
-}
 function renderBookingBoxes() {
   const root = byId("demo-appointment-metrics"); root.replaceChildren();
   const month = sheetDate(bookingState.month || todayISO).slice(0, 7), lead = demo.state.leads.find(l => l.id === bookingLeadId);

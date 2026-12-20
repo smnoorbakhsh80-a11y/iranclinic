@@ -98,7 +98,6 @@ deskTasks = (orig => function (...a) {
 
 // ── ۵) فاز B: هشدارهای خودکار سرور در «امروز من» و صفحهٔ «کارهای خودکار» (فقط مدیر) ──
 internal.autoAlerts ||= [];
-const AUTO_ROLE_LEAD = { callcenter: "sales_lead", support: "support_lead", finance: "finance_lead" };
 function autoAlertMine(a) {
   if (a.status !== "open") return false;
   const [kind, val] = String(a.to || "").split(/:(.*)/s), role = session.user?.role || (internal.me === "manager" ? "manager" : ""), unit = myUnit();

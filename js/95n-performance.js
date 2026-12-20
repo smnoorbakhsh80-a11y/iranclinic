@@ -95,7 +95,6 @@ function perfTable(head, rows, cls = "") {
 function perfFlag(band, text) {
   const s = el("span", undefined, `live-flag perf-flag band-${band || "none"}`); if (band) s.append(el("i", undefined, "live-shape")); s.append(el("span", text)); return s;
 }
-const perfRank = tr => ["band-red", "band-amber", "band-green"].findIndex(c => tr.classList.contains(c)) + 1 || (tr.classList.contains("is-empty") ? 5 : 4);
 const perfNum = (v, rate) => v == null ? "—" : rate ? `${faDigits(v)}٪` : faDigits(v);
 
 // ───── تحلیل کارنامهٔ بخش‌ها: نتیجه و تصمیم، نه فقط عدد (درخواست مدیر ۱۴۰۵/۰۹/۲۹)
@@ -224,7 +223,6 @@ function renderPerformance() {
 document.addEventListener("clinic:view", e => { if (e.detail === "performance") renderPerformance(); });
 
 // ───── کارنامهٔ یک نفر: روند شش ماه، امتیاز شاخص‌های کارتابل پرسنل و پیوند به کارتابل
-const PERF_UNIT_NAME = { callcenter: "کال‌سنتر", reception: "پذیرش", room: "هماهنگی عمل", support: "پشتیبانی", nutrition: "تغذیه", marketing: "بازاریابی", finance: "مالی", beauty: "زیبایی" };
 // داوری فقط با دست‌کم PERF_MIN_N مورد؛ هدف فردی تماس دارای نتیجه ۹۰٪ (همان کارت تصمیم امروز)
 function perfPersonRatio(p) { return p.due >= PERF_MIN_N ? p.fuDone / p.due : p.leads >= PERF_MIN_N ? p.result / p.leads / 0.9 : null; }
 function perfParts(p) {

@@ -2,7 +2,6 @@
 // هماهنگی اتاق: پرداخت قسطی. بودجهٔ اولیه (پیش‌پرداخت)، تعداد قسط و مبلغ هر قسط بر اساس قیمت و بر اساس یکدیگر محاسبه می‌شوند:
 // مانده = قیمت − بودجهٔ اولیه؛ مبلغ هر قسط = مانده ÷ تعداد قسط؛ با تغییر مبلغ هر قسط، تعداد قسط = مانده ÷ مبلغ قسط (رو به بالا).
 const roomExtra = { data: null };
-const INST_FIELDS = ["نحوهٔ پرداخت", "بودجهٔ اولیه", "تعداد قسط", "مبلغ هر قسط"];
 function instCalc({ price, initial, count, amount }, changed) {
   const remain = Math.max(0, (price || 0) - (initial || 0));
   if (changed === "amount") return { remain, count: amount > 0 ? Math.ceil(remain / amount) : count, amount };

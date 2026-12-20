@@ -752,25 +752,34 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if(!enabled)state.surgeryDays=state.surgeryDays.filter(d=>d!==date);
     state.surgeryDays.sort();return [...state.surgeryDays];
   }
-  function conflictingSurgery(c, excludeId, includeUnverified = false) {
-    const normalize = v => String(v || "").replace(/[۰-۹٠-٩]/g, d => {
-      const digits = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
-      return String(digits.indexOf(d) % 10);
-    }).replace(/[^0-9]/g, "");
-    const mobile = v => normalize(v).replace(/^98(?=9[0-9]{9}$)/, "0").replace(/^9(?=[0-9]{9}$)/, "09");
-    const validNational = v => /^\d{10}$/.test(v) && !/^(\d)\1{9}$/.test(v);
-    const patient = people.find(p => p.id === c.personId);
+  // کلیدهای هویت هر فرد (موبایل، کد ملی، نام) یک بار ساخته و تا عوض شدن همان فیلدها نگه داشته می‌شود؛
+  // پیش‌تر برای هر عمل همهٔ افراد دوباره نرمال می‌شدند و با دادهٔ زیاد منو و صف عمل کند می‌شد.
+  const identityMemo = new WeakMap();
+  function identityKeys(p) {
+    if (!p) return { phone: "", nid: "", name: "" };
+    const raw = `${p.phone ?? ""}\u0001${p.nationalCode ?? ""}\u0001${p.name ?? ""}`, hit = identityMemo.get(p);
+    if (hit && hit.raw === raw) return hit;
+    const normalize = v => String(v || "").replace(/[۰-۹٠-٩]/g, d => String("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩".indexOf(d) % 10)).replace(/[^0-9]/g, "");
+    const phone = normalize(p.phone).replace(/^98(?=9[0-9]{9}$)/, "0").replace(/^9(?=[0-9]{9}$)/, "09"), nid = normalize(p.nationalCode);
+    const keys = { raw, phone, nid, name: String(p.name || "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s‌]+/g, " ").trim(),
+      validPhone: /^09[0-9]{9}$/.test(phone), validNid: /^\d{10}$/.test(nid) && !/^(\d)\1{9}$/.test(nid) };
+    identityMemo.set(p, keys); return keys;
+  }
+  // نمایهٔ هویت برای یک دور محاسبه (صف عمل): نامزدها فقط افراد هم‌کد، هم‌شماره یا هم‌نام‌اند؛ داوری نهایی همان قاعدهٔ قبلی است.
+  function identityIndex() {
+    const by = { nid: new Map(), phone: new Map(), name: new Map() }, put = (m, k, p) => { if (!k) return; const a = m.get(k); if (a) a.push(p); else m.set(k, [p]); };
+    for (const p of people) { const o = identityKeys(p); if (o.validNid) put(by.nid, o.nid, p); if (o.validPhone) put(by.phone, o.phone, p); put(by.name, o.name, p); }
+    return { byId: new Map(people.map(p => [p.id, p])), candidates: me => new Set([...(me.validNid && by.nid.get(me.nid) || []), ...(me.validPhone && by.phone.get(me.phone) || []), ...(by.name.get(me.name) || [])]) };
+  }
+  function conflictingSurgery(c, excludeId, includeUnverified = false, idx = null) {
+    const patient = idx ? idx.byId.get(c.personId) : people.find(p => p.id === c.personId), me = identityKeys(patient);
     const identity = new Set([c.personId]);
-    const phone = mobile(patient?.phone), nid = normalize(patient?.nationalCode);
-    const validMobile = v => /^09[0-9]{9}$/.test(v);
-    const comparableName = p => String(p?.name || "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\s‌]+/g, " ").trim();
-    const name = comparableName(patient);
-    for (const p of people) {
-      const otherPhone = mobile(p.phone), otherNid = normalize(p.nationalCode);
-      const haveNationalIds = validNational(nid) && validNational(otherNid);
-      const havePhones = validMobile(phone) && validMobile(otherPhone);
-      const sameIdentity = haveNationalIds ? nid === otherNid : havePhones && phone === otherPhone;
-      const unresolved = includeUnverified && name.length >= 6 && name === comparableName(p) && !haveNationalIds && !havePhones;
+    for (const p of idx ? idx.candidates(me) : people) {
+      const o = identityKeys(p);
+      const haveNationalIds = me.validNid && o.validNid;
+      const havePhones = me.validPhone && o.validPhone;
+      const sameIdentity = haveNationalIds ? me.nid === o.nid : havePhones && me.phone === o.phone;
+      const unresolved = includeUnverified && me.name.length >= 6 && me.name === o.name && !haveNationalIds && !havePhones;
       if (sameIdentity || unresolved) identity.add(p.id);
     }
     const cases = new Set(state.cases.filter(x => x.service === "surgery" && identity.has(x.personId)).map(x => x.id));
@@ -929,15 +938,49 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     if(data.callType!=="هپی‌کال"&&(data.referral.trim()||data.referralResult.trim()))throw new Error("ارجاع این فرم مخصوص هپی‌کال است.");
     const row={id:nextId("demo-support-log"),kind:"daily",followupId:null,caseId,surgeryId:null,owner:data.owner,date:data.date,callType:data.callType,category:data.category,note:data.note.trim(),nextAction:data.nextAction.trim(),referral:data.referral.trim(),referralResult:data.referralResult.trim(),daysAfter:null};state.supportLogs.push(row);c.history.push({at:stamp(),text:`تماس روزانه پشتیبانی: ${data.category}؛ ${data.owner}`});return row;
   }
-  function timeline(journeyId) {
-    const j = state.journeys.find(j => j.id === journeyId);
+  // دو راه یافتن دادهٔ یک مسیر: «دقیق» با جست‌وجوی خطی (برای ثبت‌ها و اعتبارسنجی) و «نمایه‌ای» برای نمایش فهرست‌های بزرگ.
+  // ساخت مرحله‌ها یکی است (timelineOf)؛ نمایه با تغییر تعداد رکوردها یا پس از ۳۰۰ میلی‌ثانیه دوباره ساخته می‌شود.
+  const exactLookup = {
+    journey: id => state.journeys.find(j => j.id === id),
+    appointments: j => state.appointments.filter(a => j.appointmentIds.includes(a.id)),
+    caseOf: j => state.cases.find(c => c.personId === j.personId && c.service === j.service),
+    reception: c => state.receptions.find(r => r.caseId === c.id),
+    surgery: c => state.surgeries.filter(s => s.caseId === c.id && s.status !== "cancelled").at(-1),
+    followups: s => state.followups.filter(f => f.surgeryId === s.id),
+    beautyRef: j => state.referrals.some(r => r.personId === j.personId && r.to === "beauty"),
+  };
+  let tlIndex = null;
+  function indexedLookup() {
+    const sig = [state.journeys, state.appointments, state.cases, state.receptions, state.surgeries, state.followups, state.referrals].map(a => a.length).join(":"), now = Date.now();
+    if (tlIndex && tlIndex.sig === sig && tlIndex.state === state && now - tlIndex.at < 300) return tlIndex.lookup;
+    const first = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, x); } return m; };
+    const group = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x), a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } return m; };
+    const journeys = first(state.journeys, j => j.id), appts = first(state.appointments, a => a.id), cases = first(state.cases, c => `${c.personId}\u0001${c.service}`);
+    const receptions = first(state.receptions, r => r.caseId), surgeries = group(state.surgeries, s => s.caseId), followups = group(state.followups, f => f.surgeryId);
+    const beauty = new Set(state.referrals.filter(r => r.to === "beauty").map(r => r.personId));
+    const lookup = {
+      journey: id => journeys.get(id),
+      appointments: j => (j.appointmentIds || []).map(id => appts.get(id)).filter(Boolean),
+      caseOf: j => cases.get(`${j.personId}\u0001${j.service}`),
+      reception: c => receptions.get(c.id),
+      surgery: c => (surgeries.get(c.id) || []).filter(s => s.status !== "cancelled").at(-1),
+      followups: s => followups.get(s.id) || [],
+      beautyRef: j => beauty.has(j.personId),
+    };
+    tlIndex = { sig, state, at: now, lookup };
+    return lookup;
+  }
+  function timeline(journeyId) { return timelineOf(journeyId, exactLookup); }
+  function timelineFast(journeyId) { return timelineOf(journeyId, indexedLookup()); }
+  function timelineOf(journeyId, L) {
+    const j = L.journey(journeyId);
     if (!j) throw new Error("مسیر پیدا نشد.");
-    const appointments = state.appointments.filter(a => j.appointmentIds.includes(a.id));
-    const c = state.cases.find(c => c.personId === j.personId && c.service === j.service);
-    const reception = c && state.receptions.find(r => r.caseId === c.id);
-    const surgery = c && state.surgeries.filter(s => s.caseId === c.id && s.status !== "cancelled").at(-1);
-    const followups = surgery ? state.followups.filter(f => f.surgeryId === surgery.id) : [];
-    const surgical=j.service==="surgery",beauty=j.service==="beauty" || state.referrals.some(r=>r.personId===j.personId && r.to==="beauty");
+    const appointments = L.appointments(j);
+    const c = L.caseOf(j);
+    const reception = c && L.reception(c);
+    const surgery = c && L.surgery(c);
+    const followups = surgery ? L.followups(surgery) : [];
+    const surgical=j.service==="surgery",beauty=j.service==="beauty" || L.beautyRef(j);
     const steps=[
       {key:"sales",label:"کال سنتر",tasks:[{label:"ثبت منبع و مسئول",done:!!j.source&&!!j.owner}]},
       {key:"booking",label:"نوبت دهی",tasks:[{label:"ثبت نوبت و ثبت‌کننده",done:!!(c?.roomDirect||c?.importedCoordinatorRecord||c?.importedOperationRecord)||appointments.some(a=>a.status!=="cancelled")}]},
@@ -994,16 +1037,17 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     requireValue(scope,["due","day","all"],"نمای فهرست عمل معتبر نیست.");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw new Error("روز فهرست عمل را انتخاب کنید.");
     const cases = new Map(state.cases.map(c => [c.id, c]));
-    const admitted = new Set(state.receptions.map(r => r.caseId));
+    const admitted = new Set(state.receptions.map(r => r.caseId)), journeyOf = new Map(), idx = identityIndex();
+    for (const j of state.journeys) { const k = `${j.personId}\u0001${j.service}`; if (!journeyOf.has(k)) journeyOf.set(k, j); }
     return state.surgeries.filter(s => s.status === "planned" && cases.has(s.caseId) &&
       (scope === "all" || (scope === "day" ? s.date === day : s.date <= day)))
       .sort((a, b) => a.date.localeCompare(b.date)).map(s => {
-        const c = cases.get(s.caseId), j = state.journeys.find(j => j.personId === c.personId && j.service === c.service);
-        const t = j && timeline(j.id), phase = t?.steps[t.current]?.key;
+        const c = cases.get(s.caseId), j = journeyOf.get(`${c.personId}\u0001${c.service}`);
+        const t = j && timelineFast(j.id), phase = t?.steps[t.current]?.key;
         // با روال مالی، نقص مالی/پذیرش/مدارک فقط هشدار است (warn) و جلوی ثبت عمل را نمی‌گیرد (تصمیم مدیر ۱۴۰۵/۰۹/۲۸).
         const gaps = j ? surgeryGaps(s, admitted) : [], warn = gaps.map(g => g.text).join("، ");
         const reason = !j ? "مسیر پرونده ناقص است" :
-          conflictingSurgery(c, s.id, true) ? "سابقهٔ عمل یا رزرو متعارض؛ پرونده را تطبیق دهید" :
+          conflictingSurgery(c, s.id, true, idx) ? "سابقهٔ عمل یا رزرو متعارض؛ پرونده را تطبیق دهید" :
           s.supportOwnerUnverified ? "پشتیبان را در اتاق قوتی تعیین کنید" :
           !state.financeWorkflow && phase !== "doctor" ? "مرحلهٔ قبلی هنوز باز است" : "";
         return { surgeryId:s.id, caseId:c.id, personId:c.personId, date:s.date, phase, ready:!reason, reason: reason || warn, warn, gaps };
@@ -1110,7 +1154,7 @@ function createClinicDemo(clock = () => new Date(), random = Math.random) {
     }
     return out;
   }
-  return { surgeryGaps, retargetWalkIn, targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, fillDoctorRecord, registerRoomPatient, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
+  return { surgeryGaps, retargetWalkIn, targetStatuses, allTargetMetrics, targetUnits, targetFor, setTarget, approveTarget, addTargetMetric, importTargets, exitReasons, exitReasonOf, addSource, setPhone2, dedupeImported, remapSupportOwners, addSalesFollowup, setAmpouleStabilization, ampouleNextDue, setBookingSchedule, daySlots, setSupportAssignment, registerPerson, addImportedPerson, registerWalkIn, bookDirectPatient, saveAmpouleDose, saveSurgeryFinance, state, sources, owners, services, stages, people, hasLeadResult, supportOwners, supportCategories, createLead, ingest, resolveDuplicate, claimAmpoule, recordSalesFollowup, setFollowupDate, now:stamp, consult, slots, book, bookGroup, addCalendarMonths, reschedule, setStatus, updateCase, toggleTask, admit, editBeautyReception, setSurgeryDay, planSurgery, cancelSurgery, completeSurgery, logSupport, logDailyContact, visitCards, visitBoardColumns, setVisitColumn, timeline: timelineFast, timelineExact: timeline, setWorkflowTask, saveMedical, saveEmr, saveRecord, saveDoctorSection, saveRoom, slotTimes, doctorSections, roomChoices, surgeryTypes, surgeryLocations, appointmentCategories, reassignLead, refer, closeReferral, referralTargets, computeInvoice, receptionCatalog, recordDoctor, fillDoctorRecord, registerRoomPatient, operationQueue, doctorCatalog, mizitoChecklist, setMizitoTask };
 }
 // END CLINIC DEMO MODEL
 
@@ -1185,6 +1229,8 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
   beautyRows.sales.push({id:ref,personId:who.id,date:iso(r.date),seller:r.seller,source:r.source,lines:[{name:r.desc||r.category,category:r.category,performer:r.performer,qty:1,price:r.sell}],total:r.sell,cost:r.buy,profit:r.sell-r.buy,payStatus:r.payStatus,debt:r.debt,note:'شیت درآمد زیبایی · آبان',at:at(sourceRow),importedHistorical:true,imported:true});
  }
  demo.state.sheetBeauty=beautyRows;
+ // نمایه‌های یک‌باره به‌جای جست‌وجوی خطی در هر ردیف (ترتیب و شناسه‌ها همان می‌ماند)
+ const fuLeads=new Set(out.salesFollowups.map(f=>f.leadId)),apptKeys=new Set(out.appointments.map(a=>`${a.personId}\u0001${a.service}\u0001${a.date}`));
  for(const r of rows.filter(r=>['sales','ampoule'].includes(r.stage))){
   const who=person(r),svc=service(r),key=who.id+':'+svc,own=owner(r);if(!own)continue;
   let l=leadMap.get(key);if(!l){l={id:id('lead'),personId:who.id,source:source(r),owner:own,service:svc,contactKey:r.caseKey,result:'',consultation:{height:'',weight:'',insurance:'ثبت نشده',supplementary:'ثبت نشده',note:''},history:[],sheetData:{},sheetAccepted:true,sourceRefs:[],imported:true};leadMap.set(key,l);out.leads.push(l);const j=journey(r,who);j.leadId=l.id;j.owner=own;j.source=l.source;}
@@ -1197,28 +1243,31 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
   const h=num(val(r,'قد')),w=num(val(r,'وزن'));l.consultation={height:h>=80&&h<=250?String(h):'',weight:w>=10&&w<=400?String(w):'',insurance:val(r,'بیمه پایه')?'دارد':'ثبت نشده',supplementary:val(r,'بیمه تکمیلی')?'دارد':'ثبت نشده',note:note.length<=300?note:''};
   l.sheetData['قد']=l.consultation.height;l.sheetData['وزن']=l.consultation.weight;
   l.sheetResult=val(r,'نتیجه اولیه','نتیجه فعلی');l.result=/نوبت/.test(l.sheetResult)?'نوبت کلینیک':/پیگیری|پاسخ/.test(l.sheetResult)?'نیاز به پیگیری':'سایر';l.receivedDate=iso(val(r,'تاریخ دریافت لید','تاریخ ورود (شمسی)'))||iso(Object.values(r.matchedDates||{})[0]);l.bmi=num(val(r,'bmi','BMI'));
-  const due=iso(val(r,'تاریخ پیگیری','تاریخ پیگیری اولیه','تاریخ پیگیری نهایی'));if(due&&!out.salesFollowups.some(f=>f.leadId===l.id)){for(let i=0;i<3;i++)out.salesFollowups.push({id:id('sales-followup'),leadId:l.id,attempt:i+1,status:'open',dueAt:new Date(Date.parse(due+'T12:00:00Z')+i*48*3600000).toISOString(),scheduleType:'dated'});}
+  const due=iso(val(r,'تاریخ پیگیری','تاریخ پیگیری اولیه','تاریخ پیگیری نهایی'));if(due&&!fuLeads.has(l.id)){fuLeads.add(l.id);for(let i=0;i<3;i++)out.salesFollowups.push({id:id('sales-followup'),leadId:l.id,attempt:i+1,status:'open',dueAt:new Date(Date.parse(due+'T12:00:00Z')+i*48*3600000).toISOString(),scheduleType:'dated'});}
   const reportedPresence=norm(val(r,'حضور در مطب','حضور یا عدم حضور در نوبت')).toLowerCase(),present=['بله','دارد','حاضر','حضور','حضور یافت','آمد','true'].includes(reportedPresence)||Number(reportedPresence)===1;
-  const date=iso(val(r,'تاریخ نوبت','تاریخ نوبت (عددی)','تاریخ نوبت یا پیگیری بعدی (شمسی)'));if(date&&(/نوبت/.test(l.sheetResult)||present)&&!out.appointments.some(a=>a.personId===who.id&&a.service===svc&&a.date===date)){
+  const date=iso(val(r,'تاریخ نوبت','تاریخ نوبت (عددی)','تاریخ نوبت یا پیگیری بعدی (شمسی)'));if(date&&(/نوبت/.test(l.sheetResult)||present)&&!apptKeys.has(`${who.id}\u0001${svc}\u0001${date}`)){apptKeys.add(`${who.id}\u0001${svc}\u0001${date}`);
    const j=journey(r,who),a={id:id('appointment'),personId:who.id,source:l.source,owner:l.owner,service:svc,recordedBy:l.owner,createdFrom:'callcenter',appointmentMode:'individual',groupId:null,category:svc==='ampoule'?'ampoule':svc==='beauty'?'beauty':'obesity',date,time:val(r,'ساعت نوبت یا ویزیت')||'',provider:'',department:'',status:'booked',leadId:l.id,journeyId:j.id,consultation:{...l.consultation},sheetData:{...l.sheetData},imported:true,sourceRefs:[r.id],history:[{at:at(r),text:'تاریخ نوبت از شیت؛ ساعت و پزشک نیازمند تکمیل است.'}]};
    const presence=norm(val(r,'حضور در مطب','حضور یا عدم حضور در نوبت')).toLowerCase();if(['نیامد','عدم حضور','عدم مراجعه','no_show'].includes(presence))a.status='no_show';
    if(present){a.status='arrived';const c=theCase(r,who);c.leadId=l.id;c.owner=l.owner;c.source=l.source;c.consultation={...l.consultation};c.sheetData={...l.sheetData};c.responsible='پذیرش';}
    out.appointments.push(a);j.appointmentIds.push(a.id);out.visitors.push({id:id('visitor'),appointmentId:a.id,journeyId:j.id,personId:who.id,service:svc,source:l.source,owner:l.owner,status:'scheduled',caseId:null});
   }
  }
+ const firstLeadOf=new Map();for(const l of leadMap.values())if(!firstLeadOf.has(l.personId))firstLeadOf.set(l.personId,l);
  for(const r of rows.filter(r=>r.stage==='lead'&&['لید ستایش','تقسیم لید','ICOS_ورودی_فرم','خام_فرم'].includes(r.tab))){
-  const who=person(r),previous=Array.from(leadMap.values()).find(l=>l.personId===who.id);let svc=previous?.service||service(r);
+  const who=person(r),previous=firstLeadOf.get(who.id);let svc=previous?.service||service(r);
   const bmi=num(val(r,'BMI'));if(!previous&&bmi!==null&&bmi>0&&bmi<32&&['لید ستایش','ICOS_ورودی_فرم','خام_فرم'].includes(r.tab))svc='ampoule';
   const existing=leadMap.get(who.id+':'+svc),own=existing?.owner||(svc==='ampoule'?'مسئول آمپول':owner(r)),j=journey(r,who,svc);let l=existing;
-  if(!l){l={id:id('lead'),personId:who.id,service:svc,source:source(r),owner:own,result:'',consultation:{height:'',weight:'',insurance:'ثبت نشده',supplementary:'ثبت نشده',note:''},history:[{at:at(r),text:'ورودی از شیت ثبت شد.'}],receivedDate:iso(Object.values(r.matchedDates||{})[0]),sheetData:{},sheetAccepted:false,sourceRefs:[r.id],intakeNote:val(r,'توضیحات','جزئیات فرم'),bmi:num(val(r,'BMI')),intake:{'درخواست':val(r,'درخواست','خدمت'),'توضیحات':val(r,'توضیحات')}};out.leads.push(l);leadMap.set(who.id+':'+svc,l);j.leadId=l.id;j.owner=own||'تعیین نشده';}
+  if(!l){l={id:id('lead'),personId:who.id,service:svc,source:source(r),owner:own,result:'',consultation:{height:'',weight:'',insurance:'ثبت نشده',supplementary:'ثبت نشده',note:''},history:[{at:at(r),text:'ورودی از شیت ثبت شد.'}],receivedDate:iso(Object.values(r.matchedDates||{})[0]),sheetData:{},sheetAccepted:false,sourceRefs:[r.id],intakeNote:val(r,'توضیحات','جزئیات فرم'),bmi:num(val(r,'BMI')),intake:{'درخواست':val(r,'درخواست','خدمت'),'توضیحات':val(r,'توضیحات')}};out.leads.push(l);leadMap.set(who.id+':'+svc,l);if(!firstLeadOf.has(l.personId))firstLeadOf.set(l.personId,l);j.leadId=l.id;j.owner=own||'تعیین نشده';}
   out.intakes.push({id:id('intake'),personId:who.id,source:source(r),receiver:own||demo.owners[0],service:svc,contactKey:r.caseKey,status:existing?'duplicate':own?'assigned':'unclaimed',duplicate:!!existing,leadId:l.id,owner:l.owner,at:at(r),bmi:l.bmi,note:val(r,'توضیحات','جزئیات فرم'),metadata:{receivedDate:l.receivedDate},sourceRefs:[r.id]});
  }
+ const ownerSrc=new Map();for(const x of out.leads)if(x.owner){const k=`${x.owner}\u0001${x.source}`;ownerSrc.set(k,(ownerSrc.get(k)||0)+1);}
  for(const l of out.leads.filter(l=>!l.owner&&l.service==='surgery')){
-  const counts=demo.owners.map(owner=>out.leads.filter(other=>other.owner===owner&&other.source===l.source).length);
-  l.owner=demo.owners[counts[0]<=counts[1]?0:1];l.assignmentIsLocalTest=true;l.history.push({at:now,text:'تخصیص آزمایشیِ ورودی بدون کارشناس؛ فایل منبع تغییر نکرد.'});
+  const counts=demo.owners.map(owner=>ownerSrc.get(`${owner}\u0001${l.source}`)||0);
+  l.owner=demo.owners[counts[0]<=counts[1]?0:1];{const k=`${l.owner}\u0001${l.source}`;ownerSrc.set(k,(ownerSrc.get(k)||0)+1);}l.assignmentIsLocalTest=true;l.history.push({at:now,text:'تخصیص آزمایشیِ ورودی بدون کارشناس؛ فایل منبع تغییر نکرد.'});
   const j=journeyMap.get(l.personId+':'+l.service);if(j)j.owner=l.owner;
  }
- for(const i of out.intakes){const lead=out.leads.find(l=>l.id===i.leadId);if(lead){i.owner=lead.owner;if(!i.duplicate)i.status=lead.owner?'assigned':'unclaimed';}}
+ {const leadById=new Map();for(const l of out.leads)if(!leadById.has(l.id))leadById.set(l.id,l);
+ for(const i of out.intakes){const lead=leadById.get(i.leadId);if(lead){i.owner=lead.owner;if(!i.duplicate)i.status=lead.owner?'assigned':'unclaimed';}}}
  for(const r of rows.filter(r=>['consult','doctor','support'].includes(r.stage))){
   const c=theCase(r),l=leadMap.get(c.personId+':'+c.service);if(l){c.owner=l.owner;c.source=l.source;c.leadId=l.id;c.consultation={...l.consultation};c.sheetData={...l.sheetData};}
   if(r.stage==='consult'){
@@ -1236,7 +1285,8 @@ function importAbanWorkflow(demo,payload,now=new Date().toISOString()){
    out.supportLogs.push({id:id('support-log'),kind:'daily',caseId:c.id,followupId:null,surgeryId:null,owner:norm(r.tab).replace('خوش سرور','خوش‌سرور'),date,callType:val(r,'نوع تماس'),category:val(r,'دسته‌بندی موضوع'),note:val(r,'توضیح (علت تماس)'),nextAction:val(r,'یادداشت/نیاز به پیگیری'),referral:val(r,'ارجاع (فقط هپی‌کال)'),referralResult:val(r,'نتیجه ارجاع'),daysAfter:null,sourceRefs:[r.id],reportedDaysAfter:val(r,'مدت زمان بعد از جراحی'),reportedDailyCount:num(val(r,'تعداد تماس (در روز)')),reportedRepeat:val(r,'تماس تکراری')});
   }
  }
- for(const lead of out.leads){const booked=out.appointments.filter(a=>a.leadId===lead.id&&a.status==='booked').sort((a,b)=>b.date.localeCompare(a.date));for(const old of booked.slice(1)){old.status='recorded';old.history.push({at:now,text:'سابقهٔ منبع؛ وضعیت نهایی مشخص نیست. نوبت جدیدتر جدا نگه داشته شد.'});}}
+ const apptsOfLead=new Map();for(const a of out.appointments){const g=apptsOfLead.get(a.leadId);if(g)g.push(a);else apptsOfLead.set(a.leadId,[a]);}
+ for(const lead of out.leads){const booked=(apptsOfLead.get(lead.id)||[]).filter(a=>a.status==='booked').sort((a,b)=>b.date.localeCompare(a.date));for(const old of booked.slice(1)){old.status='recorded';old.history.push({at:now,text:'سابقهٔ منبع؛ وضعیت نهایی مشخص نیست. نوبت جدیدتر جدا نگه داشته شد.'});}}
  for(const a of out.appointments){const c=caseMap.get(a.personId+':'+a.service);if(c&&a.status==='arrived'){a.caseId=c.id;c.appointmentIds.push(a.id);}}
  // مرجع عمل‌ها شیت اتاق قوتی است (همان شمارش نمای کلی): هر پرونده با «نوبت عمل» یک عمل دارد و ردیف اقلام فقط کادر و اقلام همان عمل را تکمیل می‌کند.
  {const schedule=payload.surgerySchedule||[],nameKey=v=>norm(v).replace(/^(خانم|آقای|آقا)\s+/,'').replace(/\s+/g,'');
@@ -1329,6 +1379,8 @@ function importAbanCsvWorkflow(d, payload) {
  const rawIds=new Set(s.sourceRecords.map(a=>a.id)); // جست‌وجوی یک‌باره به جای پیمایش کل فهرست برای هر ردیف
  const raw=(r,tab,stage='crm')=>{if(!rawIds.has(r.id)&&rawIds.add(r.id))s.sourceRecords.push({id:r.id,file:'CRM آبان ۱۴۰۵',tab,stage,sourceRow:r.sourceRow,name:r.name||'',phone:r.phone||'',caseKey:r.identityKey||r.id,linkStatus:r.identityConflict?'phone_conflict_review':r.phone?'phone_key':'manual_review_no_key',fields:Object.entries(r.fields).map(([header,value],i)=>({column:String(i),header,value,classification:'F'})),matchedDates:{}});};
  const identity=new Map(),cases=new Map(s.cases.map(c=>[c.personId+':'+c.service,c]));
+ // نمایه‌های یک‌باره به‌جای جست‌وجوی خطی در هر ردیف CRM؛ نخستین مورد همان ترتیب قبلی است و شناسه‌ها تغییر نمی‌کنند.
+ const journeyOf=new Map();for(const j of s.journeys){const k=j.personId+':'+j.service;if(!journeyOf.has(k))journeyOf.set(k,j);}
  const phonePeople=new Map();for(const p of d.people){if(p.linkStatus!=='phone_key')continue;const key=mobile(p.phone);if(key){const list=phonePeople.get(key)||[];list.push(p);phonePeople.set(key,list);}}
  for(const a of ['consults','nutritionVisits','productPurchases'])s[a]||=[];
  s.externalSources=x;s.importedWork=[];s.csvReceptionBills=[];s.csvClubHistory=[];
@@ -1351,7 +1403,7 @@ function importAbanCsvWorkflow(d, payload) {
   if(!c){c={id:id('case',key),personId:p.id,service:svc,source:'CRM باستانی',owner:'ثبت نشده',responsible:'ثبت نشده',leadId:null,consultation:{},sheetData:{},workflowTasks:{consult:[false,false],preop:[false,false]},stage:d.stages[svc][0],appointmentIds:[],tasks:[],history:[],sourceRefs:[],emr:{identity:{}}};s.cases.push(c);cases.set(key,c);}
   c.emr||={identity:{}};c.emr.identity||={};
   if(p.nationalCode)c.emr.identity.nationalCode=p.nationalCode;
-  let j=s.journeys.find(j=>j.personId===p.id&&j.service===svc);if(!j){j={id:id('journey',key),personId:p.id,service:svc,source:c.source,owner:c.owner,leadId:c.leadId,appointmentIds:[]};s.journeys.push(j);}
+  let j=journeyOf.get(key);if(!j){j={id:id('journey',key),personId:p.id,service:svc,source:c.source,owner:c.owner,leadId:c.leadId,appointmentIds:[]};s.journeys.push(j);journeyOf.set(key,j);}
   return c;
  }
  const crm=x.crm;
@@ -1359,32 +1411,35 @@ function importAbanCsvWorkflow(d, payload) {
  // Create identities before matching appointments and tasks to admissions.
  for(const kind of ['reception-list','surgery-appointments','doctor-appointments','club-history'])for(const r of crm[kind]||[]){person(r);raw(r,kind);}
  const appointments=[];
+ const sheetGuess=new Map();for(const a of s.appointments)if(a.imported&&!a.crmSource){const k=a.personId+'\u0001'+a.date+'\u0001'+a.service,g=sheetGuess.get(k);if(g)g.push(a);else sheetGuess.set(k,[a]);}
  for(const r of crm['doctor-appointments']||[]){
   const f=r.fields,p=person(r),hint=[known(f['سرویس و خدمات']),known(f['دیگر خدمات'])].filter(Boolean).join(' ')||r.departmentHint||'',svc=hint?service(hint):'unknown';
   if(!r.date){s.importIssues.push({kind:'crm_invalid_appointment_date',recordId:r.id});continue;}
   const time=digits(f['ساعت شروع']).match(/\d{1,2}:\d{2}/)?.[0]||'';
   // Replace only a sheet estimate of the same person's same-day visit. Other
   // genuine appointments, including different providers, remain independent.
-  const old=s.appointments.find(a=>a.imported&&!a.crmSource&&a.personId===p.id&&a.date===r.date&&a.service===svc);
+  const old=(sheetGuess.get(p.id+'\u0001'+r.date+'\u0001'+svc)||[]).find(a=>a.imported&&!a.crmSource&&a.personId===p.id&&a.date===r.date&&a.service===svc);
   const a=old||{id:id('appointment',r.id),personId:p.id,leadId:null,history:[],sourceRefs:[]};
   Object.assign(a,{date:r.date,time,provider:f['پزشک']||'',department:r.departmentHint||f['سرویس و خدمات']||f['دیگر خدمات']||'',service:svc,category:hint?category(hint):'unknown',source:'CRM باستانی',owner:old?.owner||'پذیرش',recordedBy:f['نام کاربر']||'ثبت نشده',createdFrom:'reception',appointmentMode:'individual',groupId:null,status:f['وضعیت']==='ویزیت شده'?'arrived':f['وضعیت']==='کنسل شده'?'cancelled':f['وضعیت']==='مراجعه نشده'?'no_show':'booked',consultation:old?.consultation||{},sheetData:old?.sheetData||{},crmSource:r.id,imported:true,importedHistorical:true});
   if(a.status==='arrived'){const c=theCase(p,svc);a.caseId=c.id;if(!c.appointmentIds.includes(a.id))c.appointmentIds.push(a.id);refs(c,r.id);}
-  const j=s.journeys.find(j=>j.personId===p.id&&j.service===svc);if(j){a.journeyId=j.id;if(!j.appointmentIds.includes(a.id))j.appointmentIds.push(a.id);}
+  const j=journeyOf.get(p.id+':'+svc);if(j){a.journeyId=j.id;if(!j.appointmentIds.includes(a.id))j.appointmentIds.push(a.id);}
   refs(a,r.id);a.history.push({at:at(r.date),text:'نوبت و وضعیت حضور از خروجی CRM وارد شد.'});if(!old)s.appointments.push(a);appointments.push(a);
  }
  // Admissions are encounters, not people: one patient may have multiple real
  // admissions on the same day. Never collapse them by name or date alone.
+ const arrivedAt=new Map();for(const a of appointments){const k=a.personId+'\u0001'+a.date+'\u0001'+a.service,g=arrivedAt.get(k);if(g)g.push(a);else arrivedAt.set(k,[a]);}
+ const receivedAppt=new Set(s.receptions.map(r=>r.appointmentId));
  for(const r of crm['reception-list']||[]){
   const f=r.fields,p=person(r),hint=f['بخش']+' '+f['خدمت'],svc=service(hint),c=theCase(p,svc);refs(c,r.id);
   if(!r.date){s.importIssues.push({kind:'crm_invalid_reception_date',recordId:r.id});continue;}
-  const matches=appointments.filter(a=>a.personId===p.id&&a.date===r.date&&a.service===svc&&a.status==='arrived'&&!s.receptions.some(r=>r.appointmentId===a.id));
+  const matches=(arrivedAt.get(p.id+'\u0001'+r.date+'\u0001'+svc)||[]).filter(a=>a.personId===p.id&&a.date===r.date&&a.service===svc&&a.status==='arrived'&&!receivedAppt.has(a.id));
   let a=matches.length===1?matches[0]:null;
   if(!a){a={id:id('appointment',r.id),personId:p.id,caseId:c.id,date:r.date,time:'',provider:f['پزشک']||'',department:f['بخش']||'',service:svc,category:category(hint),source:'پذیرش CRM',owner:c.owner,recordedBy:f['نام کاربر']||'ثبت نشده',createdFrom:'reception',appointmentMode:'individual',status:'arrived',leadId:c.leadId,consultation:{},sheetData:{},history:[],sourceRefs:[],crmSource:r.id,imported:true,importedHistorical:true,receptionOnly:true};s.appointments.push(a);}
   a.caseId=c.id;refs(a,r.id);if(!c.appointmentIds.includes(a.id))c.appointmentIds.push(a.id);
   c.crmPatientId=f['شماره پرونده'];c.emr.identity={...c.emr.identity,nationalCode:f['کد ملی']||c.emr.identity.nationalCode,gender:f['جنسیت']||'',job:f['شغل']||'',city:f['شهر']||'',region:f['استان']||'',tag:f['برچسب']||''};
   c.crmAdmission={number:f['شماره پذیرش'],fileNumber:f['شماره پرونده'],department:f['بخش'],service:f['خدمت'],provider:f['پزشک'],note:f['توضیحات']};
   c.history.push({at:at(r.date),text:'پذیرش و صورتحساب از CRM وارد شد.'});
-  const rec={id:id('reception',r.id),caseId:c.id,appointmentId:a.id,visit:f['مراجعه قبلی']?'ویزیت پیگیری':'اولین مراجعه',insurance:f['بیمه پایه / اصلی']||'ثبت نشده',supplementary:f['بیمه تکمیلی']?'دارد':'ثبت نشده',profile:{gender:f['جنسیت']||'',city:f['شهر']||'',job:f['شغل']||''},at:at(r.date),crmSource:r.id,sourceRefs:[r.id],importedHistorical:true,invoice:null};s.receptions.push(rec);
+  const rec={id:id('reception',r.id),caseId:c.id,appointmentId:a.id,visit:f['مراجعه قبلی']?'ویزیت پیگیری':'اولین مراجعه',insurance:f['بیمه پایه / اصلی']||'ثبت نشده',supplementary:f['بیمه تکمیلی']?'دارد':'ثبت نشده',profile:{gender:f['جنسیت']||'',city:f['شهر']||'',job:f['شغل']||''},at:at(r.date),crmSource:r.id,sourceRefs:[r.id],importedHistorical:true,invoice:null};s.receptions.push(rec);receivedAppt.add(rec.appointmentId);
   s.csvReceptionBills.push({sourceId:r.id,receptionId:rec.id,appointmentId:a.id,personId:p.id,date:r.date,service:f['خدمت']||f['بخش'],fields:f});
  }
  for(const r of crm['surgery-appointments']||[]){
@@ -1429,9 +1484,10 @@ function importAbanCsvWorkflow(d, payload) {
   }
  }
  for(const r of crm['club-history']||[]){const p=person(r);s.csvClubHistory.push({...r,personId:p.id});}
+ const casesOf=new Map();for(const c of s.cases){const g=casesOf.get(c.personId);if(g)g.push(c);else casesOf.set(c.personId,[c]);}
  for(const kind of ['factors','accounting-receipts','accounting-costs-payments','sanads'])for(const r of crm[kind]||[]){
   const p=identity.get(r.identityKey);if(!p)continue;r.personId=p.id;raw(r,kind);
-  for(const c of s.cases.filter(c=>c.personId===p.id))refs(c,r.id);
+  for(const c of casesOf.get(p.id)||[])refs(c,r.id);
  }
  // All imported histories (including legacy sheet records) are exempt from
  // generating retroactive notifications, rewards or accounting movements.

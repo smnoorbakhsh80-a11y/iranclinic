@@ -33,8 +33,8 @@ const sectionRenames = [["ثبت لید خانم آمپول — عبداللهی
 const renameSection = t => { let v = t; for (const [a, b] of sectionRenames) if (v.includes(a)) v = v.split(a).join(b); return v; };
 for (const k of Object.keys(titles)) titles[k] = renameSection(titles[k]);
 function renameSections(root = document) {
-  for (const n of root.querySelectorAll(".nav-item span, .nav-group-toggle span, [data-toggle-group], [data-toggle-group] span, h2, h3, legend, .bt-tab, #page-crumbs, #page-title, .booking-box span, summary, .cc-record-head small")) {
+  for (const n of qsaIn(root, ".nav-item span, .nav-group-toggle span, [data-toggle-group], [data-toggle-group] span, h2, h3, legend, .bt-tab, #page-crumbs, #page-title, .booking-box span, summary, .cc-record-head small")) {
     for (const tn of n.childNodes) if (tn.nodeType === 3 && /قوتی|عبداللهی|قاسمی|درسا|ستایش|فاطمه/.test(tn.nodeValue)) { const v = renameSection(tn.nodeValue); if (v !== tn.nodeValue) tn.nodeValue = v; }
   }
 }
-{ let p = false; const run = () => { p = false; renameSections(); }; new MutationObserver(() => { if (!p) { p = true; requestAnimationFrame(run); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); run(); }
+{ let p = false; const run = () => { p = false; for (const r of liveRoots()) renameSections(r); }; renameSections(); document.addEventListener("clinic:view", () => requestAnimationFrame(run)); new MutationObserver(() => { if (!p) { p = true; requestAnimationFrame(run); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); run(); }

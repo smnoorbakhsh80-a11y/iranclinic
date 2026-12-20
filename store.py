@@ -45,9 +45,13 @@ class Store:
         self.db.execute("CREATE TABLE IF NOT EXISTS record_history (coll TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, user TEXT, at TEXT, deleted INTEGER NOT NULL DEFAULT 0, fields TEXT, PRIMARY KEY (coll, id, version))")
         self.db.commit()
 
+    def _version(self):
+        # فقط وقتی قفل از قبل گرفته شده (درون ثبت).
+        return self.db.execute("SELECT COALESCE(MAX(version), 0) FROM records").fetchone()[0]
+
     def version(self):
-        row = self.db.execute("SELECT COALESCE(MAX(version), 0) FROM records").fetchone()
-        return row[0]
+        with self.lock:
+            return self._version()
 
     def push(self, user, changes):
         return self.push_checked(user, changes)["version"]
@@ -86,7 +90,7 @@ class Store:
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         applied, conflicts, denied = [], [], []
         with self.lock, self.db:
-            v = self.version()
+            v = self._version()
             if atomic:
                 for ch in changes:
                     coll, rid = ch["c"], ch["id"]
@@ -153,6 +157,20 @@ class Store:
                 continue
             out.append({"c": coll, "id": rid, "v": version, "u": user, **({"del": True} if deleted else {"d": json.loads(data)})})
         return {"version": top, "changes": out, "more": len(rows) == limit}
+
+    def pull_json(self, since, allowed, limit=25000):
+        """همان خروجی pull به‌صورت بایت JSON، بی‌آنکه دادهٔ هر رکورد باز و دوباره ساخته شود (رکوردها از قبل JSON ذخیره شده‌اند).
+        در ورود هم‌زمان چند همکار، این کار هزینهٔ هر صفحه را چند برابر کم می‌کند."""
+        with self.lock:
+            rows = self.db.execute("SELECT coll, id, data, deleted, version, user FROM records WHERE version > ? ORDER BY version LIMIT ?", (int(since), int(limit))).fetchall()
+        parts, top, dump = [], int(since), json.dumps
+        for coll, rid, data, deleted, version, user in rows:
+            top = version
+            if not allowed(coll):
+                continue
+            head = '{"c":%s,"id":%s,"v":%d,"u":%s' % (dump(coll, ensure_ascii=False), dump(rid, ensure_ascii=False), version, dump(user, ensure_ascii=False))
+            parts.append(head + (',"del":true}' if deleted else ',"d":' + (data if data is not None else "null") + "}"))
+        return ('{"version":%d,"changes":[%s],"more":%s}' % (top, ",".join(parts), "true" if len(rows) == limit else "false")).encode("utf-8")
 
     def get(self, coll, rid):
         """دادهٔ فعلی یک رکورد (برای سنجیدن فقط فیلدهای تازه‌واردشده)، یا None."""
