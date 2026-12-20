@@ -27,3 +27,4 @@ id_ed25519*
 credentials*.json
 *secret*.json
 *.token
+VERSION

@@ -364,6 +364,14 @@ def _sales_base():
 _ABAN_PUBLIC_CACHE = {}
 _GZ_CACHE = {}
 
+
+def deployed_version():
+    """شناسهٔ کامیت مستقرشده (فایل VERSION که update-server.sh می‌نویسد)؛ نبودش یعنی نسخهٔ محلی."""
+    try:
+        return (Path(__file__).resolve().parent / "VERSION").read_text(encoding="utf-8").strip()[:200]
+    except OSError:
+        return ""
+
 class DataUnavailable(Exception):
     """A safe, user-facing data/source validation failure."""
 
@@ -1966,6 +1974,9 @@ class PortalHandler(BaseHTTPRequestHandler):
                 body = snapshot.read_bytes()
             self._send(200, body, "application/json; charset=utf-8")
             return
+        if path == "/api/version":
+            self._send(200, json.dumps({"version": deployed_version()}, ensure_ascii=False), "application/json; charset=utf-8")
+            return
         if path == "/api/auth/me":
             u = self._user()
             staff = [{"id": x["staffId"], "name": x["name"], "unit": auth.ROLES.get(auth.user_role(x), auth.ROLES["services"])["unit"]} for x in self.users.users.values() if x.get("active", True)] if u else []
@@ -2560,6 +2571,8 @@ class DemoPortalHandler(PortalHandler):
             self._send(200, json.dumps({"demo": True}), "application/json; charset=utf-8")
         elif path == "/api/manager/session":
             self._send(200, json.dumps({"authenticated": False}), "application/json; charset=utf-8")
+        elif path == "/api/version":
+            self._send(200, json.dumps({"version": deployed_version()}, ensure_ascii=False), "application/json; charset=utf-8")
         elif path == "/api/auth/me":
             roster = [{"username": u, "name": n, "staffId": sid, "role": r, "roleName": auth.ROLES[r]["name"], "unit": auth.ROLES[r]["unit"], "title": t, "perms": auth.perms_of(r)} for u, n, sid, r, t in auth.ROSTER]
             self._send(200, json.dumps({"demo": True, "authenticated": False, "roles": {k: v["name"] for k, v in auth.ROLES.items()}, "roster": roster}, ensure_ascii=False), "application/json; charset=utf-8")

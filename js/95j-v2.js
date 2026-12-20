@@ -197,3 +197,12 @@ r5MyItems = (orig => function (...a) {
   try { for (const x of internal.autoAlerts.filter(autoAlertMine)) items.unshift({ kind: "auto", date: todayISO, text: `${x.title}${x.sub ? ` · ${x.sub}` : ""}`, go: x.view ? () => navigateToView(x.view) : null }); } catch {}
   return items;
 })(r5MyItems);
+
+// نسخهٔ مستقرشده (بند ۸ بریف): شناسهٔ کامیتی که update-server.sh روی سرور نوشته، بالای صفحهٔ «اتصال‌ها».
+document.addEventListener("clinic:view", async e => {
+  if (e.detail !== "connections") return;
+  const head = document.querySelector("#view-connections .section-heading"); if (!head) return;
+  let line = byId("deployed-version"); if (!line) { line = el("p", "", "muted deployed-version"); line.id = "deployed-version"; head.after(line); }
+  try { const r = await fetch("/api/version", { credentials: "same-origin" }), j = await r.json(); line.textContent = j.version ? `نسخهٔ مستقر روی سرور: ${j.version}` : "نسخهٔ محلی؛ هنوز از main مستقر نشده است."; }
+  catch { line.textContent = "نسخهٔ سرور خوانده نشد."; }
+});
