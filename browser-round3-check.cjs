@@ -80,11 +80,11 @@ try {
     await run(`document.querySelector('.mention-pop .mention-item').click()`); assert.ok(await run(`document.querySelector('#view-letters textarea').value.includes('@')&&!document.querySelector('.mention-pop')`)); }
   console.log('PASS mentions: typing @ opens the people list and inserts the name.');
 
-  // ۴. موبایل: منوی پایین چهارتایی، بدون سرریز
+  // ۴. موبایل: منوی پایین پنج‌تایی (۱۴۰۵/۱۰/۰۶)، بدون سرریز
   await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await run(`navigateToView('mydesk')`); await wait(60);
   assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth+1`), true);
-  assert.ok(await run(`(()=>{const items=[...document.querySelectorAll('#p-bar > .p-hub')].filter(b=>b.getBoundingClientRect().height>0);const r=items.map(b=>b.getBoundingClientRect());return items.length===4&&r.every(x=>x.top>=r[0].top-1&&x.bottom<=innerHeight+1)})()`), 'four bottom items on one row');
+  assert.ok(await run(`(()=>{const items=[...document.querySelectorAll('#p-bar > .p-hub')].filter(b=>b.getBoundingClientRect().height>0);const r=items.map(b=>b.getBoundingClientRect());return items.length===5&&r.every(x=>x.top>=r[0].top-1&&x.bottom<=innerHeight+1)})()`), 'five bottom items on one row');
   for (const v of ['schedule', 'groupsessions', 'myagenda', 'fin-review']) { await run(`navigateToView('${v}')`); await wait(40); assert.equal(await run(`document.documentElement.scrollWidth<=innerWidth+1`), true, `${v} fits 390px`); }
-  console.log('PASS mobile: bottom bar of four, new pages fit 390px.');
+  console.log('PASS mobile: bottom bar of five, new pages fit 390px.');
 } catch (e) { console.error(e); process.exitCode = 1; } finally { await c.send('Browser.close').catch(() => {}); c.close(); }
 })();

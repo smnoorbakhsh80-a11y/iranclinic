@@ -4589,3 +4589,190 @@ html:root body .hr-list-note { margin: 0; font-size: 13px; }
 .sp-numbers { margin-top: 14px; border-top: 1px solid var(--line, #e5e8ee); padding-top: 10px; }
 .sp-numbers > summary { cursor: pointer; color: var(--green-dark); font-weight: 600; font-size: 13px; }
 .sp-numbers[open] > summary { margin-bottom: 10px; }
+
+/* ── لایهٔ گوشی (۱۴۰۵/۱۰/۰۶، همراه js/97m-mobile.js) ──
+   پنل روی صفحهٔ کوچک مثل اپ: سربرگ یک‌خطی، زبانه‌ها، خانهٔ یک‌نگاهی، فیلتر جمع‌شونده، کارت فشرده.
+   همه زیر ۷۰۰ پیکسل؛ عنصرهای تازه در اندازهٔ بزرگ‌تر پنهان‌اند. */
+#m-title, #m-tabs, .m-home, .m-filter-btn, .m-more, .m-as, .m-cal-btn { display: none; }
+@media (max-width: 700px) {
+  html:root body.m-phone { --m-line: #e3e8f0; --m-mute: #56647c; --m-ink: #13213a; --m-navy: #1f3a60; }
+  html:root body.m-phone .main-content { padding: 0 12px calc(96px + env(safe-area-inset-bottom)); }
+
+  /* سربرگ */
+  html:root body.m-phone #r8-top { position: sticky; inset-block-start: 0; z-index: 40; justify-content: space-between; gap: 10px; margin: 0 -12px; padding: calc(6px + env(safe-area-inset-top)) 14px 6px; background: #fff; border-block-end: 1px solid var(--m-line); }
+  html:root body.m-phone #m-title { display: grid; min-inline-size: 0; flex: 1; }
+  html:root body.m-phone #m-title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m-ink); font-size: 17px; font-weight: 700; line-height: 1.5; }
+  html:root body.m-phone #m-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m-mute); font-size: 12px; line-height: 1.5; }
+  html:root body.m-phone #m-title small:empty { display: none; }
+  html:root body.m-phone #m-title.is-off small { color: var(--band-red); font-weight: 700; }
+  html:root body.m-phone #r8-top .internal-me { display: none; }
+  html:root body.m-phone #r8-top .sidebar-tools { gap: 6px; }
+  html:root body.m-phone #r8-top .sidebar-tools > :is(.command-open, .notif-bell, .avatar-btn) { inline-size: 44px; block-size: 44px; min-block-size: 44px; border-color: transparent; background: #f1f4f9; box-shadow: none; }
+  html:root body.m-phone #r8-top .notif-badge { inset-block-start: -2px; inset-inline-end: -2px; }
+  html:root body.m-phone .p-page-title { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+  /* زبانهٔ صفحه‌های بخش */
+  html:root body.m-phone #m-tabs { position: sticky; inset-block-start: calc(57px + env(safe-area-inset-top)); z-index: 39; display: flex; gap: 6px; margin: 0 -12px 10px; padding: 6px 12px; overflow-x: auto; background: #fff; border-block-end: 1px solid var(--m-line); scrollbar-width: none; }
+  html:root body.m-phone #m-tabs::-webkit-scrollbar { display: none; }
+  html:root body.m-phone #m-tabs[hidden] { display: none; }
+  html:root body.m-phone #r8-top:has(+ #m-tabs:not([hidden])) { border-block-end-color: transparent; }
+  html:root body.m-phone #m-tabs[hidden] ~ .view.active { padding-block-start: 10px; }
+  html:root body.m-phone .m-tab { display: inline-flex; align-items: center; gap: 6px; flex: none; min-block-size: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: #f1f4f9; color: #33435c; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  html:root body.m-phone .m-tab[aria-current] { background: var(--m-navy); color: #fff; }
+  html:root body.m-phone .m-tab em { min-inline-size: 20px; padding: 0 6px; border-radius: 99px; background: #fff; color: var(--m-navy); font-size: 12px; font-style: normal; line-height: 20px; text-align: center; }
+  html:root body.m-phone .m-tab svg { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+  /* نوار پایین */
+  html:root body.m-phone .p-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; background: #fff; border-block-start: 1px solid var(--m-line); box-shadow: none; }
+  html:root body.m-phone .p-bar .p-hub { min-block-size: 54px; padding: 4px 2px; color: var(--m-mute); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  html:root body.m-phone .p-bar .p-hub span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
+  html:root body.m-phone .p-bar .p-hub svg { box-sizing: content-box; inline-size: 22px; block-size: 22px; padding: 3px 14px; border-radius: 99px; }
+  html:root body.m-phone .p-bar .p-hub.on { background: transparent; color: var(--m-navy); font-weight: 700; }
+  html:root body.m-phone .p-bar .p-hub.on svg { background: #e2ebf7; }
+
+  /* برگهٔ منو: کاشی‌های سه‌ستونه */
+  html:root body.m-phone .p-sheet-box { max-block-size: 86vh; padding-block-end: calc(84px + env(safe-area-inset-bottom)); }
+  html:root body.m-phone .p-sheet-box > .p-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  html:root body.m-phone .p-sheet-box > .p-nav .p-hub { flex-direction: column; justify-content: center; gap: 6px; min-block-size: 82px; padding: 10px 4px; border: 1px solid var(--m-line); border-radius: 14px; font-size: 13px; text-align: center; }
+  html:root body.m-phone .p-sheet-box .m-as { display: grid; gap: 4px; margin-block-start: 14px; font-size: 13px; color: var(--m-mute); }
+  html:root body.m-phone .p-sheet .department-menu-group { grid-template-columns: 1fr 1fr; gap: 8px; }
+  html:root body.m-phone .p-sheet .department-menu-group h3 { grid-column: 1 / -1; }
+  html:root body.m-phone .p-sheet .department-page { display: flex; align-items: center; min-block-size: 48px; border-color: #304d77; font-size: 14px; }
+
+  html:root body.m-phone .p-sheet .department-menu-body { background: #fff; color: var(--m-ink); }
+  html:root body.m-phone .p-sheet .department-menu-body header { position: sticky; inset-block-start: -18px; z-index: 1; padding-block: 8px; background: #fff; border-color: var(--m-line); }
+  html:root body.m-phone .p-sheet :is(.department-menu-body header h2, .department-menu-body header .text-button) { color: var(--m-navy); }
+  html:root body.m-phone .p-sheet .department-menu-group h3 { color: var(--m-mute); }
+  html:root body.m-phone .p-sheet .department-page { border-color: var(--m-line); background: #f6f8fb; color: var(--m-ink); }
+  html:root body.m-phone .p-sheet .department-page:is([aria-current], :hover) { border-color: var(--m-navy); background: #e2ebf7; color: var(--m-navy); }
+
+  /* امروز من */
+  html:root body.m-phone .m-home { display: grid; gap: 10px; margin-block-end: 10px; }
+  html:root body.m-phone #mydesk-root > :is(.desk-hello, .desk-stats) { display: none; }
+  html:root body.m-phone .m-card { border: 1px solid var(--m-line); border-radius: 16px; background: #fff; }
+  html:root body.m-phone .m-day { padding: 12px 14px; }
+  html:root body.m-phone .m-day-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  html:root body.m-phone .m-day-date { display: flex; align-items: center; gap: 10px; }
+  html:root body.m-phone .m-day-date > strong { color: var(--m-navy); font-size: 42px; font-weight: 900; line-height: 1.1; }
+  html:root body.m-phone .m-day-date > div { display: grid; font-size: 13px; line-height: 1.6; }
+  html:root body.m-phone .m-day-date small { color: var(--m-mute); font-size: 12px; text-align: end; unicode-bidi: isolate; }
+  html:root body.m-phone .m-day-now { display: grid; min-inline-size: 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--m-line); text-align: end; }
+  html:root body.m-phone .m-clock { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.4; }
+  html:root body.m-phone .m-day-now span { color: var(--m-mute); font-size: 12px; line-height: 1.6; }
+  html:root body.m-phone .m-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-block-start: 8px; }
+  html:root body.m-phone .m-wd { display: grid; justify-items: center; align-content: center; min-block-size: 52px; padding: 2px 0; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--m-ink); font: inherit; line-height: 1.4; }
+  html:root body.m-phone .m-wd small { color: var(--m-mute); font-size: 12px; }
+  html:root body.m-phone .m-wd b { font-size: 15px; }
+  html:root body.m-phone .m-wd i { inline-size: 5px; block-size: 5px; border-radius: 50%; }
+  html:root body.m-phone .m-wd i.has { background: var(--live); }
+  html:root body.m-phone .m-wd.is-off :is(b, small) { color: var(--band-red); }
+  html:root body.m-phone .m-wd[aria-pressed="true"] { border-color: var(--m-navy); }
+  html:root body.m-phone .m-wd.is-today { background: var(--m-navy); }
+  html:root body.m-phone .m-wd.is-today :is(b, small) { color: #fff; }
+  html:root body.m-phone .m-wd.is-today i.has { background: var(--live-on-navy); }
+  html:root body.m-phone .m-day-line { display: flex; align-items: center; justify-content: space-between; min-block-size: 32px; margin-block-start: 4px; font-size: 13px; }
+  html:root body.m-phone .m-day-line .text-button { min-block-size: 32px; padding: 0 8px; }
+  html:root body.m-phone .m-next { display: grid; gap: 2px; margin: 0; padding: 6px 0 0; border-block-start: 1px solid var(--m-line); list-style: none; font-size: 13px; line-height: 1.8; }
+  html:root body.m-phone .m-next li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+  html:root body.m-phone .m-next :is(small, span) { color: var(--m-mute); font-size: 12px; }
+  html:root body.m-phone .m-next .is-off b { color: var(--band-red); }
+  html:root body.m-phone .m-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  html:root body.m-phone .m-tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-block-size: 76px; padding: 8px 2px; border: 1px solid var(--m-line); border-radius: 14px; background: #fff; color: var(--m-ink); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.6; }
+  html:root body.m-phone .m-tile-ic { position: relative; display: grid; place-items: center; color: var(--m-navy); }
+  html:root body.m-phone .m-tile-ic svg { inline-size: 24px; block-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  html:root body.m-phone .m-tile-ic em { position: absolute; inset-block-start: -7px; inset-inline-start: 15px; min-inline-size: 18px; padding: 0 5px; border-radius: 99px; background: var(--band-red); color: #fff; font-size: 12px; font-style: normal; line-height: 18px; text-align: center; }
+  html:root body.m-phone .m-status { overflow: hidden; }
+  html:root body.m-phone .m-status-head { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-block-size: 48px; padding: 4px 14px; border: 0; background: #e8eff9; color: var(--m-navy); font: inherit; font-size: 14px; font-weight: 600; }
+  html:root body.m-phone .m-status-head strong { font-size: 24px; font-weight: 900; line-height: 1.4; }
+  html:root body.m-phone .m-status-head em { margin-inline-start: auto; font-size: 13px; font-style: normal; }
+  html:root body.m-phone .m-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root body.m-phone .m-stat { display: grid; justify-items: start; min-block-size: 62px; padding: 8px 14px; border: 0; background: #fff; color: var(--m-ink); font: inherit; line-height: 1.6; text-align: start; }
+  html:root body.m-phone .m-stat + .m-stat:not(.wide) { border-inline-start: 1px solid var(--m-line); }
+  html:root body.m-phone .m-stat strong { font-size: 19px; }
+  html:root body.m-phone .m-stat span { color: var(--m-mute); font-size: 12px; }
+  html:root body.m-phone .m-stat.ok strong { color: var(--band-green); }
+  html:root body.m-phone .m-stat.bad strong { color: var(--band-red); }
+  html:root body.m-phone .m-stat.wide { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; min-block-size: 46px; border-block-start: 1px solid var(--m-line); }
+  html:root body.m-phone .m-stat.wide strong { font-size: 16px; }
+  html:root body.m-phone :is(.m-tile, .m-stat, .m-tab, .m-wd, .m-status-head, .m-filter-btn, .m-more):focus-visible { outline: 2px solid var(--m-navy); outline-offset: -2px; }
+  html:root body.m-phone :is(.m-tile, .m-stat, .m-tab):active { filter: brightness(.95); }
+
+  /* تصمیم‌ها: هر تصمیم یک ردیف کوتاه؛ «مرتب است» جا نمی‌گیرد */
+  html:root body.m-phone :is(.live-brief, .live-system) { padding: 12px; border-radius: 16px; }
+  html:root body.m-phone .live-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto !important; align-items: center; gap: 0 8px !important; align-content: center; min-block-size: 48px; padding: 4px 12px; }
+  html:root body.m-phone .live-row .live-flag { grid-column: 1; grid-row: 1; }
+  html:root body.m-phone .live-row .live-text { grid-column: 2; grid-row: 1; }
+  html:root body.m-phone .live-row .live-text b { font-size: 14px; }
+  html:root body.m-phone .live-row .live-text small { display: none; }
+  html:root body.m-phone .live-row .live-go { grid-column: 3; grid-row: 1; min-block-size: 40px; padding: 0 12px; }
+  html:root body.m-phone .live-strip { margin-block: 0 10px; }
+  html:root body.m-phone .live-strip:not(:has(.live-row)) { display: none; }
+
+  /* شمارنده‌های صف: عدد بالا، نام پایین، سه ستون */
+  html:root body.m-phone .view :is(.lq-row:has(> .lq > b), .cc-queue-boxes) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; margin-block: 0 10px; padding: 0; overflow: visible; }
+  html:root body.m-phone .view :is(.lq-row:has(> .lq > b), .cc-queue-boxes):not(.live-open) > .live-extra { display: none; }
+  html:root body.m-phone .view :is(.lq-row:has(> .lq > b) > .lq, .cc-queue-boxes > .booking-box):not(.live-extra), html:root body.m-phone .view .live-open > .live-extra { display: flex; flex-direction: column-reverse; align-items: center; justify-content: center !important; gap: 0 !important; inline-size: auto; min-inline-size: 0; min-block-size: 56px; padding: 4px; border-radius: 12px; font-size: 12px; line-height: 1.6; text-align: center; }
+  html:root body.m-phone .view :is(.lq-row > .lq > b, .cc-queue-boxes > .booking-box > strong) { background: none !important; min-inline-size: 0; block-size: auto; min-block-size: 0; margin: 0; padding: 0; background: none; font-size: 17px; line-height: 1.4; }
+  html:root body.m-phone .view :is(.lq-row, .cc-queue-boxes) > .live-more-toggle { inline-size: 100%; min-block-size: 44px; }
+  html:root body.m-phone .view .lq-row.lq-auto { display: flex; flex-wrap: nowrap; gap: 6px; margin-block-end: 10px; overflow-x: auto; scrollbar-width: none; }
+  html:root body.m-phone .view .lq-row.lq-auto > .lq { flex: none; min-block-size: 40px; }
+
+  /* فیلتر یک‌خطی */
+  html:root body.m-phone .view .list-filters.m-fold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 0 10px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+  html:root body.m-phone .view .list-filters.m-fold > * { margin: 0; }
+  html:root body.m-phone .view .list-filters.m-fold > .m-folded { display: none; }
+  html:root body.m-phone .view .list-filters.m-fold.m-open > .m-folded { display: grid; flex: 1 1 100%; inline-size: 100%; }
+  html:root body.m-phone .view .list-filters.m-fold > label:not(.m-folded) { flex: 1 1 150px; min-inline-size: 0; }
+  html:root body.m-phone .view .list-filters.m-fold > label:not(.m-folded) > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  html:root body.m-phone .view .list-filters.m-fold > button:not(.m-filter-btn) { flex: 0 1 auto; inline-size: auto; }
+  html:root body.m-phone .m-filter-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; max-inline-size: 60%; min-block-size: 44px; padding: 0 14px; border: 1px solid #cfd9e6; border-radius: 12px; background: #fff; color: var(--m-navy); font: inherit; font-size: 13px; font-weight: 700; }
+  html:root body.m-phone .m-filter-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:root body.m-phone .m-filter-btn svg { flex: none; inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+  html:root body.m-phone .m-filter-btn.on { border-color: var(--m-navy); background: #e8eff9; }
+  html:root body.m-phone .view .data-tools { margin-block: 0 10px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+  html:root body.m-phone .view .list-filters.m-inline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 0 10px; padding: 10px 12px; }
+  html:root body.m-phone .view .list-filters.m-inline > * { margin: 0; min-inline-size: 0; }
+  html:root body.m-phone .view .list-filters.m-inline > :is(.booking-period, p, :only-child) { grid-column: 1 / -1; }
+  html:root body.m-phone .day-control { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto auto !important; align-items: center; gap: 6px; }
+  html:root body.m-phone .day-control label { font-size: 0; margin: 0; }
+  html:root body.m-phone .day-control .text-button { min-block-size: 44px; padding: 0 8px; }
+  html:root body.m-phone .day-control input { inline-size: 100%; min-inline-size: 0; text-align: center; }
+  html:root body.m-phone .lq-links { display: flex; flex-wrap: nowrap !important; gap: 6px; margin-block-end: 10px; overflow-x: auto; scrollbar-width: none; }
+  html:root body.m-phone .lq-links > button { flex: none; min-block-size: 42px; padding: 0 14px; font-size: 13px; }
+  html:root body.m-phone .view > :is(.panel, details, .demo-filters, .demo-metrics) { margin-block: 0 10px; }
+  html:root body.m-phone .view.active details:is(.panel, .collapsible):not([open]) { min-block-size: 0; padding: 4px 14px !important; }
+
+  /* فهرست: نام بالا، بقیه دوستونه با عنوان ریز؛ خانهٔ خالی جا نمی‌گیرد */
+  html:root body.m-phone table.m-cards tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-block-end: 8px; padding: 10px 14px; }
+  html:root body.m-phone table.m-cards tbody td { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding: 0; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+  html:root body.m-phone table.m-cards tbody td[data-label]::before { max-inline-size: 100%; line-height: 1.6; }
+  html:root body.m-phone table.m-cards tbody td:first-child { grid-column: 1 / -1; flex-direction: row; align-items: center; padding-block-end: 4px; }
+  html:root body.m-phone table.m-cards tbody td:is(.bt-empty, [colspan]:not([colspan="1"])) { grid-column: 1 / -1; }
+  html:root body.m-phone table.m-cards tbody td.m-nil:not(:first-child) { display: none; }
+  html:root body.m-phone table.m-cards.m-dense tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root body.m-phone table.m-cards.m-dense tbody td { font-size: 13px; }
+  html:root body.m-phone table.m-cards tbody tr.m-cut { display: none; }
+  html:root body.m-phone .m-more { display: block; inline-size: 100%; min-block-size: 48px; margin-block: 4px 12px; border: 1px dashed #b9cbe0; border-radius: 12px; background: #fff; color: var(--m-navy); font: inherit; font-size: 14px; font-weight: 700; }
+
+  /* دکمهٔ اصلی صفحه: شناور، در دسترس شست */
+  html:root body.m-phone .view > .section-heading { margin: 0; min-block-size: 0; animation: none; transform: none; }
+  html:root body.m-phone :is(.view > .section-heading, #r8-top .sidebar-tools) > #page-cta:not([hidden]) { position: fixed; inset-block-end: calc(78px + env(safe-area-inset-bottom)); inset-inline-end: 14px; z-index: 45; min-block-size: 50px; padding: 0 18px; border-radius: 16px; box-shadow: 0 6px 18px rgba(19, 33, 58, .28); }
+  html:root body.m-phone.p-sheet-open #page-cta { display: none; }
+  html:root body.m-phone .view:is(#view-reception, #view-chat, #view-letters) > .section-heading > #page-cta { display: none; }
+
+  /* تقویم ماه نوبت‌دهی: فهرست همان روز اول دیده می‌شود، تقویم با یک ضربه */
+  html:root body.m-phone #r6-cal:not(.m-show) { display: none; }
+  html:root body.m-phone .m-cal-btn { display: flex; align-items: center; justify-content: center; gap: 8px; inline-size: 100%; min-block-size: 44px; margin-block-end: 8px; border: 1px solid #cfd9e6; border-radius: 12px; background: #fff; color: var(--m-navy); font: inherit; font-size: 13px; font-weight: 700; }
+  html:root body.m-phone .m-cal-btn svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+  /* فرم پذیرش: فیلدهای کوتاه کنار هم */
+  html:root body.m-phone #demo-reception-form .bt-identity-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px 10px; }
+  html:root body.m-phone #demo-reception-form .bt-identity-grid > * { grid-column: auto !important; }
+  html:root body.m-phone #demo-reception-form .bt-identity-grid > :is(:not(.bt-field), .bt-wide, :has(textarea), :has(#demo-reception-appointment), :has(.bt-check), :has(button), :has(.r7-birth)) { grid-column: 1 / -1 !important; }
+  html:root body.m-phone #demo-reception-form .bt-identity-grid > .bt-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 2px; }
+
+  /* فرم‌ها: ۱۶ پیکسل تا آیفون هنگام لمس فیلد صفحه را بزرگ نکند */
+  html:root body.m-phone :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; }
+  html:root body.m-phone .store-status { inset: auto auto calc(76px + env(safe-area-inset-bottom)) 10px; }
+}
