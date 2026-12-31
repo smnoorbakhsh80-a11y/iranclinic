@@ -38,6 +38,7 @@ import store as portal_store
 import validate as portal_validate
 import integrations
 import access  # noqa: E402
+import assistant
 import auth
 import patient_portal
 import scheduler
@@ -183,7 +184,7 @@ SCRIPT_FILES = (
     "js/45-command.js",
     "js/90-polish.js",
     "js/90b-ux-pass.js",
-    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95i2-site-booking.js", "js/95j-v2.js", "js/95k-fin-fixes.js", "js/95l-live.js", "js/95m-live-spread.js", "js/95n-performance.js", "js/96-hr.js", "js/96b-strategy.js",
+    "js/95-proto-shell.js", "js/95b-targets.js", "js/95c-decisions.js", "js/95d-life.js", "js/95e-round4.js", "js/95f-front-r4.js", "js/95g-round6.js", "js/95h-round7.js", "js/95i-round8.js", "js/95i2-site-booking.js", "js/95j-v2.js", "js/95k-fin-fixes.js", "js/95l-live.js", "js/95m-live-spread.js", "js/95n-performance.js", "js/96-hr.js", "js/96b-strategy.js", "js/96c-assistant.js",
     "js/97m-mobile.js",
 )
 ASSET_TYPES.update({f"/{path}": (path, "text/javascript; charset=utf-8") for path in SCRIPT_FILES})
@@ -1690,6 +1691,33 @@ class PortalHandler(BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(body, ensure_ascii=False), "application/json; charset=utf-8")
 
+    def _ai(self, path, payload):
+        """دستیار هوشمند: هر کارمند واردشده؛ تنظیمات و آزمون فقط مدیر. منطق در assistant.py."""
+        js = "application/json; charset=utf-8"
+        u, ai = self._user(), getattr(self, "assistant", None)
+        if not u or u.get("mustChange") or not ai:
+            self._send(503 if u and not ai else 401, json.dumps({"error": "دستیار در دسترس نیست." if u else "وارد شوید."}, ensure_ascii=False), js)
+            return
+        name, role = u["username"], auth.user_role(u)
+        try:
+            if path in ("/api/ai/config", "/api/ai/test") and role != "manager":
+                raise assistant.AssistantError("فقط مدیر.", 403)
+            if path == "/api/ai/config":
+                ai.save_config(payload)
+            if path == "/api/ai/ask":
+                staff = {x for p in self.users.users.values() for x in [p["name"], str(p["name"]).split()[-1]] if x} if self.users.users else set()
+                body = ai.ask(name, role, payload, staff)
+            elif path == "/api/ai/result":
+                body = ai.result(name, payload.get("job", ""))
+            elif path == "/api/ai/test":
+                body = {"results": ai.test()}
+            else:
+                body = ai.status(name, role)
+        except assistant.AssistantError as exc:
+            self._send(exc.status, json.dumps({"error": str(exc)}, ensure_ascii=False), js)
+            return
+        self._send(200, json.dumps(body, ensure_ascii=False), js)
+
     def _client(self):
         if os.environ.get("CLINIC_BEHIND_PROXY") == "1" and self.client_address[0] in ("127.0.0.1", "::1"):
             fwd = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
@@ -2094,6 +2122,9 @@ class PortalHandler(BaseHTTPRequestHandler):
         if path in ("/api/agent/metrics", "/api/agent/query"):
             self._agent_api(path)
             return
+        if path in ("/api/ai/status", "/api/ai/result"):
+            self._ai(path, dict(parse_qsl(urlsplit(self.path).query)))
+            return
         if path == "/api/auth/me":
             u = self._user()
             staff = [{"id": x["staffId"], "name": x["name"], "unit": auth.ROLES.get(auth.user_role(x), auth.ROLES["services"])["unit"]} for x in self.users.users.values() if x.get("active", True)] if u else []
@@ -2154,6 +2185,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             "/api/patient/sync", "/api/patient/requests/update", "/api/patient/slots", "/api/patient/surveys",
             "/api/patient/site-book", "/api/patient/site-requests/update", "/api/patient/site-requests/claim",
             "/api/audit", "/api/brief/send",
+            "/api/ai/ask", "/api/ai/config", "/api/ai/test",
         }
         if path not in allowed_paths:
             self._send(404, "یافت نشد.", "text/plain; charset=utf-8")
@@ -2182,7 +2214,7 @@ class PortalHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        maximum_length = 16 * 1024 * 1024 if path.startswith("/api/crm/") or path in ("/api/finance/upload", "/api/store/push", "/api/files/upload", "/api/patient/upload", "/api/patient/sync", "/api/patient/slots") else 2048
+        maximum_length = 16 * 1024 * 1024 if path.startswith("/api/crm/") or path in ("/api/finance/upload", "/api/store/push", "/api/files/upload", "/api/patient/upload", "/api/patient/sync", "/api/patient/slots") else 256 * 1024 if path == "/api/ai/ask" else 2048
         if not 1 <= length <= maximum_length:
             self._send(
                 413,
@@ -2206,6 +2238,10 @@ class PortalHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/api/patient/"):
             self._patient_post(path, payload if isinstance(payload, dict) else {})
+            return
+
+        if path.startswith("/api/ai/"):
+            self._ai(path, payload if isinstance(payload, dict) else {})
             return
 
         if path == "/api/audit":
@@ -2872,6 +2908,7 @@ def main():
         PortalHandler.users = auth.UserStore()
         PortalHandler.store = portal_store.Store()
         PortalHandler.patients = patient_portal.PatientPortal()
+        PortalHandler.assistant = assistant.Assistant(PortalHandler.store)
         if os.environ.get("CLINIC_AUTOMATION", "1") != "0":
             # زمان‌بند (فاز B): پیامک بیمار پیش‌فرض آزمایشی است تا مدیر خودش از صفحهٔ «اتوماسیون‌ها» روشن کند.
             PortalHandler.automation = scheduler.Scheduler(PortalHandler.store, PortalHandler.store.folder,

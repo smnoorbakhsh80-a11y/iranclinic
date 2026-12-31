@@ -42,6 +42,7 @@ python3 -W ignore -m unittest -q test_validate 2>&1 | tail -1 | sed "s/$/ ← va
 python3 -W ignore -m unittest -q test_sms 2>&1 | tail -1 | sed "s/$/ ← sms (python)/"; python3 -W ignore -m unittest -q test_sms >/dev/null 2>&1 || FAIL=1
 python3 -W ignore -m unittest -q test_patient_portal 2>&1 | tail -1 | sed "s/$/ ← patient portal (python)/"; python3 -W ignore -m unittest -q test_patient_portal >/dev/null 2>&1 || FAIL=1
 python3 -W ignore -m unittest -q test_agent 2>&1 | tail -1 | sed "s/$/ ← agent (python)/"; python3 -W ignore -m unittest -q test_agent >/dev/null 2>&1 || FAIL=1
+python3 -W ignore -m unittest -q test_assistant 2>&1 | tail -1 | sed "s/$/ ← assistant (python)/"; python3 -W ignore -m unittest -q test_assistant >/dev/null 2>&1 || FAIL=1
 python3 -B -m unittest -q test_finance_uploads || FAIL=1
 [[ "$1" == "model" ]] && exit $FAIL
 if [[ "$1" == "--browser" ]]; then

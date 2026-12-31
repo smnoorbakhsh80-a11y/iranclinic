@@ -4776,3 +4776,22 @@ html:root body .hr-list-note { margin: 0; font-size: 13px; }
   html:root body.m-phone :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; }
   html:root body.m-phone .store-status { inset: auto auto calc(76px + env(safe-area-inset-bottom)) 10px; }
 }
+
+/* دستیار هوشمند */
+.ai-chat, .ai-admin { display: grid; gap: 12px; margin-block-end: 14px; padding: 16px; }
+.ai-admin > summary { min-block-size: 32px; font-weight: 700; cursor: pointer; }
+.ai-admin:not([open]) { display: block; }
+.ai-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.ai-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ai-modes .text-button { min-block-size: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; }
+.ai-modes [aria-pressed="true"] { border-color: var(--green); background: var(--green-soft); font-weight: 700; }
+.ai-check { display: flex; gap: 8px; align-items: center; min-block-size: 32px; }
+.ai-check input { inline-size: 18px; block-size: 18px; min-block-size: 0; }
+.ai-log { display: grid; gap: 10px; }
+.ai-msg { display: grid; justify-items: start; gap: 6px; max-inline-size: 76ch; padding: 12px 14px; border-radius: 12px; background: var(--neutral-soft); }
+.ai-msg.bot { background: var(--green-soft); }
+.ai-msg p { margin: 0; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-msg small, .ai-use, .ai-empty, .ai-wait { margin: 0; color: var(--muted-strong); }
+.ai-users { margin: 0; padding-inline-start: 18px; }
+.ai-chat .bt-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ai-chat textarea { inline-size: 100%; resize: vertical; }
